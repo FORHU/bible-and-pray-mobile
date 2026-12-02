@@ -71,10 +71,10 @@ lib/features/auth/
   stores/session_store.dart     SessionStatus {restoring, signedOut, signedIn}
                                 restore(), signUp(), signIn(), signInAsExample(), signOut()
                                 user (CurrentUser), account (Account?), status
-                                implements TokenAccess: accessToken(), refreshTokens()
+                                implements TokenAccess: accessToken (getter), refreshTokens()
   sheets/auth_sheet.dart        AuthMode {create, signIn}; name/email/password fields
   sheets/account_sheet.dart     avatar, name, email, Sign out
-lib/app/views/loading_view.dart blank welcome-sky screen while restoring
+lib/app/views/loading_view.dart welcome-sky screen with a small spinner while restoring
 ```
 
 `TokenAccess` is defined in `api_client.dart`, so the client does not depend on the auth
@@ -115,7 +115,7 @@ starts at `restoring`, and the router sends every location to `/loading` until t
 password)` or `session.signIn(email, password)`. The store saves the tokens, sets the account and
 becomes `signedIn`. The sheet closes and the router moves to `/home`.
 
-**Authenticated calls.** `ApiClient` asks `TokenAccess.accessToken()`. On a 401 it calls
+**Authenticated calls.** `ApiClient` reads `TokenAccess.accessToken`. On a 401 it calls
 `refreshTokens()` once and retries.
 
 `SessionStore.refreshTokens()` is serialized: while one refresh is running, other callers await
@@ -135,11 +135,12 @@ tokens, synchronously. The account sheet shows "Example account" in place of an 
 
 ## The auth sheet
 
-- **Create account:** the kicker reads "Create your account". Fields: Name (optional), Email,
-  Password (hint "At least 8 characters"). The button reads "Create account". The footer link
-  reads "Have an account? Sign in".
-- **Sign in:** the kicker reads "Welcome back". Fields: Email, Password. The button reads
-  "Sign in". The footer link reads "New here? Create an account".
+- **Create account:** the kicker reads "BibleNPrayer" and the title "Create your account". Fields:
+  Name (optional), Email, Password (hint "Password (at least 8 characters)"). The button reads
+  "Create account". The footer link reads "Have an account? Sign in".
+- **Sign in:** the kicker reads "BibleNPrayer" and the title "Welcome back". Fields: Email,
+  Password. The button reads "Sign in". The footer link reads "New here? Create an account".
+- UI copy uses typographic apostrophes (’), as elsewhere in the app.
 - **Checks before sending:**
   - Email must be non-empty, match `^[^@\s]+@[^@\s]+\.[^@\s]+$` and be trimmed.
   - Password must be at least 8 characters when creating an account, and non-empty when signing in.
@@ -152,7 +153,7 @@ tokens, synchronously. The account sheet shows "Example account" in place of an 
 | `BadRequest` | "Check your email and password." |
 | `Unauthorized` (sign in) | "Wrong email or password." |
 | `Conflict` (create) | "That email already has an account." plus a "Sign in instead" link that switches mode and keeps the email |
-| `NetworkError` | "Can't reach BibleNPrayer. Check your connection." |
+| `NetworkError` | "Can’t reach BibleNPrayer. Check your connection." |
 | `ServerError` / other | "Something went wrong. Try again." |
 
 ## Testing
