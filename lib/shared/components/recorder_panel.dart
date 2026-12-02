@@ -6,18 +6,33 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/services.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../audio/playback.dart';
 import '../audio/recorder_controller.dart';
 import 'app_button.dart';
 import 'basics.dart';
 
 /// Waveform, clock, mic button with a progress ring, and Listen / Record again once done.
 class RecorderPanel extends StatelessWidget {
-  const RecorderPanel({super.key, required this.controller, required this.label});
+  const RecorderPanel({super.key, required this.controller, required this.label, this.playbackText});
 
   final RecorderController controller;
 
   /// What to do, e.g. "Read the verse aloud".
   final String label;
+
+  /// What the simulated take says when you listen back. Null: there is nothing to play.
+  final String? playbackText;
+
+  void _listenBack() {
+    final text = playbackText;
+    if (text == null) {
+      services.toasts.show('Simulated take: nothing to play back');
+      return;
+    }
+    services.player.play(
+      PlaybackItem(key: 'recorder-take', label: 'Your recording', subtitle: 'Simulated playback', text: text),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +45,8 @@ class RecorderPanel extends StatelessWidget {
           RecorderPhase.recording => 'Recording… tap to stop',
           RecorderPhase.done =>
             controller.isSimulated
-                ? 'Simulated take (no microphone yet). Listen back, then send.'
-                : 'Listen back, then send.',
+                ? 'Simulated take (no microphone yet). Listen back, then upload.'
+                : 'Listen back, then upload.',
         };
         return Container(
           padding: const EdgeInsets.all(16),
@@ -68,11 +83,11 @@ class RecorderPanel extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     AppButton(
-                      label: 'Listen',
+                      label: 'Listen back',
                       icon: Icons.play_arrow_rounded,
                       variant: AppButtonVariant.white,
                       small: true,
-                      onPressed: () => services.toasts.show('Simulated take: nothing to play back yet'),
+                      onPressed: _listenBack,
                     ),
                     AppButton(
                       label: 'Record again',

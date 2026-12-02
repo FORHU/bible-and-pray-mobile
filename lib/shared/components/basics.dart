@@ -173,6 +173,85 @@ class CountBadge extends StatelessWidget {
   }
 }
 
+/// "23 / 100": how many prayed out of the cap. Warm when the request is [full].
+class CapChip extends StatelessWidget {
+  const CapChip(this.label, {super.key, this.full = false});
+
+  final String label;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: full ? AppColors.warmSoft : AppColors.soft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: full ? AppColors.warmText : AppColors.muted,
+            fontFeatures: AppText.tabular,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A soft box of fine print explaining what is kept and for how long.
+class KeepNote extends StatelessWidget {
+  const KeepNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
+      child: Text(text, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.muted)),
+    );
+  }
+}
+
+/// "God answered" (green) or "Still praying" (warm).
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.label, {super.key, required this.positive});
+
+  final String label;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: positive ? AppColors.good.withValues(alpha: .14) : AppColors.warmSoft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: positive ? AppColors.good : AppColors.warmText,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Section title with an optional trailing note or link. The (short) title keeps its width; the
 /// trailing part takes the rest, right-aligned, and is the one that wraps when space is tight.
 class SectionHeader extends StatelessWidget {
@@ -308,16 +387,18 @@ class CircleIconButton extends StatelessWidget {
 
 /// The round espresso play button on voice rows.
 class PlayButton extends StatelessWidget {
-  const PlayButton({super.key, required this.onPressed, required this.semanticLabel});
+  const PlayButton({super.key, required this.onPressed, required this.semanticLabel, this.size = 40});
 
   final VoidCallback onPressed;
   final String semanticLabel;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return CircleIconButton(
       icon: Icons.play_arrow_rounded,
-      iconSize: 22,
+      size: size,
+      iconSize: size * .55,
       onPressed: onPressed,
       semanticLabel: semanticLabel,
       color: AppColors.espresso,

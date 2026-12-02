@@ -146,14 +146,14 @@ class _VerseSheetState extends State<VerseSheet> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.favorite_rounded, size: 15, color: liked ? AppColors.liked : AppColors.muted),
+                  Icon(Icons.favorite_rounded, size: 15, color: liked ? const Color(0xFFC4553F) : AppColors.muted),
                   const SizedBox(width: 4),
                   Text(
                     '${take.likes}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: liked ? AppColors.liked : AppColors.muted,
+                      color: liked ? const Color(0xFFC4553F) : AppColors.muted,
                       fontFeatures: AppText.tabular,
                     ),
                   ),

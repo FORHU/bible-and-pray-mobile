@@ -147,20 +147,23 @@ class _RingPainter extends CustomPainter {
 }
 
 /// A recording in a list: play button, who and how long, then a waveform or actions.
+/// [compact] is the smaller version that sits inside a card (on the page colour, 32px button).
+/// Without [title] the row is just the play button and the waveform.
 class VoiceRow extends StatelessWidget {
   const VoiceRow({
     super.key,
-    required this.title,
-    required this.subtitle,
     required this.onPlay,
     required this.playLabel,
+    this.title,
+    this.subtitle = '',
     this.titleBadge,
     this.textWidth,
     this.wave,
     this.trailing = const [],
+    this.compact = false,
   });
 
-  final String title;
+  final String? title;
   final String subtitle;
   final VoidCallback onPlay;
   final String playLabel;
@@ -170,45 +173,50 @@ class VoiceRow extends StatelessWidget {
   final double? textWidth;
   final Widget? wave;
   final List<Widget> trailing;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                title,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+    final title = this.title;
+    final text = title == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+                    ),
+                  ),
+                  if (titleBadge != null) ...[const SizedBox(width: 6), titleBadge!],
+                ],
               ),
-            ),
-            if (titleBadge != null) ...[const SizedBox(width: 6), titleBadge!],
-          ],
-        ),
-        Text(
-          subtitle,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-        ),
-      ],
-    );
+              Text(
+                subtitle,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+              ),
+            ],
+          );
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      padding: compact ? const EdgeInsets.fromLTRB(6, 6, 10, 6) : const EdgeInsets.fromLTRB(8, 8, 12, 8),
       decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
+        color: compact ? AppColors.bg : AppColors.card,
+        borderRadius: BorderRadius.circular(compact ? 16 : 18),
         border: Border.all(color: AppColors.line),
       ),
       child: Row(
         children: [
-          PlayButton(onPressed: onPlay, semanticLabel: playLabel),
+          PlayButton(onPressed: onPlay, semanticLabel: playLabel, size: compact ? 32 : 40),
           const SizedBox(width: 10),
-          if (textWidth != null) SizedBox(width: textWidth, child: text) else Expanded(child: text),
-          if (wave != null) ...[const SizedBox(width: 10), Expanded(child: wave!)],
+          if (text != null)
+            if (textWidth != null) SizedBox(width: textWidth, child: text) else Expanded(child: text),
+          if (wave != null) ...[if (text != null) const SizedBox(width: 10), Expanded(child: wave!)],
           for (final t in trailing) ...[const SizedBox(width: 8), t],
         ],
       ),
