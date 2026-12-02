@@ -1,0 +1,36 @@
+/// A signed-up user as the API returns it (`PublicUser`).
+class Account {
+  const Account({required this.id, required this.email, this.displayName});
+
+  factory Account.fromJson(Map<String, dynamic> json) => Account(
+    id: json['id'] as String,
+    email: json['email'] as String,
+    displayName: json['displayName'] as String?,
+  );
+
+  final String id;
+  final String email;
+  final String? displayName;
+}
+
+/// A 15-minute access token and the single-use refresh token that renews it.
+class TokenPair {
+  const TokenPair({required this.access, required this.refresh});
+
+  factory TokenPair.fromJson(Map<String, dynamic> json) =>
+      TokenPair(access: json['accessToken'] as String, refresh: json['refreshToken'] as String);
+
+  final String access;
+  final String refresh;
+}
+
+/// What sign-up and sign-in return.
+class AuthResult {
+  const AuthResult({required this.account, required this.tokens});
+
+  factory AuthResult.fromJson(Map<String, dynamic> json) =>
+      AuthResult(account: Account.fromJson(json['user'] as Map<String, dynamic>), tokens: TokenPair.fromJson(json));
+
+  final Account account;
+  final TokenPair tokens;
+}
