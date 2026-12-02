@@ -222,6 +222,38 @@ class CapChip extends StatelessWidget {
   }
 }
 
+/// "You give · 300 points": a label and a bold value, with a hairline under all but the [last].
+class SummaryRow extends StatelessWidget {
+  const SummaryRow({super.key, required this.label, required this.value, this.last = false});
+
+  final String label;
+  final String value;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        children: [
+          Text(label, style: AppText.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: AppText.tabular),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A soft box of fine print explaining what is kept and for how long.
 class KeepNote extends StatelessWidget {
   const KeepNote(this.text, {super.key});

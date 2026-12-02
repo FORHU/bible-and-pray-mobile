@@ -2,6 +2,7 @@ import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/report.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
+import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/people.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,19 +76,43 @@ void main() {
   group('MockPrayerRepository', () {
     final prayers = MockPrayerRepository(latency: Duration.zero);
 
-    test('has 5 open requests, the first with 18 hours left', () async {
+    test('has 5 open requests: voice or written, one full at 100', () async {
       final requests = await prayers.fetchOpenRequests();
       expect(requests, hasLength(5));
       expect(requests.first.title, 'Healing for my 6-year-old daughter');
       expect(requests.first.hoursLeft, 18);
       expect(requests.first.prayedCount, 23);
+      expect(requests.first.voices, hasLength(7));
+      expect(requests.first.voices[1].seconds, 17);
+      expect(requests.map((r) => r.kind), [
+        RequestKind.voice,
+        RequestKind.text,
+        RequestKind.voice,
+        RequestKind.voice,
+        RequestKind.text,
+      ]);
+      expect(requests[2].prayedCount, 100);
     });
 
-    test('your request has 8 voices, 3 of them new', () async {
-      final mine = await prayers.fetchMyRequest();
-      expect(mine.voices, hasLength(8));
-      expect(mine.voices.where((v) => v.isNew), hasLength(3));
-      expect(mine.prayedCount, 23);
+    test('you have 3 open requests; the first has 8 voices, 3 of them new', () async {
+      final mine = await prayers.fetchMyRequests();
+      expect(mine, hasLength(3));
+      expect(mine.first.voices, hasLength(8));
+      expect(mine.first.newCount, 3);
+      expect(mine.first.prayedCount, 23);
+      expect(mine[1].kind, RequestKind.text);
+      expect(mine[1].text, startsWith('We are moving the whole family'));
+      expect(mine[2].voices, hasLength(4));
+    });
+
+    test('history keeps 3 past requests', () async {
+      final history = await prayers.fetchHistory();
+      expect(history.map((h) => h.title), [
+        'Pray for Billy to get married',
+        'Lose weight this year',
+        'A new job for my husband',
+      ]);
+      expect(history[2].gifted, isTrue);
     });
   });
 

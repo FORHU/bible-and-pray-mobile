@@ -72,7 +72,7 @@ class PointsStore extends LoadableStore {
     await _repository.sendLoveGift(amount: amount, recipients: recipients);
     _record(
       -amount,
-      Activity(title: 'Love gift sent', subtitle: 'Split among $recipients people who prayed', amount: -amount),
+      Activity(title: 'Love gift sent', subtitle: 'Split evenly among $recipients people who prayed', amount: -amount),
     );
     return sharePerPerson(amount: amount, recipients: recipients);
   }

@@ -56,6 +56,7 @@ void main() {
   testWidgets('the "Prayers for you" tile on Home opens For me', (tester) async {
     await startApp(tester);
     await tapText(tester, 'Prayers for you');
-    expect(find.text('Voices praying for you'), findsOneWidget);
+    expect(find.text('Your prayer requests'), findsOneWidget);
+    expect(find.text('Play 4 new prayers'), findsOneWidget);
   });
 }

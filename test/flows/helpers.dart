@@ -3,9 +3,10 @@ import 'package:biblenprayer/app/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Starts the app on a phone-sized screen with fresh mock services that answer instantly.
-Future<void> startApp(WidgetTester tester, {bool signedIn = true}) async {
-  services = Services.mock(latency: Duration.zero);
+/// Starts the app on a phone-sized screen with fresh mock services that answer instantly, or
+/// with [using] when a test needs different example data.
+Future<void> startApp(WidgetTester tester, {bool signedIn = true, Services? using}) async {
+  services = using ?? Services.mock(latency: Duration.zero);
   if (signedIn) services.session.signIn();
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;

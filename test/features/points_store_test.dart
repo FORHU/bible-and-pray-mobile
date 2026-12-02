@@ -44,7 +44,7 @@ void main() {
     expect(share, 13);
     expect(store.balance, 940);
     expect(store.activity.first.title, 'Love gift sent');
-    expect(store.activity.first.subtitle, 'Split among 23 people who prayed');
+    expect(store.activity.first.subtitle, 'Split evenly among 23 people who prayed');
     expect(store.activity.first.amount, -300);
   });
 

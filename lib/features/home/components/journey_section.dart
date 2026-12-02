@@ -23,7 +23,8 @@ class JourneySection extends StatelessWidget {
     final bible = services.bible;
     final prayers = services.prayers;
     final nextVerse = bible.nextOpenVerse;
-    final newVoices = prayers.newVoiceCount;
+    final newVoices = prayers.newPrayerCount;
+    final myCount = prayers.myRequests.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,7 +56,7 @@ class JourneySection extends StatelessWidget {
                 _JourneyTile(
                   scene: Scene.meadow,
                   seed: 5,
-                  pill: Pill('${prayers.unprayedCount} new', light: true),
+                  pill: Pill('${prayers.prayableCount} open', light: true),
                   title: 'Pray for someone',
                   body: 'Send a 20-second voice prayer to a stranger.',
                   onTap: () {
@@ -66,11 +67,11 @@ class JourneySection extends StatelessWidget {
                 _JourneyTile(
                   scene: Scene.dusk,
                   seed: 9,
-                  pill: Pill('${prayers.myRequest.prayedCount}', icon: Icons.favorite_rounded, light: true),
+                  pill: Pill('$newVoices new', icon: Icons.favorite_rounded, light: true),
                   title: 'Prayers for you',
                   body: newVoices > 0
-                      ? '$newVoices new voices prayed for Ana.'
-                      : 'Listen to everyone who prayed for Ana.',
+                      ? '$newVoices new voices across your $myCount requests.'
+                      : 'Listen to everyone praying for your $myCount requests.',
                   onTap: () {
                     prayers.showTab(PrayerTab.mine);
                     context.go('/prayers');

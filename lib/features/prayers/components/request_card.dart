@@ -8,13 +8,17 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/voice.dart';
-import '../../../shared/people.dart';
 import '../models/prayer_request.dart';
 import '../sheets/request_sheet.dart';
+import 'prayer_voice_row.dart';
+import 'request_body.dart';
 
-/// A request on the wall: title, who and where, the hours left, and who already prayed.
+/// A request on the wall: what they asked, the hours left, who prayed (out of 100, the first few
+/// playable right here), and Pray.
 class RequestCard extends StatelessWidget {
   const RequestCard({super.key, required this.request});
+
+  static const shownVoices = 3;
 
   final PrayerRequest request;
 
@@ -22,58 +26,97 @@ class RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final prayers = services.prayers;
     final prayed = prayers.hasPrayed(request.id);
+    final full = request.isFull;
+    final n = prayers.prayedCount(request);
+    final shown = request.voices.take(shownVoices).toList();
     void open() => showRequestSheet(context, request.id);
-    return Material(
-      color: AppColors.card,
-      shape: RoundedRectangleBorder(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppColors.line),
+        border: Border.all(color: AppColors.line),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: gapped([
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(request.title, style: AppText.h3.copyWith(fontSize: 17)),
-                        const SizedBox(height: 4),
-                        Text('${request.author} · ${request.place}', style: AppText.small),
-                      ],
-                    ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: gapped([
+          InkWell(
+            onTap: open,
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(request.title, style: AppText.h3.copyWith(fontSize: 17)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${request.author} · ${request.place}${request.round > 1 ? ' · round ${request.round}' : ''}',
+                        style: AppText.small,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  CountdownRing(hoursLeft: request.hoursLeft, totalHours: PrayerRequest.openHours),
-                ],
-              ),
-              WaveMini(seed: request.id.codeUnitAt(1) + request.title.length),
-              Row(
-                children: [
-                  FaceStack(people: [for (final id in request.prayerIds.take(4)) personById(id)]),
-                  if (request.prayerIds.isNotEmpty) const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${prayers.prayedCount(request)} prayed',
-                      style: AppText.small.copyWith(fontFeatures: AppText.tabular),
-                    ),
-                  ),
-                  if (prayed)
-                    const StatusTag('You prayed', positive: true)
-                  else
-                    AppButton(label: 'Pray', icon: LucideIcons.mic, small: true, onPressed: open),
-                ],
-              ),
-            ], 12),
+                ),
+                const SizedBox(width: 12),
+                CountdownRing(hoursLeft: request.hoursLeft, totalHours: PrayerRequest.openHours),
+              ],
+            ),
           ),
-        ),
+          RequestBody(request: request),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Who prayed', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+              CapChip('$n / ${PrayerRequest.maxPrayers}', full: full),
+            ],
+          ),
+          if (shown.isEmpty)
+            const Text('No one has prayed yet. Be the first voice.', style: AppText.small)
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: gapped([
+                for (var k = 0; k < shown.length; k++)
+                  PrayerVoiceRow(
+                    voice: shown[k],
+                    playKey: 'rp-${request.id}-$k',
+                    requestTitle: request.title,
+                    waveSeed: k + request.title.length,
+                    bars: 12,
+                    textWidth: 104,
+                    compact: true,
+                  ),
+              ], 6),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: n > shown.length
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: InkWell(
+                          onTap: open,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: LinkLabel('+ ${formatCount(n - shown.length)} more prayers', chevron: true),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              if (prayed)
+                const StatusTag('You prayed', positive: true)
+              else if (full)
+                AppButton(label: 'Full · listen', variant: AppButtonVariant.white, small: true, onPressed: open)
+              else
+                AppButton(label: 'Pray', icon: LucideIcons.mic, small: true, onPressed: open),
+            ],
+          ),
+        ], 12),
       ),
     );
   }
