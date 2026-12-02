@@ -41,21 +41,25 @@ class ReportQueueView extends StatelessWidget {
                 const _AdminTag(),
               ],
             ),
-            Row(
-              children: gapped(
-                [
-                  Expanded(
-                    child: _Stat(value: bible.openReports, label: 'to review'),
-                  ),
-                  Expanded(
-                    child: _Stat(value: bible.totalReports, label: 'reports in total'),
-                  ),
-                  Expanded(
-                    child: _Stat(value: bible.removedThisWeek, label: 'removed this week'),
-                  ),
-                ],
-                8,
-                axis: Axis.horizontal,
+            // Equal heights, so a label that wraps does not make one card taller.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: gapped(
+                  [
+                    Expanded(
+                      child: _Stat(value: bible.openReports, label: 'to review'),
+                    ),
+                    Expanded(
+                      child: _Stat(value: bible.totalReports, label: 'reports in total'),
+                    ),
+                    Expanded(
+                      child: _Stat(value: bible.removedThisWeek, label: 'removed this week'),
+                    ),
+                  ],
+                  8,
+                  axis: Axis.horizontal,
+                ),
               ),
             ),
             const Text(

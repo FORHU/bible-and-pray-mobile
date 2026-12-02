@@ -25,4 +25,11 @@ void main() {
     expect(find.text('Exodus saved for offline listening'), findsOneWidget);
     expect(find.text('Downloaded Exodus'), findsOneWidget);
   });
+
+  testWidgets('finished Bibles can be downloaded too', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-points');
+
+    expect(find.textContaining('Finished Bibles can be downloaded too'), findsOneWidget);
+  });
 }

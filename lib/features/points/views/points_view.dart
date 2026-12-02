@@ -102,6 +102,10 @@ class PointsView extends StatelessWidget {
                             onPressed: () => _download(book.name),
                           ),
                   ),
+                const FinePrint(
+                  'Finished Bibles can be downloaded too, for example English round 200, once every verse has a voice.',
+                  center: false,
+                ),
               ], 10),
             ),
             Panel(

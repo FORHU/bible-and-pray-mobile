@@ -129,10 +129,12 @@ class ReportCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
+                    flex: 3,
                     child: AppButton(label: 'Remove, reopen verse', small: true, expand: true, onPressed: _remove),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
+                    flex: 2,
                     child: AppButton(
                       label: 'Keep',
                       small: true,

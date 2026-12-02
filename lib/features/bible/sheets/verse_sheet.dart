@@ -169,15 +169,26 @@ class _VerseSheetState extends State<VerseSheet> {
       else
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => setState(() => _reporting = true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.flag,
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => setState(() => _reporting = true),
+              borderRadius: BorderRadius.circular(8),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.flag, size: 15, color: AppColors.flag),
+                    SizedBox(width: 6),
+                    Text(
+                      'Report this recording',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.flag),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            icon: const Icon(LucideIcons.flag, size: 15),
-            label: const Text('Report this recording'),
           ),
         ),
     ];

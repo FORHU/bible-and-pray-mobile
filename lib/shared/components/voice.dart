@@ -17,12 +17,11 @@ class WaveMini extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // As wide as its bars (3px each, 2px apart) unless a parent stretches it.
     return SizedBox(
+      width: bars * 5.0 - 2,
       height: 22,
-      child: CustomPaint(
-        painter: _WavePainter(seed, bars, active ? AppColors.espresso : AppColors.waveIdle),
-        child: const SizedBox.expand(),
-      ),
+      child: CustomPaint(painter: _WavePainter(seed, bars, active ? AppColors.espresso : AppColors.waveIdle)),
     );
   }
 }
@@ -216,7 +215,12 @@ class VoiceRow extends StatelessWidget {
           const SizedBox(width: 10),
           if (text != null)
             if (textWidth != null) SizedBox(width: textWidth, child: text) else Expanded(child: text),
-          if (wave != null) ...[if (text != null) const SizedBox(width: 10), Expanded(child: wave!)],
+          // Next to fixed-width text (or alone) the waveform takes the rest of the row; next to
+          // flexible text it keeps its own width so the text has the room.
+          if (wave != null) ...[
+            if (text != null) const SizedBox(width: 10),
+            if (text == null || textWidth != null) Expanded(child: wave!) else wave!,
+          ],
           for (final t in trailing) ...[const SizedBox(width: 8), t],
         ],
       ),
