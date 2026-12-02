@@ -51,3 +51,11 @@ Future<void> recordFor(WidgetTester tester, Duration length) async {
   await tester.tap(mic);
   await settle(tester);
 }
+
+/// Types [text] into the text field with key [key].
+Future<void> enterField(WidgetTester tester, String key, String text) async {
+  final field = find.byKey(Key(key));
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await tester.pump();
+}

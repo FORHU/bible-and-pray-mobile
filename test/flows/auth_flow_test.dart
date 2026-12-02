@@ -1,3 +1,4 @@
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
@@ -19,5 +20,83 @@ void main() {
 
     await settle(tester, const Duration(seconds: 7));
     expect(find.text('Today’s journey'), findsOneWidget);
+  });
+
+  Future<MockAuthRepository> startSignedOut(WidgetTester tester) async {
+    final repo = MockAuthRepository();
+    await startApp(tester, signedIn: false, using: Services.mock(latency: Duration.zero, auth: repo));
+    return repo;
+  }
+
+  testWidgets('the sheet checks the fields before sending', (tester) async {
+    await startSignedOut(tester);
+    await tapText(tester, 'Create new account');
+
+    await tapKey(tester, 'auth-submit');
+    expect(find.text('Enter your email.'), findsOneWidget);
+    expect(find.text('Enter your password.'), findsOneWidget);
+
+    await enterField(tester, 'auth-email', 'ruth@');
+    await enterField(tester, 'auth-password', 'short');
+    await tapKey(tester, 'auth-submit');
+    expect(find.text('That doesn’t look like an email.'), findsOneWidget);
+    expect(find.text('Use at least 8 characters.'), findsOneWidget);
+    expect(find.text('Read the Word together'), findsOneWidget);
+  });
+
+  testWidgets('a taken email offers to sign in instead, keeping the email', (tester) async {
+    final repo = await startSignedOut(tester);
+    repo.seed(email: 'ruth@example.com', password: 'password1');
+
+    await tapText(tester, 'Create new account');
+    await enterField(tester, 'auth-email', 'ruth@example.com');
+    await enterField(tester, 'auth-password', 'password1');
+    await tapKey(tester, 'auth-submit');
+    expect(find.text('That email already has an account.'), findsOneWidget);
+
+    await tapText(tester, 'Sign in instead');
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('ruth@example.com'), findsOneWidget);
+
+    await tapKey(tester, 'auth-submit');
+    expect(find.text('Today’s journey'), findsOneWidget);
+  });
+
+  testWidgets('a wrong password says so and stays on the sheet', (tester) async {
+    final repo = await startSignedOut(tester);
+    repo.seed(email: 'ruth@example.com', password: 'password1');
+
+    await tapText(tester, 'I already have an account');
+    await enterField(tester, 'auth-email', 'ruth@example.com');
+    await enterField(tester, 'auth-password', 'wrong-password');
+    await tapKey(tester, 'auth-submit');
+
+    expect(find.text('Wrong email or password.'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('an unreachable server says so', (tester) async {
+    final repo = await startSignedOut(tester);
+    repo.failNext = const NetworkError('Connection refused');
+
+    await tapText(tester, 'I already have an account');
+    await enterField(tester, 'auth-email', 'ruth@example.com');
+    await enterField(tester, 'auth-password', 'password1');
+    await tapKey(tester, 'auth-submit');
+
+    expect(find.text('Can’t reach BibleNPrayer. Check your connection.'), findsOneWidget);
+  });
+
+  testWidgets('the footer link switches between creating an account and signing in', (tester) async {
+    await startSignedOut(tester);
+    await tapText(tester, 'Create new account');
+    expect(find.text('Create your account'), findsOneWidget);
+
+    await tapText(tester, 'Have an account? Sign in');
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.byKey(const Key('auth-name')), findsNothing);
+
+    await tapText(tester, 'New here? Create an account');
+    expect(find.text('Create your account'), findsOneWidget);
   });
 }

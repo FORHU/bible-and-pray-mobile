@@ -1,3 +1,4 @@
+import 'package:biblenprayer/app/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,7 +10,12 @@ void main() {
     expect(find.text('Read the Word together'), findsOneWidget);
 
     await tapText(tester, 'Create new account');
+    await enterField(tester, 'auth-name', 'Ruth Martin');
+    await enterField(tester, 'auth-email', 'ruth@example.com');
+    await enterField(tester, 'auth-password', 'password1');
+    await tapKey(tester, 'auth-submit');
 
+    expect(find.text('RM'), findsWidgets);
     expect(find.text('Today’s journey'), findsOneWidget);
     expect(find.text('The Lord is my shepherd, I lack nothing.'), findsOneWidget);
     expect(find.text('Psalm 23:1 · Read by Kim Ji-hoon, Seoul'), findsOneWidget);
@@ -20,6 +26,14 @@ void main() {
     expect(find.text('2,565×'), findsOneWidget);
     expect(find.text('Round 201 is 27% voiced'), findsOneWidget);
     expect(find.text('Onnuri Church, Seoul'), findsOneWidget);
+  });
+
+  testWidgets('the social buttons sign in as the example account', (tester) async {
+    await startApp(tester, signedIn: false);
+    await tester.tap(find.bySemanticsLabel('Continue with Google'));
+    await settle(tester);
+    expect(find.text('Today’s journey'), findsOneWidget);
+    expect(services.session.isExample, isTrue);
   });
 
   testWidgets('"Read a verse" on Home opens the next open verse in Genesis 1', (tester) async {
