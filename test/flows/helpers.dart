@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// with [using] when a test needs different example data.
 Future<void> startApp(WidgetTester tester, {bool signedIn = true, Services? using}) async {
   services = using ?? Services.mock(latency: Duration.zero);
-  if (signedIn) services.session.signIn();
+  if (signedIn) services.session.signInAsExample();
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);

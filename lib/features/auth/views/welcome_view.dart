@@ -59,7 +59,7 @@ class _AuthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void enter() => services.session.signIn();
+    void enter() => services.session.signInAsExample();
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 22),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
