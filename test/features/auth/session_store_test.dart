@@ -144,16 +144,72 @@ void main() {
   group('CurrentUser.forAccount', () {
     test('uses the display name', () {
       final user = CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', displayName: 'Joel Diaz Cruz'));
+      expect(user.id, '1');
+      expect(user.email, 'j@x.com');
       expect(user.name, 'Joel Diaz Cruz');
       expect(user.initials, 'JD');
-      expect(user.church, mockCurrentUser.church);
-      expect(user.place, mockCurrentUser.place);
     });
 
     test('falls back to the start of the email', () {
       final user = CurrentUser.forAccount(const Account(id: '1', email: 'joel@x.com', displayName: '  '));
       expect(user.name, 'joel');
       expect(user.initials, 'J');
+    });
+
+    test('city, country and church are empty until the account sets them, not the example’s', () {
+      final user = CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com'));
+      expect(user.city, '');
+      expect(user.country, '');
+      expect(user.church, '');
+      expect(user.churchId, isNull);
+      expect(user.place, '');
+    });
+
+    test('maps city, country and the church object, keeping its id', () {
+      final user = CurrentUser.forAccount(
+        const Account(id: '1', email: 'j@x.com', city: 'Davao', country: 'Philippines', churchId: 'c1', churchName: 'Davao Victory Church'),
+      );
+      expect(user.city, 'Davao');
+      expect(user.country, 'Philippines');
+      expect(user.place, 'Davao, Philippines');
+      expect(user.church, 'Davao Victory Church');
+      expect(user.churchId, 'c1');
+    });
+
+    test('place falls back to whichever of city or country is set', () {
+      expect(CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', city: 'Davao')).place, 'Davao');
+      expect(CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', country: 'Philippines')).place, 'Philippines');
+    });
+  });
+
+  group('updateProfile', () {
+    test('sends the fields and updates the session’s account and user', () async {
+      repo.seed(email: 'ruth@example.com', password: 'password1');
+      await session.signIn(email: 'ruth@example.com', password: 'password1');
+
+      await session.updateProfile(city: 'Davao', country: 'Philippines', church: 'Davao Victory Church');
+
+      expect(session.user.city, 'Davao');
+      expect(session.user.country, 'Philippines');
+      expect(session.user.church, 'Davao Victory Church');
+      expect(session.account?.city, 'Davao');
+    });
+
+    test('throws when no real account is signed in', () async {
+      session.signInAsExample();
+      await expectLater(session.updateProfile(city: 'Davao'), throwsA(isA<Unauthorized>()));
+    });
+
+    test('throws when signed out entirely', () async {
+      await expectLater(session.updateProfile(city: 'Davao'), throwsA(isA<Unauthorized>()));
+    });
+
+    test('a validation error from the API passes through', () async {
+      repo.seed(email: 'ruth@example.com', password: 'password1');
+      await session.signIn(email: 'ruth@example.com', password: 'password1');
+      repo.failNext = const BadRequest('"value" must have at least 1 key');
+
+      await expectLater(session.updateProfile(), throwsA(isA<BadRequest>()));
     });
   });
 }

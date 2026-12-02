@@ -37,4 +37,15 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<Account> me() async => Account.fromJson(_map(await _client.get('/v1/auth/me', auth: true)));
+
+  @override
+  Future<Account> updateProfile({String? displayName, String? city, String? country, String? church}) async {
+    final body = {
+      if (displayName != null) 'displayName': displayName,
+      if (city != null) 'city': city,
+      if (country != null) 'country': country,
+      if (church != null) 'church': church,
+    };
+    return Account.fromJson(_map(await _client.patch('/v1/auth/me', body: body, auth: true)));
+  }
 }

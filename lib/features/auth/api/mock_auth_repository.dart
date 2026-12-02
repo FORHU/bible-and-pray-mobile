@@ -89,4 +89,25 @@ class MockAuthRepository implements AuthRepository {
     await _wait();
     return _current ?? (throw const Unauthorized('Unauthorized'));
   }
+
+  @override
+  Future<Account> updateProfile({String? displayName, String? city, String? country, String? church}) async {
+    await _wait();
+    final current = _current ?? (throw const Unauthorized('Unauthorized'));
+    if (displayName == null && city == null && country == null && church == null) {
+      throw const BadRequest('"value" must have at least 1 key');
+    }
+    final updated = Account(
+      id: current.id,
+      email: current.email,
+      displayName: displayName ?? current.displayName,
+      city: city ?? current.city,
+      country: country ?? current.country,
+      churchId: church != null ? 'church-${current.id}' : current.churchId,
+      churchName: church ?? current.churchName,
+    );
+    _accounts[current.email] = updated;
+    _current = updated;
+    return updated;
+  }
 }

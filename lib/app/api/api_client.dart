@@ -32,6 +32,9 @@ class ApiClient {
   Future<Object?> post(String path, {Map<String, Object?>? body, bool auth = false}) =>
       _send('POST', path, body, auth);
 
+  Future<Object?> patch(String path, {Map<String, Object?>? body, bool auth = false}) =>
+      _send('PATCH', path, body, auth);
+
   Future<Object?> _send(String method, String path, Map<String, Object?>? body, bool auth) async {
     var response = await _once(method, path, body, auth);
     final access = tokens;
