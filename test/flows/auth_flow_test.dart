@@ -2,6 +2,7 @@ import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
+import 'package:biblenprayer/features/auth/sheets/account_sheet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,5 +99,30 @@ void main() {
 
     await tapText(tester, 'New here? Create an account');
     expect(find.text('Create your account'), findsOneWidget);
+  });
+
+  testWidgets('tapping the avatar shows the account and signs out', (tester) async {
+    final repo = MockAuthRepository()..seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+    final using = Services.mock(latency: Duration.zero, auth: repo);
+    await using.session.signIn(email: 'ruth@example.com', password: 'password1');
+    await startApp(tester, signedIn: false, using: using);
+
+    await tapKey(tester, 'top-bar-avatar');
+    final sheet = find.byType(AccountSheet);
+    expect(find.descendant(of: sheet, matching: find.text('Ruth Martin')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('ruth@example.com')), findsOneWidget);
+
+    await tapKey(tester, 'account-sign-out');
+    expect(find.text('Read the Word together'), findsOneWidget);
+    expect(repo.signOutCalls, 1);
+  });
+
+  testWidgets('the example account can sign out too', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'top-bar-avatar');
+    expect(find.text('Example account'), findsOneWidget);
+
+    await tapKey(tester, 'account-sign-out');
+    expect(find.text('Read the Word together'), findsOneWidget);
   });
 }
