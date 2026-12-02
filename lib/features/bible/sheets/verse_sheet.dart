@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
@@ -11,17 +12,22 @@ import '../../../shared/components/layout.dart';
 import '../../../shared/components/recorder_panel.dart';
 import '../../../shared/components/sheet.dart';
 import '../../../shared/components/voice.dart';
-import '../../../shared/people.dart';
-import '../models/take.dart';
+import '../components/reader.dart';
+import '../models/reading.dart';
+import '../models/report.dart';
 import '../models/verse.dart';
 
-Future<void> showVerseSheet(BuildContext context, int verse) =>
-    showAppSheet<void>(context, (_) => VerseSheet(verse: verse));
+/// Opens a verse. An open verse hands you the first open verse in line (first come, first served).
+Future<void> showVerseSheet(BuildContext context, int verse) {
+  final target = services.bible.verseToRead(verse);
+  return showAppSheet<void>(context, (_) => VerseSheet(verse: target));
+}
 
-/// One verse: every take (like the best one; the most-liked plays in the Bible) and a recorder
-/// for your own.
+/// One verse: its one voice (play it, or report it), or a recorder to read it yourself.
 class VerseSheet extends StatefulWidget {
   const VerseSheet({super.key, required this.verse});
+
+  static const maxSeconds = 30;
 
   final int verse;
 
@@ -30,10 +36,12 @@ class VerseSheet extends StatefulWidget {
 }
 
 class _VerseSheetState extends State<VerseSheet> {
-  late final _recorder = RecorderController(maxSeconds: 30, recorder: services.newRecorder());
+  late final _recorder = RecorderController(maxSeconds: VerseSheet.maxSeconds, recorder: services.newRecorder());
 
-  /// Null until sent; then whether yours was the verse's first take.
-  bool? _sentFirst;
+  bool _uploaded = false;
+  bool _reporting = false;
+  String? _reason;
+  ReportedRecording? _reportSent;
 
   @override
   void dispose() {
@@ -41,9 +49,14 @@ class _VerseSheetState extends State<VerseSheet> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final first = await services.bible.submitTake(widget.verse, _recorder.clip!.length);
-    if (mounted) setState(() => _sentFirst = first);
+  Future<void> _upload() async {
+    await services.bible.upload(widget.verse, _recorder.clip!.length);
+    if (mounted) setState(() => _uploaded = true);
+  }
+
+  Future<void> _sendReport() async {
+    final item = await services.bible.report(widget.verse, _reason!);
+    if (mounted) setState(() => _reportSent = item);
   }
 
   @override
@@ -53,116 +66,179 @@ class _VerseSheetState extends State<VerseSheet> {
       builder: (context, _) {
         final bible = services.bible;
         final verse = bible.chapter.verse(widget.verse);
-        if (_sentFirst case final first?) {
+        if (_uploaded) {
           return SheetBody(
             children: [
               SuccessView(
-                title: 'Your take is in',
-                body: first
-                    ? 'You are the voice of ${verse.reference}. Your church just moved up the race.'
-                    : 'Listeners can now like your take. The most-liked take plays in the Bible.',
+                title: 'Uploaded',
+                body: 'You are the voice of ${verse.reference}. You can read one verse in each of the other 65 books.',
               ),
             ],
           );
         }
-        final takes = bible.takesFor(verse.number);
+        if (_reportSent case final item?) {
+          final n = item.reports;
+          return SheetBody(
+            children: [
+              SuccessView(
+                title: 'Report sent',
+                body:
+                    'Thank you. ${verse.reference} now has $n ${n == 1 ? 'report' : 'reports'}. '
+                    'An admin will listen and decide.',
+              ),
+            ],
+          );
+        }
+        final reading = bible.readingOf(verse.number);
         return SheetBody(
           children: [
-            SheetHeader(kicker: '${verse.reference} · ${bible.language}'),
+            SheetHeader(kicker: '${verse.reference} · ${bible.language} · ${bible.edition.translation}'),
             Text(verse.text, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
-            if (takes.isNotEmpty)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: gapped([
-                  SectionHeader(
-                    '${takes.length} ${takes.length == 1 ? 'take' : 'takes'}',
-                    trailing: const Text(
-                      'Most-liked plays in the Bible',
-                      textAlign: TextAlign.end,
-                      style: AppText.small,
-                    ),
-                  ),
-                  for (var i = 0; i < takes.length; i++) _takeRow(verse, takes[i], inTheBible: i == 0),
-                ], 8),
-              )
-            else
-              const Panel(
+            if (reading != null)
+              if (_reporting && !bible.hasReported(verse.number)) _reportForm() else ..._voiced(verse, reading)
+            else if (!bible.canRead)
+              Panel(
                 gap: 4,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text('No one has read this verse yet.', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text('Your voice can be the one in the Bible.', textAlign: TextAlign.center, style: AppText.muted),
+                  Text(
+                    'You already read Genesis 1:${bible.myVerse}.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const Text(
+                    'One verse per book, so this one is for someone else. Exodus is your next book.',
+                    textAlign: TextAlign.center,
+                    style: AppText.muted,
+                  ),
+                ],
+              )
+            else ...[
+              const Panel(
+                gap: 4,
+                children: [
+                  Text('This verse is yours to read.', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    'Record it, listen back, then upload. You can read one verse in each book.',
+                    style: AppText.small,
+                  ),
                 ],
               ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: gapped([
-                const Text('Record your take', style: AppText.h2),
-                RecorderPanel(controller: _recorder, label: 'Read the verse aloud'),
-                AppButton(
-                  label: 'Send my take',
-                  expand: true,
-                  onPressed: _recorder.phase == RecorderPhase.done && _recorder.clip != null ? _send : null,
-                ),
-              ], 12),
-            ),
+              RecorderPanel(controller: _recorder, label: 'Read the verse aloud', playbackText: verse.text),
+              AppButton(
+                label: 'Upload my verse',
+                expand: true,
+                onPressed: _recorder.phase == RecorderPhase.done && _recorder.clip != null ? _upload : null,
+              ),
+            ],
           ],
         );
       },
     );
   }
 
-  Widget _takeRow(Verse verse, Take take, {required bool inTheBible}) {
+  List<Widget> _voiced(Verse verse, Reading reading) {
     final bible = services.bible;
-    final user = services.session.user;
-    final person = take.isMine ? null : personById(take.readerId!);
-    final name = person?.name ?? 'You';
-    final liked = bible.isLiked(take.id);
-    return VoiceRow(
-      title: name,
-      subtitle: '${person?.church ?? user.church} · ${formatClock(take.seconds)}',
-      titleBadge: inTheBible ? const StatusTag('In the Bible') : null,
-      playLabel: 'Play take by $name',
-      onPlay: () => services.player.play(
-        PlaybackItem(
-          key: 'take-${take.id}',
-          label: verse.reference,
-          subtitle: 'Take by ${person?.name ?? 'you'}',
-          text: verse.text,
-          voice: person == null ? 0 : mockPeople.indexOf(person),
+    final reader = Reader.of(reading.readerId);
+    final key = 'take-${verse.number}';
+    return [
+      VoiceRow(
+        title: reader.name,
+        subtitle: '${reader.church} · ${formatClock(reading.seconds)}',
+        playLabel: 'Play ${verse.reference} read by ${reader.name}',
+        onPlay: () => services.player.play(
+          PlaybackItem(
+            key: key,
+            label: verse.reference,
+            subtitle: 'Read by ${reader.name}',
+            text: verse.text,
+            voice: reader.voice,
+          ),
         ),
+        wave: WaveMini(seed: verse.number + 4, bars: 14, active: services.player.isPlaying(key)),
       ),
-      trailing: [
-        Semantics(
-          button: true,
-          toggled: liked,
-          label: 'Like',
-          child: InkWell(
-            key: Key('like-${take.id}'),
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => bible.toggleLike(verse.number, take.id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.favorite_rounded, size: 15, color: liked ? const Color(0xFFC4553F) : AppColors.muted),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${take.likes}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: liked ? const Color(0xFFC4553F) : AppColors.muted,
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ],
-              ),
+      const Text(
+        'One voice per verse, first come, first served. Every accent and every age is welcome, so there '
+        'is no voting on voices.',
+        style: AppText.small,
+      ),
+      if (reading.isMine)
+        const Align(alignment: Alignment.centerLeft, child: StatusTag('This is your verse', positive: true))
+      else if (bible.hasReported(verse.number))
+        const Text('You reported this recording. An admin will review it.', style: AppText.small)
+      else
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _reporting = true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.flag,
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            icon: const Icon(LucideIcons.flag, size: 15),
+            label: const Text('Report this recording'),
+          ),
+        ),
+    ];
+  }
+
+  Widget _reportForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: gapped([
+        const Text('What is wrong with this recording?', style: AppText.h2),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: gapped([
+            for (final reason in ReportReasons.all)
+              _ReasonButton(label: reason, selected: reason == _reason, onTap: () => setState(() => _reason = reason)),
+          ], 8),
+        ),
+        const Text(
+          'Accents, age and pronunciation are never a reason to report. An admin listens and decides.',
+          style: AppText.small,
+        ),
+        AppButton(label: 'Send report', expand: true, onPressed: _reason == null ? null : _sendReport),
+      ], 10),
+    );
+  }
+}
+
+class _ReasonButton extends StatelessWidget {
+  const _ReasonButton({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: selected ? AppColors.espresso : AppColors.line, width: selected ? 2 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
+                ),
+                if (selected) const Icon(LucideIcons.check, size: 18, color: AppColors.ink),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

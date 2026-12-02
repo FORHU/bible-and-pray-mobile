@@ -8,6 +8,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
+import '../../bible/components/next_verse_card.dart';
 import '../../bible/sheets/verse_sheet.dart';
 import '../../prayers/stores/prayer_store.dart';
 
@@ -21,7 +22,7 @@ class JourneySection extends StatelessWidget {
   Widget _build(BuildContext context) {
     final bible = services.bible;
     final prayers = services.prayers;
-    final nextVerse = bible.firstVerseNeedingVoice;
+    final nextVerse = bible.nextOpenVerse;
     final newVoices = prayers.newVoiceCount;
 
     return Column(
@@ -44,8 +45,12 @@ class JourneySection extends StatelessWidget {
                   seed: 3,
                   pill: const Pill('1 min', icon: LucideIcons.mic, light: true),
                   title: 'Read a verse',
-                  body: 'Genesis 1:$nextVerse is waiting for its first voice.',
-                  onTap: () => showVerseSheet(context, nextVerse),
+                  body: !bible.canRead
+                      ? 'You read Genesis. Exodus is next for you.'
+                      : nextVerse != null
+                      ? 'Genesis 1:$nextVerse is next in line for a voice.'
+                      : 'Every verse in Genesis 1 has a voice.',
+                  onTap: () => readNextVerse(context),
                 ),
                 _JourneyTile(
                   scene: Scene.meadow,
@@ -80,6 +85,23 @@ class JourneySection extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Opens Genesis 1 and, if you may still read there, the next open verse.
+void readNextVerse(BuildContext context) {
+  final bible = services.bible;
+  final root = Navigator.of(context, rootNavigator: true);
+  context.go('/bible/genesis/1');
+  if (!bible.canRead) {
+    services.toasts.show(NextVerseCard.nextBookToast);
+    return;
+  }
+  final next = bible.nextOpenVerse;
+  if (next == null) return;
+  // After the chapter is on screen, so the sheet opens over it.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (root.mounted) showVerseSheet(root.context, next);
+  });
 }
 
 class _JourneyTile extends StatelessWidget {

@@ -4,7 +4,7 @@ import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/components/layout.dart';
 
-/// One chip per Bible edition. Each language will get its own text and progress.
+/// One chip per language. Each has its own Bible, rounds and counter.
 class LanguageChips extends StatelessWidget {
   const LanguageChips({super.key});
 
@@ -18,10 +18,10 @@ class LanguageChips extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        itemCount: bible.languages.length,
+        itemCount: bible.editions.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
-          final language = bible.languages[i];
+          final language = bible.editions[i].language;
           final on = language == bible.language;
           return Semantics(
             selected: on,
@@ -33,7 +33,7 @@ class LanguageChips extends StatelessWidget {
                 onTap: () {
                   bible.setLanguage(language);
                   if (language != 'English') {
-                    services.toasts.show('$language edition: same flow, its own 31,102 verses');
+                    services.toasts.show('$language: its own Bible, rounds and counter');
                   }
                 },
                 child: Padding(

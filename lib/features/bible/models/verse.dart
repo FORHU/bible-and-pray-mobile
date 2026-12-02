@@ -30,10 +30,10 @@ class Chapter {
 }
 
 class VerseOfTheDay {
-  const VerseOfTheDay({required this.verse, required this.readerIds});
+  const VerseOfTheDay({required this.verse, required this.readerId});
 
   final Verse verse;
 
-  /// The people whose takes play, in order.
-  final List<String> readerIds;
+  /// The person whose reading plays.
+  final String readerId;
 }

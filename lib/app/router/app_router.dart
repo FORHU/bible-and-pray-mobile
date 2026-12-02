@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/views/report_queue_view.dart';
 import '../../features/auth/stores/session_store.dart';
 import '../../features/auth/views/welcome_view.dart';
 import '../../features/bible/views/books_view.dart';
@@ -52,6 +53,11 @@ GoRouter buildRouter(SessionStore session) {
           GoRoute(
             path: '/points',
             pageBuilder: (context, state) => const NoTransitionPage(child: PointsView()),
+          ),
+          // Admin report queue, opened from Home. No tab is selected.
+          GoRoute(
+            path: '/admin',
+            pageBuilder: (context, state) => const NoTransitionPage(child: ReportQueueView()),
           ),
         ],
       ),

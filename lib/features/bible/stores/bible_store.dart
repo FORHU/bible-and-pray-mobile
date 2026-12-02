@@ -1,60 +1,83 @@
 import '../../../shared/loadable_store.dart';
 import '../api/bible_repository.dart';
 import '../models/book.dart';
+import '../models/edition.dart';
 import '../models/progress.dart';
-import '../models/take.dart';
+import '../models/reading.dart';
+import '../models/report.dart';
 import '../models/verse.dart';
 
-/// Bible state: books, Genesis 1 and its takes, your progress and the church race.
+/// Bible text size on the chapter screen: the verse size, and the size of the "A" that picks it.
+enum TextSize {
+  small(16, 13),
+  medium(19, 16),
+  large(24, 20);
+
+  const TextSize(this.verse, this.button);
+
+  final double verse;
+  final double button;
+}
+
+/// Bible state: editions, books, Genesis 1 with its one reading per verse, your progress, reports
+/// and the admin queue.
 ///
-/// Your takes count everywhere at once: your level, Genesis progress, the whole-Bible total and
-/// your church's score in the race.
+/// One voice per verse, first come, first served, and one verse per book for each reader. Your
+/// Genesis reading counts everywhere at once: your level, Genesis, the English round and your
+/// church's score in the race.
 class BibleStore extends LoadableStore {
   BibleStore(this._repository);
 
+  static const _myLanguage = 'English';
+
   final BibleRepository _repository;
 
-  String _language = 'English';
-  List<String> _languages = const [];
+  String _language = _myLanguage;
+  List<Edition> _editions = const [];
   List<Book> _books = const [];
-  BibleStats _stats = const BibleStats(totalVerses: 1, voicedVerses: 0, readers: 0);
   VerseOfTheDay? _verseOfTheDay;
   Chapter? _chapter;
-  Map<int, List<Take>> _takes = const {};
+  Map<int, Reading> _readings = const {};
   List<ChurchStanding> _race = const [];
-  int _versesVoicedBefore = 0;
-  int _myTakes = 0;
-  final Set<String> _liked = {};
+  int _booksBefore = 0;
+  List<ReportedRecording> _reports = const [];
+  int _removedThisWeek = 0;
+  final Set<int> _reported = {};
+  int _nextReportId = 0;
+  TextSize _textSize = TextSize.medium;
 
   @override
   Future<void> fetch() async {
     // In parallel, and awaited together so a failure in any of them reaches load().
-    final (languages, books, stats, votd, chapter, takes, race, voiced) = await (
-      _repository.fetchLanguages(),
+    final (editions, books, votd, chapter, readings, race, booksVoiced, queue) = await (
+      _repository.fetchEditions(),
       _repository.fetchBooks(_language),
-      _repository.fetchStats(_language),
       _repository.fetchVerseOfTheDay(_language),
       _repository.fetchChapter(_language, 'Genesis', 1),
-      _repository.fetchTakes(_language, 'Genesis', 1),
+      _repository.fetchReadings(_language, 'Genesis', 1),
       _repository.fetchChurchRace(),
-      _repository.fetchMyVersesVoiced(),
+      _repository.fetchMyBooksVoiced(),
+      _repository.fetchReportQueue(),
     ).wait;
-    _languages = languages;
+    _editions = editions;
     _books = books;
-    _stats = stats;
     _verseOfTheDay = votd;
     _chapter = chapter;
-    _takes = {
-      for (final e in takes.entries) e.key: [...e.value],
-    };
+    _readings = {...readings};
     _race = race;
-    _versesVoicedBefore = voiced;
+    _booksBefore = booksVoiced;
+    _reports = queue.items;
+    _removedThisWeek = queue.removedThisWeek;
   }
 
-  // Language
+  // Editions
 
   String get language => _language;
-  List<String> get languages => _languages;
+  List<Edition> get editions => _editions;
+  Edition get edition => _editions.firstWhere((e) => e.language == _language);
+
+  /// Verses voiced in the current round of the chosen edition, yours included.
+  int get editionVoiced => edition.voicedVerses + (_language == _myLanguage && myVerse != null ? 1 : 0);
 
   void setLanguage(String language) {
     if (language == _language) return;
@@ -64,25 +87,29 @@ class BibleStore extends LoadableStore {
 
   // Your progress
 
-  int get myTakes => _myTakes;
-  int get versesVoiced => _versesVoicedBefore + _myTakes;
-  Level get level => Level.forVerses(versesVoiced);
-  int? get versesToNextLevel => Level.versesToNext(versesVoiced);
+  /// The Genesis 1 verse you read, or null.
+  int? get myVerse {
+    for (final e in _readings.entries) {
+      if (e.value.isMine) return e.key;
+    }
+    return null;
+  }
 
-  // Whole Bible
+  int get booksVoiced => _booksBefore + (myVerse != null ? 1 : 0);
+  Level get level => Level.forBooks(booksVoiced);
+  int? get booksToNextLevel => Level.booksToNext(booksVoiced);
 
-  int get totalVerses => _stats.totalVerses;
-  int get wholeBibleVoiced => _stats.voicedVerses + _myTakes;
-  double get wholeBibleProgress => wholeBibleVoiced / totalVerses;
-  int get readers => _stats.readers;
-
-  /// Books, with your Genesis takes added to Genesis.
+  /// Books, with your Genesis reading added to Genesis.
   List<Book> get books => [
-    for (final b in _books) b.name == 'Genesis' ? b.copyWith(voicedVerses: b.voicedVerses + _myTakes) : b,
+    for (final b in _books)
+      if (b.name == 'Genesis' && myVerse != null)
+        b.copyWith(voicedVerses: b.voicedVerses + 1, myVerse: 'Genesis 1:$myVerse')
+      else
+        b,
   ];
 
   List<ChurchStanding> get churchRace => [
-    for (final c in _race) c.isMine ? c.copyWith(verses: c.verses + _myTakes) : c,
+    for (final c in _race) c.isMine && myVerse != null ? c.copyWith(verses: c.verses + 1) : c,
   ];
 
   VerseOfTheDay get verseOfTheDay => _verseOfTheDay!;
@@ -91,64 +118,107 @@ class BibleStore extends LoadableStore {
 
   Chapter get chapter => _chapter!;
 
-  /// Takes for a verse, most-liked first.
-  List<Take> takesFor(int verse) {
-    final list = [...?_takes[verse]];
-    // Most likes first; ties keep the order they were recorded in.
+  Reading? readingOf(int verse) => _readings[verse];
+
+  /// The first verse still waiting for a voice, or null when every verse has one.
+  int? get nextOpenVerse {
+    for (final v in chapter.verses) {
+      if (!_readings.containsKey(v.number)) return v.number;
+    }
+    return null;
+  }
+
+  /// One verse per book: you can read here until you have read a verse of Genesis.
+  bool get canRead => myVerse == null;
+
+  /// The verse to open when you tap [verse]: an open verse hands you the first one in line.
+  int verseToRead(int verse) {
+    if (_readings.containsKey(verse) || !canRead) return verse;
+    return nextOpenVerse ?? verse;
+  }
+
+  Future<void> upload(int verse, Duration length) async {
+    final reading = await _repository.uploadReading(chapter.verse(verse), length);
+    _readings = {..._readings, verse: reading};
+    notifyListeners();
+  }
+
+  TextSize get textSize => _textSize;
+
+  void setTextSize(TextSize size) {
+    if (size == _textSize) return;
+    _textSize = size;
+    notifyListeners();
+  }
+
+  // Reports
+
+  bool hasReported(int verse) => _reported.contains(verse);
+
+  /// Reports the recording of [verse] and returns its queue item, with your report counted.
+  Future<ReportedRecording> report(int verse, String reason) async {
+    await _repository.reportRecording(chapter.verse(verse), reason);
+    final index = _reports.indexWhere((r) => r.verse == verse && r.isOpen);
+    final ReportedRecording item;
+    if (index >= 0) {
+      final existing = _reports[index];
+      item = existing.copyWith(reasons: {...existing.reasons, reason: (existing.reasons[reason] ?? 0) + 1});
+      _reports = [..._reports]..[index] = item;
+    } else {
+      item = ReportedRecording(
+        id: 'mine-${_nextReportId++}',
+        reference: chapter.verse(verse).reference,
+        verse: verse,
+        readerId: _readings[verse]?.readerId,
+        reasons: {reason: 1},
+      );
+      _reports = [..._reports, item];
+    }
+    _reported.add(verse);
+    notifyListeners();
+    return item;
+  }
+
+  // Admin
+
+  /// Open reports first, most reports first; decided ones at the end.
+  List<ReportedRecording> get reportQueue {
+    final list = [..._reports];
     final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
     list.sort((a, b) {
-      final byLikes = b.likes.compareTo(a.likes);
-      return byLikes != 0 ? byLikes : order[a.id]!.compareTo(order[b.id]!);
+      if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
+      final byReports = b.reports.compareTo(a.reports);
+      return byReports != 0 ? byReports : order[a.id]!.compareTo(order[b.id]!);
     });
     return list;
   }
 
-  /// The take that plays in the audio Bible, or null if nobody has read the verse.
-  Take? topTake(int verse) {
-    final list = takesFor(verse);
-    return list.isEmpty ? null : list.first;
-  }
+  int get openReports => _reports.where((r) => r.isOpen).length;
+  int get totalReports => _reports.fold(0, (sum, r) => sum + r.reports);
+  int get removedThisWeek => _removedThisWeek;
 
-  /// The first verse with no voice yet (Home's "Read a verse"), or 1 if every verse has one.
-  int get firstVerseNeedingVoice {
-    for (final v in chapter.verses) {
-      if ((_takes[v.number] ?? const []).isEmpty) return v.number;
+  ReportedRecording reportById(String id) => _reports.firstWhere((r) => r.id == id);
+
+  /// Takes the recording down; its verse opens for the next person.
+  Future<void> removeRecording(String id) async {
+    await _repository.resolveReport(id, remove: true);
+    final item = reportById(id);
+    _setStatus(id, ReportStatus.removed);
+    _removedThisWeek++;
+    if (item.verse case final verse?) {
+      _readings = {..._readings}..remove(verse);
+      _reported.remove(verse);
     }
-    return 1;
+    notifyListeners();
   }
 
-  /// How many different people read this chapter, you included.
-  int get chapterVoiceCount => {
-    for (final takes in _takes.values)
-      for (final t in takes) t.readerId ?? 'me',
-  }.length;
-
-  bool isLiked(String takeId) => _liked.contains(takeId);
-
-  /// Adds your take. Returns true if it is the verse's first, which makes it the one in the Bible.
-  Future<bool> submitTake(int verse, Duration length) async {
-    final first = (_takes[verse] ?? const []).isEmpty;
-    final take = await _repository.submitTake(chapter.verse(verse), length, first: first);
-    _takes = {
-      ..._takes,
-      verse: [...?_takes[verse], take],
-    };
-    _myTakes++;
+  Future<void> keepRecording(String id) async {
+    await _repository.resolveReport(id, remove: false);
+    _setStatus(id, ReportStatus.kept);
     notifyListeners();
-    return first;
   }
 
-  Future<void> toggleLike(int verse, String takeId) async {
-    final liked = !_liked.contains(takeId);
-    liked ? _liked.add(takeId) : _liked.remove(takeId);
-    _takes = {
-      ..._takes,
-      verse: [
-        for (final t in _takes[verse] ?? const <Take>[])
-          t.id == takeId ? t.copyWith(likes: t.likes + (liked ? 1 : -1)) : t,
-      ],
-    };
-    notifyListeners();
-    await _repository.setLiked(takeId, liked);
+  void _setStatus(String id, ReportStatus status) {
+    _reports = [for (final r in _reports) r.id == id ? r.copyWith(status: status) : r];
   }
 }

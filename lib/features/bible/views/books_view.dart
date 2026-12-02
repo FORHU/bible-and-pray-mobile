@@ -6,27 +6,27 @@ import '../../../app/theme/app_theme.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/top_bar.dart';
-import '../../home/components/progress_panels.dart';
 import '../components/book_row.dart';
+import '../components/edition_panel.dart';
 import '../components/language_chips.dart';
+import '../models/book.dart';
 
-/// The Bible tab: editions, overall progress, and the books.
+/// The Bible tab: languages, the chosen edition's round, and the books.
 class BooksView extends StatelessWidget {
   const BooksView({super.key});
 
   @override
   Widget build(BuildContext context) {
     return StoreGate(
-      stores: [services.bible, services.points],
+      stores: [services.bible],
       builder: (context) {
         final bible = services.bible;
-        final points = services.points;
         return TabScreen(
           children: [
             const TopBar(title: 'Bible'),
             const TitleBlock(kicker: 'One verse, one voice', title: 'The Bible, read by all of us'),
             const FullBleed(child: LanguageChips()),
-            const WholeBiblePanel(onBibleTab: true),
+            const EditionPanel(),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: gapped([
@@ -34,17 +34,15 @@ class BooksView extends StatelessWidget {
                 for (final book in bible.books)
                   BookRow(
                     book: book,
-                    detail:
-                        '${formatCount(book.voicedVerses)} / ${formatCount(book.totalVerses)} verses'
-                        '${book.isComplete ? ' · complete' : ''}',
-                    trailing: points.isDownloaded(book.name)
-                        ? const StatusTag('Saved', positive: true)
+                    detail: _detail(book),
+                    trailing: book.myVerse != null
+                        ? const StatusTag('Done', positive: true)
                         : Text('${book.percentVoiced}%', style: AppText.small.copyWith(fontFeatures: AppText.tabular)),
                     onTap: () {
                       if (book.name == 'Genesis') {
                         context.go('/bible/genesis/1');
                       } else {
-                        services.toasts.show('Only Genesis 1 is in the mock data for now');
+                        services.toasts.show('Prototype: open Genesis to try reading');
                       }
                     },
                   ),
@@ -54,5 +52,11 @@ class BooksView extends StatelessWidget {
         );
       },
     );
+  }
+
+  static String _detail(Book book) {
+    if (book.myVerse case final mine?) return 'You read $mine';
+    return '${formatCount(book.voicedVerses)} / ${formatCount(book.totalVerses)} verses'
+        '${book.isFinished ? ' · finished' : ''}';
   }
 }

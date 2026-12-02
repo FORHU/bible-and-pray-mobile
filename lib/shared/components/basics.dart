@@ -83,7 +83,7 @@ class ProgressBar extends StatelessWidget {
   }
 }
 
-/// Rounded label on a photo: dark glass by default, white when [light].
+/// Rounded label on a photo: dark glass by default, white when [light]. Icons are star yellow.
 class Pill extends StatelessWidget {
   const Pill(this.label, {super.key, this.icon, this.iconColor, this.light = false});
 
@@ -105,7 +105,7 @@ class Pill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[Icon(icon, size: 13, color: iconColor ?? fg), const SizedBox(width: 5)],
+            if (icon != null) ...[Icon(icon, size: 13, color: iconColor ?? AppColors.star), const SizedBox(width: 5)],
             Flexible(
               child: Text(
                 label,
@@ -146,6 +146,23 @@ class StatusTag extends StatelessWidget {
           label,
           style: const TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.card),
         ),
+      ),
+    );
+  }
+}
+
+/// The small "You" chip next to your church or language.
+class YouChip extends StatelessWidget {
+  const YouChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
+      child: const Text(
+        'You',
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ink),
       ),
     );
   }

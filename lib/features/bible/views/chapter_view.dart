@@ -10,13 +10,15 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
-import '../../../shared/people.dart';
+import '../components/next_verse_card.dart';
+import '../components/reader.dart';
+import '../components/text_size_control.dart';
 import '../components/verse_row.dart';
-import '../models/take.dart';
 import '../models/verse.dart';
 import '../sheets/verse_sheet.dart';
 
-/// A chapter, verse by verse, each showing who read it. Only Genesis 1 is in the mock data.
+/// A chapter, verse by verse, each with its one voice or open for the next reader.
+/// Only Genesis 1 is in the mock data.
 class ChapterView extends StatelessWidget {
   const ChapterView({super.key, required this.book, required this.chapter});
 
@@ -38,18 +40,15 @@ class ChapterView extends StatelessWidget {
           }
           return TabScreen(
             children: [
-              _Hero(chapter: ch, language: bible.language),
+              _Hero(chapter: ch, edition: '${bible.language} · ${bible.edition.translation}'),
               Row(
                 children: [
                   AppButton(label: 'Play chapter', icon: Icons.play_arrow_rounded, onPressed: () => _playChapter(ch)),
                   const Spacer(),
-                  Text(
-                    '${ch.verses.length} verses\n${bible.chapterVoiceCount} voices',
-                    textAlign: TextAlign.right,
-                    style: AppText.small,
-                  ),
+                  const TextSizeControl(),
                 ],
               ),
+              NextVerseCard(onRead: (verse) => showVerseSheet(context, verse)),
               FullBleed(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -59,7 +58,7 @@ class ChapterView extends StatelessWidget {
                   ),
                 ),
               ),
-              const FinePrint('Genesis 1:1–14 in the mock data (KJV, public domain).'),
+              const FinePrint('Genesis 1:1–14, NIV. © Biblica, shown for an internal prototype only.'),
             ],
           );
         },
@@ -69,14 +68,22 @@ class ChapterView extends StatelessWidget {
 
   Widget _verseRow(BuildContext context, Verse verse) {
     final bible = services.bible;
-    final top = bible.topTake(verse.number);
-    final count = bible.takesFor(verse.number).length;
+    final reading = bible.readingOf(verse.number);
+    final reader = reading == null ? null : Reader.of(reading.readerId);
+    final firstInLine = verse.number == bible.nextOpenVerse && bible.canRead;
     return VerseRow(
       verse: verse,
-      needsVoice: top == null,
-      tag: top == null
-          ? 'Needs a voice. Be the first.'
-          : '${_readerName(top)} · ${_readerCity(top)} · $count ${count == 1 ? 'take' : 'takes'}',
+      fontSize: bible.textSize.verse,
+      voice: reading == null
+          ? VerseVoice.open
+          : reading.isMine
+          ? VerseVoice.mine
+          : VerseVoice.someone,
+      tag: reader != null
+          ? '${reader.name} · ${reader.city}'
+          : firstInLine
+          ? 'Next in line. Tap to read it.'
+          : 'Open, waiting for a voice',
       playing: services.player.isPlaying(verseKey(verse)),
       onTap: () => showVerseSheet(context, verse.number),
     );
@@ -86,13 +93,13 @@ class ChapterView extends StatelessWidget {
     final bible = services.bible;
     services.player.playQueue([
       for (final verse in ch.verses)
-        if (bible.topTake(verse.number) case final top?)
+        if (bible.readingOf(verse.number) case final reading?)
           PlaybackItem(
             key: verseKey(verse),
             label: verse.reference,
-            subtitle: 'Read by ${top.isMine ? 'you' : _readerName(top)} · ${_readerCity(top)}',
+            subtitle: 'Read by ${Reader.of(reading.readerId).name} · ${Reader.of(reading.readerId).city}',
             text: verse.text,
-            voice: top.isMine ? 0 : mockPeople.indexOf(personById(top.readerId!)),
+            voice: Reader.of(reading.readerId).voice,
           ),
     ]);
   }
@@ -101,15 +108,13 @@ class ChapterView extends StatelessWidget {
 /// Identifies a verse row for highlighting while it plays.
 String verseKey(Verse verse) => '${verse.book}-${verse.chapter}-${verse.number}';
 
-String _readerName(Take take) => take.isMine ? 'You' : personById(take.readerId!).name;
-
-String _readerCity(Take take) => take.isMine ? services.session.user.city : personById(take.readerId!).city;
-
 class _Hero extends StatelessWidget {
-  const _Hero({required this.chapter, required this.language});
+  const _Hero({required this.chapter, required this.edition});
 
   final Chapter chapter;
-  final String language;
+
+  /// "English · NIV".
+  final String edition;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +133,7 @@ class _Hero extends StatelessWidget {
                 semanticLabel: 'Back to books',
                 onPressed: () => context.go('/bible'),
               ),
-              Pill(language),
+              Pill(edition),
             ],
           ),
           Align(

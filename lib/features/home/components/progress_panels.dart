@@ -4,51 +4,104 @@ import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/components/basics.dart';
-import '../../bible/models/progress.dart';
 import '../../../shared/components/layout.dart';
+import '../../bible/models/edition.dart';
+import '../../bible/models/progress.dart';
 
-/// "8,413 of 31,102 verses voiced" with a bar. Also used at the top of the Bible tab.
-class WholeBiblePanel extends StatelessWidget {
-  const WholeBiblePanel({super.key, this.onBibleTab = false});
-
-  /// The Bible tab's version: "English edition · 6,940 readers" instead of a title.
-  final bool onBibleTab;
+/// Languages racing by Bibles finished. Your language is marked "You".
+class LanguageRacePanel extends StatelessWidget {
+  const LanguageRacePanel({super.key});
 
   @override
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
 
   Widget _build(BuildContext context) {
     final bible = services.bible;
+    final editions = bible.editions;
     return Panel(
       children: [
-        if (onBibleTab)
-          Row(
-            children: [
-              Expanded(
-                child: Text('${bible.language} edition', overflow: TextOverflow.ellipsis, style: AppText.small),
-              ),
-              const SizedBox(width: 12),
-              Text('${formatCount(bible.readers)} readers', style: AppText.small),
-            ],
-          )
-        else
-          SectionHeader('Whole Bible', trailing: Text(bible.language, style: AppText.small)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+        const SectionHeader('Language race', trailing: Text('Bibles finished', style: AppText.small)),
+        Column(
           children: [
-            Text(formatCount(bible.wholeBibleVoiced), style: AppText.bigNumber),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'of ${formatCount(bible.totalVerses)} verses${onBibleTab ? '' : ' voiced'}',
-                style: AppText.muted,
+            for (var i = 0; i < editions.length; i++)
+              _LanguageRow(
+                rank: i + 1,
+                edition: editions[i],
+                isMine: editions[i].language == bible.language,
+                last: i == editions.length - 1,
               ),
-            ),
           ],
         ),
-        ProgressBar(value: bible.wholeBibleProgress),
+        const Text(
+          'When every verse has a voice, that Bible is finished and a new round starts from Genesis 1:1.',
+          style: AppText.small,
+        ),
       ],
+    );
+  }
+}
+
+class _LanguageRow extends StatelessWidget {
+  const _LanguageRow({required this.rank, required this.edition, required this.isMine, required this.last});
+
+  final int rank;
+  final Edition edition;
+  final bool isMine;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text(
+              '$rank',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+                fontFeatures: AppText.tabular,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        edition.language,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (isMine) ...[const SizedBox(width: 4), const YouChip()],
+                  ],
+                ),
+                Text(
+                  'Round ${formatCount(edition.round)} is ${edition.percentVoiced}% voiced',
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted, fontFeatures: AppText.tabular),
+                ),
+                const SizedBox(height: 6),
+                ProgressBar(value: edition.percentVoiced / 100),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${formatCount(edition.finished)}×',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: AppText.tabular),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -103,14 +156,7 @@ class _RaceRow extends StatelessWidget {
             child: Row(
               children: [
                 Flexible(child: Text(standing.label, overflow: TextOverflow.ellipsis)),
-                if (standing.isMine) ...[
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
-                    child: const Text('You', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                  ),
-                ],
+                if (standing.isMine) ...[const SizedBox(width: 4), const YouChip()],
               ],
             ),
           ),

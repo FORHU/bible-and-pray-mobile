@@ -5,15 +5,11 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/basics.dart';
+import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../../shared/people.dart';
-import '../../../shared/components/layout.dart';
 
-/// "Kim, Maria and Anna".
-String joinNames(List<String> names) =>
-    names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
-
-/// The big photo card on Home. Tapping it plays the verse in each reader's voice.
+/// The big photo card on Home. Tapping it plays the verse in its reader's voice.
 class VerseOfTheDayCard extends StatelessWidget {
   const VerseOfTheDayCard({super.key});
 
@@ -22,19 +18,18 @@ class VerseOfTheDayCard extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final votd = services.bible.verseOfTheDay;
-    final readers = [for (final id in votd.readerIds) personById(id)];
+    final reader = personById(votd.readerId);
     final verse = votd.verse;
 
-    void play() => services.player.playQueue([
-      for (var i = 0; i < readers.length; i++)
-        PlaybackItem(
-          key: 'votd-$i',
-          label: verse.reference,
-          subtitle: 'Read by ${readers[i].name}',
-          text: verse.text,
-          voice: i,
-        ),
-    ]);
+    void play() => services.player.play(
+      PlaybackItem(
+        key: 'votd',
+        label: verse.reference,
+        subtitle: 'Read by ${reader.name} · ${reader.city}',
+        text: verse.text,
+        voice: mockPeople.indexOf(reader),
+      ),
+    );
 
     return Semantics(
       button: true,
@@ -48,9 +43,9 @@ class VerseOfTheDayCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            PillRow(
-              left: const Pill('Verse of the day'),
-              right: Pill('${readers.length} voices', icon: Icons.star_rounded, iconColor: AppColors.star, light: true),
+            const PillRow(
+              left: Pill('Verse of the day'),
+              right: Pill('Listen', icon: Icons.play_arrow_rounded, light: true),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,7 +63,7 @@ class VerseOfTheDayCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${verse.reference} · Tap to hear it read by ${joinNames([for (final r in readers) r.firstName])}',
+                  '${verse.reference} · Read by ${reader.name}, ${reader.city}',
                   style: TextStyle(fontSize: 12.5, color: AppColors.card.withValues(alpha: .85)),
                 ),
               ],

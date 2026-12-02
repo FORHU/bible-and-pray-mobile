@@ -1,6 +1,7 @@
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/book.dart';
 import 'package:biblenprayer/features/bible/models/progress.dart';
+import 'package:biblenprayer/features/bible/models/report.dart';
 import 'package:biblenprayer/features/bible/stores/bible_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,93 +27,134 @@ void main() {
     await store.load();
   });
 
-  group('levels', () {
-    test('you start at level 3, Faithful Reader, 14 verses from the next level', () {
-      expect(store.versesVoiced, 11);
+  Book genesis() => store.books.firstWhere((b) => b.name == 'Genesis');
+
+  group('levels count books', () {
+    test('you start at level 3, Faithful Reader, with 11 books and 14 to the next level', () {
+      expect(store.booksVoiced, 11);
       expect(store.level.number, 3);
       expect(store.level.name, 'Faithful Reader');
-      expect(store.versesToNextLevel, 14);
-    });
-
-    test('voicing 14 more verses makes you a Voice of the Word', () async {
-      for (var i = 0; i < 14; i++) {
-        await store.submitTake(12, const Duration(seconds: 5));
-      }
-      expect(store.level.number, 4);
-      expect(store.level.name, 'Voice of the Word');
-      expect(store.versesToNextLevel, 25);
+      expect(store.booksToNextLevel, 14);
     });
 
     test('Psalmist is the last level', () {
-      expect(Level.forVerses(50).name, 'Psalmist');
-      expect(Level.versesToNext(50), isNull);
-      expect(Level.forVerses(0).name, 'Listener');
+      expect(Level.forBooks(50).name, 'Psalmist');
+      expect(Level.booksToNext(50), isNull);
+      expect(Level.forBooks(0).name, 'Listener');
     });
   });
 
-  group('takes', () {
-    test('the first take on an empty verse gets one like and counts everywhere', () async {
-      final first = await store.submitTake(12, const Duration(seconds: 4));
-      expect(first, isTrue);
-      expect(store.takesFor(12).single.likes, 1);
-      expect(store.takesFor(12).single.isMine, isTrue);
-      expect(store.wholeBibleVoiced, 8414);
-      expect(store.books.firstWhere((b) => b.name == 'Genesis').voicedVerses, 1248);
+  group('one voice per verse', () {
+    test('Genesis 1:12 is next in line, then 1:14', () async {
+      expect(store.nextOpenVerse, 12);
+      expect(store.readingOf(12), isNull);
+      expect(store.readingOf(1)!.readerId, 'p0');
+    });
+
+    test('reading Genesis 1:12 makes it yours and counts everywhere', () async {
+      await store.upload(12, const Duration(seconds: 4));
+      expect(store.readingOf(12)!.isMine, isTrue);
+      expect(store.myVerse, 12);
+      expect(store.nextOpenVerse, 14);
+      expect(store.booksVoiced, 12);
+      expect(store.booksToNextLevel, 13);
+      expect(genesis().voicedVerses, 1248);
+      expect(genesis().myVerse, 'Genesis 1:12');
+      expect(store.editionVoiced, 8399);
       expect(store.churchRace.firstWhere((c) => c.isMine).verses, 1205);
     });
 
-    test('a take on a verse that already has takes starts with no likes', () async {
-      final first = await store.submitTake(2, const Duration(seconds: 6));
-      expect(first, isFalse);
-      expect(store.takesFor(2).firstWhere((t) => t.isMine).likes, 0);
+    test('opening an open verse hands you the first one in line; a voiced verse stays itself', () {
+      expect(store.verseToRead(14), 12);
+      expect(store.verseToRead(2), 2);
     });
 
-    test('a take is at least 3 seconds long', () async {
-      await store.submitTake(12, const Duration(milliseconds: 800));
-      expect(store.takesFor(12).single.seconds, 3);
+    test('one verse per book: after reading one in Genesis you cannot read another', () async {
+      expect(store.canRead, isTrue);
+      await store.upload(12, const Duration(seconds: 4));
+      expect(store.canRead, isFalse);
+      expect(store.verseToRead(14), 14);
     });
 
-    test('Genesis 1:12 is the first verse still waiting for a voice', () async {
-      expect(store.firstVerseNeedingVoice, 12);
-      await store.submitTake(12, const Duration(seconds: 5));
-      expect(store.firstVerseNeedingVoice, 14);
-    });
-
-    test('the most-liked take is the one that plays in the Bible', () {
-      expect(store.topTake(2)!.likes, 47);
-      expect(store.topTake(12), isNull);
-    });
-
-    test('liking a take adds one, liking it again takes it back', () async {
-      final second = store.takesFor(2)[1];
-      await store.toggleLike(2, second.id);
-      expect(store.isLiked(second.id), isTrue);
-      expect(store.takesFor(2)[1].likes, second.likes + 1);
-      await store.toggleLike(2, second.id);
-      expect(store.isLiked(second.id), isFalse);
-      expect(store.takesFor(2)[1].likes, second.likes);
-    });
-
-    test('takes are listed most-liked first', () async {
-      await store.submitTake(2, const Duration(seconds: 5)); // yours, no likes yet
-      expect(store.takesFor(2).map((t) => t.likes), [47, 34, 21, 0]);
-      expect(store.takesFor(2).last.isMine, isTrue);
-    });
-
-    test('Genesis 1 is read by 8 people, 9 once you add yours', () async {
-      expect(store.chapterVoiceCount, 8);
-      await store.submitTake(12, const Duration(seconds: 5));
-      expect(store.chapterVoiceCount, 9);
+    test('a reading is at least 3 seconds long', () async {
+      await store.upload(12, const Duration(milliseconds: 800));
+      expect(store.readingOf(12)!.seconds, 3);
     });
   });
 
-  test('the whole Bible is 27% voiced', () {
-    expect((store.wholeBibleProgress * 100).round(), 27);
+  group('reports and the admin queue', () {
+    test('4 recordings wait for review, most reports first; 11 reports, 12 removed this week', () {
+      expect(store.openReports, 4);
+      expect(store.totalReports, 11);
+      expect(store.removedThisWeek, 12);
+      expect(store.reportQueue.map((r) => r.reports), [5, 3, 2, 1]);
+    });
+
+    test('reporting Genesis 1:7 adds to its existing report', () async {
+      final item = await store.report(7, 'Sexual content');
+      expect(item.id, 'q1');
+      expect(item.reports, 6);
+      expect(item.reasons['Sexual content'], 1);
+      expect(store.hasReported(7), isTrue);
+      expect(store.openReports, 4);
+    });
+
+    test('reporting Genesis 1:3 starts a new item for its reader', () async {
+      final item = await store.report(3, 'Cursing or insults');
+      expect(item.reference, 'Genesis 1:3');
+      expect(item.reports, 1);
+      expect(item.readerId, store.readingOf(3)!.readerId);
+      expect(store.openReports, 5);
+    });
+
+    test('removing a recording reopens its verse and counts as removed', () async {
+      await store.removeRecording('q1');
+      expect(store.readingOf(7), isNull);
+      expect(store.removedThisWeek, 13);
+      expect(store.openReports, 3);
+      expect(store.reportQueue.last.status, ReportStatus.removed);
+      expect(store.nextOpenVerse, 7);
+    });
+
+    test('removing your own recording lets you read in Genesis again', () async {
+      await store.upload(12, const Duration(seconds: 4));
+      final item = await store.report(12, 'Other');
+      await store.removeRecording(item.id);
+      expect(store.myVerse, isNull);
+      expect(store.canRead, isTrue);
+      expect(store.booksVoiced, 11);
+    });
+
+    test('keeping a recording closes its report and leaves the verse', () async {
+      await store.keepRecording('q1');
+      expect(store.readingOf(7), isNotNull);
+      expect(store.reportQueue.last.status, ReportStatus.kept);
+      expect(store.openReports, 3);
+      expect(store.removedThisWeek, 12);
+    });
   });
 
-  test('switching language changes the edition', () {
-    store.setLanguage('Tagalog');
-    expect(store.language, 'Tagalog');
+  group('editions', () {
+    test('English NIV is round 201 with 8,398 verses voiced', () {
+      expect(store.edition.translation, 'NIV');
+      expect(store.edition.round, 201);
+      expect(store.editionVoiced, 8398);
+    });
+
+    test('switching to Korean shows its own round and counter', () {
+      store.setLanguage('Korean');
+      expect(store.language, 'Korean');
+      expect(store.edition.translation, '개역개정');
+      expect(store.edition.round, 2566);
+      expect(store.editionVoiced, 18972);
+    });
+  });
+
+  test('verse text is medium (19 px) until you choose another size', () {
+    expect(store.textSize, TextSize.medium);
+    expect(store.textSize.verse, 19);
+    store.setTextSize(TextSize.large);
+    expect(store.textSize.verse, 24);
   });
 
   test('a failed load shows the error and can be retried', () async {

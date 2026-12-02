@@ -11,9 +11,24 @@ void main() {
     await tapText(tester, 'Create new account');
 
     expect(find.text('Today’s journey'), findsOneWidget);
-    expect(find.text('The Lord is my shepherd; I shall not want.'), findsOneWidget);
+    expect(find.text('The Lord is my shepherd, I lack nothing.'), findsOneWidget);
+    expect(find.text('Psalm 23:1 · Read by Kim Ji-hoon, Seoul'), findsOneWidget);
     expect(find.text('Faithful Reader'), findsOneWidget);
+    expect(find.text('11 of 66'), findsOneWidget);
+    expect(find.text('14 books'), findsOneWidget);
+    expect(find.text('Language race'), findsOneWidget);
+    expect(find.text('2,565×'), findsOneWidget);
+    expect(find.text('Round 201 is 27% voiced'), findsOneWidget);
     expect(find.text('Onnuri Church, Seoul'), findsOneWidget);
+  });
+
+  testWidgets('"Read a verse" on Home opens the next open verse in Genesis 1', (tester) async {
+    await startApp(tester);
+
+    await tapText(tester, 'Read a verse');
+
+    expect(find.text('Genesis 1:12 · English · NIV'), findsOneWidget);
+    expect(find.text('This verse is yours to read.'), findsOneWidget);
   });
 
   testWidgets('the bottom bar switches between the four tabs', (tester) async {

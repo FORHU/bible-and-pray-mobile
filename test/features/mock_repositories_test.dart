@@ -1,4 +1,5 @@
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
+import 'package:biblenprayer/features/bible/models/report.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/shared/people.dart';
@@ -8,40 +9,66 @@ void main() {
   group('MockBibleRepository', () {
     final bible = MockBibleRepository(latency: Duration.zero);
 
-    test('Genesis 1 has the 14 verses from the prototype', () async {
+    test('Genesis 1 has the 14 NIV verses from the prototype', () async {
       final chapter = await bible.fetchChapter('English', 'Genesis', 1);
       expect(chapter.verses, hasLength(14));
-      expect(chapter.verses.first.text, 'In the beginning God created the heaven and the earth.');
+      expect(chapter.verses.first.text, 'In the beginning God created the heavens and the earth.');
       expect(chapter.verses.last.reference, 'Genesis 1:14');
     });
 
-    test('takes are seeded exactly like the prototype', () async {
-      final takes = await bible.fetchTakes('English', 'Genesis', 1);
-      expect(takes[12], isEmpty);
-      expect(takes[14], isEmpty);
-      expect(takes[1], hasLength(1));
-      expect(takes[1]!.single.readerId, mockPeople[0].id);
-      expect(takes[2], hasLength(3));
-      expect(takes[2]!.map((t) => t.likes), [47, 34, 21]);
+    test('each verse has at most one reading, seeded like the prototype', () async {
+      final readings = await bible.fetchReadings('English', 'Genesis', 1);
+      expect(readings[12], isNull);
+      expect(readings[14], isNull);
+      expect(readings, hasLength(12));
+      expect(readings[1]!.readerId, mockPeople[0].id);
+      expect(readings[1]!.seconds, 6);
+      expect(personById(readings[2]!.readerId!).name, 'Joshua Reyes');
+      expect(readings[2]!.seconds, 7);
     });
 
     test('only Genesis 1 is in the mock data', () {
       expect(bible.fetchChapter('English', 'Exodus', 1), throwsA(isA<ChapterNotAvailable>()));
     });
 
-    test('has 8 books, 5 languages and the whole-Bible totals', () async {
-      expect(await bible.fetchBooks('English'), hasLength(8));
-      expect(await bible.fetchLanguages(), ['English', 'Tagalog', 'Korean', 'Español', '日本語']);
-      final stats = await bible.fetchStats('English');
-      expect(stats.voicedVerses, 8413);
-      expect(stats.totalVerses, 31102);
-      expect(stats.readers, 6940);
+    test('has 8 books; you read a verse in Psalms, Matthew and John', () async {
+      final books = await bible.fetchBooks('English');
+      expect(books, hasLength(8));
+      expect(books.firstWhere((b) => b.name == 'Psalms').myVerse, 'Psalm 23:4');
+      expect(books.firstWhere((b) => b.name == 'Genesis').myVerse, isNull);
+      expect(books.where((b) => b.myVerse != null).map((b) => b.name), ['Psalms', 'Matthew', 'John']);
+      expect(await bible.fetchMyBooksVoiced(), 11);
     });
 
-    test('verse of the day is Psalm 23:1 read by Kim, Maria and Anna', () async {
+    test('five editions race; English is the NIV, finished 200 times, round 201 at 27%', () async {
+      final editions = await bible.fetchEditions();
+      expect(editions.map((e) => e.language), ['Korean', 'English', 'Español', 'Tagalog', '日本語']);
+      final english = editions[1];
+      expect(english.translation, 'NIV');
+      expect(english.finished, 200);
+      expect(english.round, 201);
+      expect(english.percentVoiced, 27);
+      expect(english.voicedVerses, 8398);
+      expect(editions.first.finished, 2565);
+    });
+
+    test('the report queue has 4 recordings, Genesis 1:7 with 5 reports first', () async {
+      final queue = await bible.fetchReportQueue();
+      expect(queue.items, hasLength(4));
+      final first = queue.items.first;
+      expect(first.reference, 'Genesis 1:7');
+      expect(first.verse, 7);
+      expect(first.reports, 5);
+      expect(first.reasons, {'Not the Bible verse': 3, 'Cursing or insults': 2});
+      expect(first.status, ReportStatus.open);
+      expect(queue.removedThisWeek, 12);
+    });
+
+    test('verse of the day is Psalm 23:1 read by Kim Ji-hoon', () async {
       final votd = await bible.fetchVerseOfTheDay('English');
       expect(votd.verse.reference, 'Psalm 23:1');
-      expect(votd.readerIds.map((id) => personById(id).firstName), ['Kim', 'Maria', 'Anna']);
+      expect(votd.verse.text, 'The Lord is my shepherd, I lack nothing.');
+      expect(personById(votd.readerId).name, 'Kim Ji-hoon');
     });
   });
 
