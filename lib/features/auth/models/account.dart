@@ -1,4 +1,5 @@
-/// A signed-up user as the API returns it (`PublicUser`).
+/// A signed-up user as the API returns it (`PublicUser`). `city`, `country` and the church are
+/// null until the account's profile has been filled in via `PATCH /v1/auth/me`.
 class Account {
   const Account({required this.id, required this.email, this.displayName, this.roles = const []});
 

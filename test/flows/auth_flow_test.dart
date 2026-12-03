@@ -125,4 +125,43 @@ void main() {
     await tapKey(tester, 'account-sign-out');
     expect(find.text('Read the Word together'), findsOneWidget);
   });
+
+  testWidgets('the example account has no edit-profile option', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'top-bar-avatar');
+    expect(find.byKey(const Key('account-edit-profile')), findsNothing);
+  });
+
+  testWidgets('editing the profile updates what the account sheet shows', (tester) async {
+    final repo = MockAuthRepository()..seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+    final using = Services.mock(latency: Duration.zero, auth: repo);
+    await using.session.signIn(email: 'ruth@example.com', password: 'password1');
+    await startApp(tester, signedIn: false, using: using);
+
+    await tapKey(tester, 'top-bar-avatar');
+    await tapKey(tester, 'account-edit-profile');
+    expect(find.text('Edit profile'), findsOneWidget);
+
+    await enterField(tester, 'profile-city', 'Davao');
+    await enterField(tester, 'profile-country', 'Philippines');
+    await enterField(tester, 'profile-church', 'Davao Victory Church');
+    await tapKey(tester, 'profile-save');
+
+    expect(find.text('Profile updated.'), findsOneWidget);
+    expect(find.text('Davao, Philippines · Davao Victory Church'), findsOneWidget, reason: 'the account sheet below refreshes');
+  });
+
+  testWidgets('an empty profile form is rejected before sending', (tester) async {
+    final repo = MockAuthRepository()..seed(email: 'ruth@example.com', password: 'password1');
+    final using = Services.mock(latency: Duration.zero, auth: repo);
+    await using.session.signIn(email: 'ruth@example.com', password: 'password1');
+    await startApp(tester, signedIn: false, using: using);
+
+    await tapKey(tester, 'top-bar-avatar');
+    await tapKey(tester, 'account-edit-profile');
+    await enterField(tester, 'profile-name', '');
+    await tapKey(tester, 'profile-save');
+
+    expect(find.text('Fill in at least one field.'), findsOneWidget);
+  });
 }

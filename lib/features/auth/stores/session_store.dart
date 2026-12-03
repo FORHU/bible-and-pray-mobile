@@ -15,28 +15,45 @@ class CurrentUser {
     required this.church,
     required this.city,
     required this.country,
+    this.id,
+    this.email,
+    this.churchId,
   });
 
-  /// A real account. The API has no profile yet, so church and place are the example's.
+  /// A real account, with its actual profile. `city`, `country` and `church` are empty until the
+  /// account has set them (`PATCH /v1/auth/me`) — not the example's values.
   factory CurrentUser.forAccount(Account account) {
     final display = account.displayName?.trim() ?? '';
     final name = display.isEmpty ? account.email.split('@').first : display;
     return CurrentUser(
+      id: account.id,
+      email: account.email,
       name: name,
       initials: initialsOf(name),
-      church: mockCurrentUser.church,
-      city: mockCurrentUser.city,
-      country: mockCurrentUser.country,
+      church: account.churchName ?? '',
+      churchId: account.churchId,
+      city: account.city ?? '',
+      country: account.country ?? '',
     );
   }
+
+  /// Null for the example reader, which has no account behind it.
+  final String? id;
+  final String? email;
 
   final String name;
   final String initials;
   final String church;
+  final String? churchId;
   final String city;
   final String country;
 
-  String get place => '$city, $country';
+  /// "City, Country", or just the one that is set, or empty when neither is.
+  String get place {
+    if (city.isEmpty) return country;
+    if (country.isEmpty) return city;
+    return '$city, $country';
+  }
 
   /// First letters of the first two words: "Joel Diaz" → "JD".
   static String initialsOf(String name) =>
@@ -158,6 +175,14 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
       }
     }
     await _end();
+  }
+
+  /// Updates the signed-in account's profile. Only non-null fields change. Throws if there is no
+  /// real account signed in (the example reader has nothing to save to).
+  Future<void> updateProfile({String? displayName, String? city, String? country, String? church}) async {
+    if (_account == null) throw const Unauthorized('Sign in to edit your profile.');
+    _account = await _auth.updateProfile(displayName: displayName, city: city, country: country, church: church);
+    notifyListeners();
   }
 
   /// One refresh at a time: refresh tokens are single-use, so a second call in parallel would

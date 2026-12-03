@@ -9,6 +9,16 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const user = {'id': 'u1', 'email': 'ruth@example.com', 'displayName': 'Ruth Martin', 'createdAt': 'x', 'updatedAt': 'y'};
+const userWithProfile = {
+  'id': 'u1',
+  'email': 'ruth@example.com',
+  'displayName': 'Ruth Martin',
+  'city': 'Davao',
+  'country': 'Philippines',
+  'church': {'id': 'c1', 'name': 'Davao Victory Church'},
+  'createdAt': 'x',
+  'updatedAt': 'y',
+};
 
 class StaticTokens implements TokenAccess {
   @override
@@ -88,6 +98,40 @@ void main() {
     expect(account.id, 'u1');
   });
 
+  test('me parses city, country and the church object', () async {
+    answer(200, userWithProfile);
+    final account = await repo.me();
+    expect(account.city, 'Davao');
+    expect(account.country, 'Philippines');
+    expect(account.churchId, 'c1');
+    expect(account.churchName, 'Davao Victory Church');
+  });
+
+  test('me leaves profile fields null when the account has none', () async {
+    answer(200, user);
+    final account = await repo.me();
+    expect(account.city, isNull);
+    expect(account.churchId, isNull);
+  });
+
+  test('updateProfile PATCHes only the fields given, with the access token', () async {
+    answer(200, userWithProfile);
+    final account = await repo.updateProfile(city: 'Davao', country: 'Philippines', church: 'Davao Victory Church');
+
+    expect(sent.single.method, 'PATCH');
+    expect(sent.single.url.path, '/api/v1/auth/me');
+    expect(sent.single.headers['authorization'], 'Bearer access-1');
+    expect(jsonDecode(sent.single.body), {'city': 'Davao', 'country': 'Philippines', 'church': 'Davao Victory Church'});
+    expect(account.churchId, 'c1');
+    expect(account.churchName, 'Davao Victory Church');
+  });
+
+  test('updateProfile omits fields that are null', () async {
+    answer(200, userWithProfile);
+    await repo.updateProfile(displayName: 'Ruth');
+    expect(jsonDecode(sent.single.body), {'displayName': 'Ruth'});
+  });
+
   test('errors pass through as ApiException', () async {
     answer(409, 'Email is already registered.');
     await expectLater(repo.signUp(email: 'ruth@example.com', password: 'password1'), throwsA(isA<Conflict>()));
@@ -112,6 +156,33 @@ void main() {
       final mock = MockAuthRepository()..failNext = const NetworkError('down');
       await expectLater(mock.signIn(email: 'a@b.co', password: 'x'), throwsA(isA<NetworkError>()));
       await expectLater(mock.signIn(email: 'a@b.co', password: 'x'), throwsA(isA<Unauthorized>()));
+    });
+
+    test('updateProfile changes only the fields given and keeps the account current', () async {
+      final mock = MockAuthRepository();
+      mock.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth');
+      await mock.signIn(email: 'ruth@example.com', password: 'password1');
+
+      final updated = await mock.updateProfile(city: 'Davao', country: 'Philippines', church: 'Davao Victory Church');
+      expect(updated.city, 'Davao');
+      expect(updated.churchName, 'Davao Victory Church');
+      expect(updated.churchId, isNotNull);
+      expect((await mock.me()).city, 'Davao');
+
+      final again = await mock.updateProfile(city: 'Manila');
+      expect(again.city, 'Manila');
+      expect(again.country, 'Philippines', reason: 'fields not sent stay as they were');
+      expect(again.churchName, 'Davao Victory Church', reason: 'fields not sent stay as they were');
+    });
+
+    test('updateProfile requires a signed-in account', () async {
+      final mock = MockAuthRepository();
+      await expectLater(mock.updateProfile(city: 'Davao'), throwsA(isA<Unauthorized>()));
+    });
+
+    test('updateProfile requires at least one field', () async {
+      final mock = MockAuthRepository()..seed(email: 'ruth@example.com', password: 'password1');
+      await expectLater(mock.updateProfile(), throwsA(isA<BadRequest>()));
     });
   });
 }
