@@ -50,9 +50,9 @@ Yoruba OYCB came close (notes in 0.06% of verses) and is left out.
 | Question | Decision | Why |
 | --- | --- | --- |
 | Source | wldeh only, through the existing API proxy and chapter cache | Asked for; no new integration. eBible.org has clean copies of the texts that failed and could be a later, separate project |
-| Who maps a text's folders | A script, `npm run translation:admit -- <wldeh-id>`, in the API repo | Folders are localized and alphabetical with no book codes (`sanmateo`, `أخبارالأيامالأول`); hand-written tables for seven texts invite mistakes |
-| How folders are matched | Chapter count and verses per chapter against ASV; the book's name from the provider's own `book` field. Folders it can't tell apart (e.g. Philemon and Jude: 1 chapter, 25 verses) stop the script until mapped with `--map folder=bookId` | Verse-count signatures identify almost every book; the rest are few and obvious to a reader |
-| Admission check | Same script, over the whole text: every chapter loads; whole verse numbers with no gaps, repeats or empty verses; no glued notes. Verse totals that differ from the canon are reported for review but do not block (German Joel has 4 chapters, a real difference). Nothing is written unless the other checks pass | The sample covered chapters 1–2 only; the pinned revision is immutable, so a text that passes once stays good |
+| Who maps a text's folders | A script, `npm run translation:admit -- <wldeh-id>` (`src/scripts/admit-translation.ts` in the API repo, beside `role:grant`) | Folders are localized and alphabetical with no book codes (`sanmateo`, `أخبارالأيامالأول`); hand-written tables for seven texts invite mistakes |
+| How folders are matched | Chapter count and verses per chapter against ASV; the book's name from the provider's own `book` field. Folders it can't tell apart (e.g. Philemon and Jude: 1 chapter, 25 verses) stop the script until mapped by hand in the text's entry in `src/scripts/admission/sources.ts` (folder → book id), so a re-run gives the same result | Verse-count signatures identify almost every book; the rest are few and obvious to a reader |
+| Admission check | Same script, over the whole text: 66 book folders; every row belongs to its book and chapter; whole verse numbers with no repeats or empty verses; no glued notes. Verses a text leaves out (modern texts omit some, such as Matthew 17:21), chapter counts and verse totals that differ from the canon are reported for review but do not block (German Joel has 4 chapters, a real difference). Nothing is written unless the blocking checks pass | The sample covered chapters 1–2 only; the pinned revision is immutable, so a text that passes once stays good |
 | If a listed text fails the full check | It is dropped and the failure reported; no patching of scripture | Editing the text by hand is error-prone and, for CC BY-SA, makes it an adaptation |
 | Where translations live | `src/models/translations/<id>.ts`, one file each (the German table moves there too); `bible.model.ts` keeps the canon, types and lookups | Nine 66-row tables would bury the model file |
 | Text direction | New `textDirection: "ltr" \| "rtl"` on each translation, sent by `/versions` and inside offline downloads (the bundle already reuses the public translation object) | Arabic and Kurdish are right-to-left |
@@ -68,9 +68,13 @@ Yoruba OYCB came close (notes in 0.06% of verses) and is left out.
 
 **bible-and-pray-api**
 
-- `scripts/admit-translation.ts` (`npm run translation:admit`): lists folders and chapters at the
+- `src/scripts/admit-translation.ts` (`npm run translation:admit`): lists a text's folders at the
   pinned revision, fetches every chapter (jsDelivr, then raw GitHub), maps, checks, writes
-  `src/models/translations/<id>.ts`.
+  `src/models/translations/<id>.ts`. Its parts live in `src/scripts/admission/`: the folder
+  matcher, the chapter check, the file writer, and `sources.ts` (each text's name, credit,
+  direction and hand mappings).
+- `src/models/canon.ts`: the 66 canonical books, moved out of `bible.model.ts` so translation files
+  can use them without an import cycle.
 - `src/models/translations/`: `en-asv.ts`, `de-tkw.ts` and the seven new files; `index.ts` exports
   them in `/versions` order.
 - `Translation` gains `textDirection`; `publicTranslation` sends it.
@@ -102,8 +106,8 @@ happen.
 - Read-only check against the running dev API: one chapter of each new translation (it fills the
   dev database's chapter cache, which is harmless). Anything that writes user data uses the test
   database.
-- App unit and widget tests above; screenshots of an Arabic chapter on web and on the Android
-  emulator.
+- App unit and widget tests above; screenshots of an Arabic chapter on web, and on Android when an
+  emulator or phone is available (none is set up on the development machine today).
 - The API ships first; the app works against either API version because `textDirection` defaults
   to left-to-right.
 
