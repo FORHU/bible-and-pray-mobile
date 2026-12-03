@@ -26,7 +26,7 @@ Date: 2026-12-03. Status: built on `feat/bible-module` in both repositories.
 | Question | Decision | Why |
 | --- | --- | --- |
 | Where scripture comes from | The API proxies wldeh/bible-api at a pinned revision, cached per chapter in Postgres; jsDelivr first, raw GitHub when jsDelivr refuses (the repo is over its 50 MB limit) | Reuses the existing integration; the app never calls wldeh directly |
-| Languages | English (ASV) and German (Kautzsch–Weizsäcker) | Public domain and clean data. KJV repeats every chapter and splices footnotes into ~1 verse in 6; the public-domain Spanish texts splice cross-references into verses |
+| Languages | Eight: English (ASV, the default), Arabic, Chichewa, Czech, Ewe, German, Serbian, Spanish ([more languages](2026-12-03-more-bible-languages-design.md)) | Public domain or CC BY-SA, all 66 books, clean verses. Most other wldeh texts glue translator notes into verses (KJV, Hindi, Swahili…) or merge verses |
 | Scope of "one per verse" | Per translation (`version, book, chapter, verse`) | Different texts are different readings |
 | Scope of "one per book" | Per canonical book across translations | Keeps the stated total of 66 per user |
 | How the rules are enforced | Unique constraints in Postgres, with a nullable `live` column (TRUE while it holds its slots, NULL once removed) and CHECK constraints tying it to `status` | Concurrent uploads cannot both win; tested with simultaneous requests and by dropping the constraint to see the test fail |
@@ -49,4 +49,4 @@ Date: 2026-12-03. Status: built on `feat/bible-module` in both repositories.
 - Bible rounds ("finished N×"): the count is 0 until rounds exist on the server.
 - Verse of the day is fixed to Psalm 23:1; church standings are still example data.
 - Whether a removed reader may record again in that book (today: yes, as in the backend spec).
-- Spanish, Korean, Tagalog and Japanese texts we may use.
+- Korean, Tagalog and Japanese texts: not in wldeh/bible-api.

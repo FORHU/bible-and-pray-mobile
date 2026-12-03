@@ -1,4 +1,5 @@
 import '../../../app/api/api_exception.dart';
+import '../../../shared/bidi.dart';
 import '../../../shared/loadable_store.dart';
 import '../api/bible_preferences.dart';
 import '../api/bible_repository.dart';
@@ -177,7 +178,7 @@ class BibleStore extends LoadableStore {
         b.copyWith(
           chaptersRead: reading.chaptersIn(_version, b.id).where((c) => c <= b.chapters).length,
           myVerse: switch (_liveIn(b.id)) {
-            final mine? => '${b.name} ${mine.chapter}:${mine.verse}',
+            final mine? => '${isolateDirection(b.name)} ${mine.chapter}:${mine.verse}',
             null => null,
           },
         ),

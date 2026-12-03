@@ -45,7 +45,7 @@ class Edition {
   final String name;
   final String attribution;
 
-  /// Which way the scripture runs: right to left for Arabic and Kurdish.
+  /// Which way the scripture runs: right to left for Arabic.
   final TextDirection textDirection;
 
   final int voicedVerses;

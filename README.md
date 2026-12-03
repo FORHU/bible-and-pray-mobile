@@ -6,9 +6,9 @@ for prayer, strangers answer with short voice prayers (up to 100 per request).
 
 This is the Flutter app (iOS, Android and web) built from the BibleNPrayer V3 prototype. Against
 [bible-and-pray-api](../bible-and-pray-api) these are **real**: email accounts, **the Bible**
-(scripture from wldeh/bible-api in English and German, community voice-overs recorded with the
-microphone and streamed, reports and the moderators' queue, and the chapters you mark as read) and
-**offline books** (bought through
+(scripture from wldeh/bible-api in eight languages, Arabic right to left, community voice-overs
+recorded with the microphone and streamed, reports and the moderators' queue, and the chapters you
+mark as read) and **offline books** (bought through
 the API's payment flow, downloaded, readable without internet). **Prayers and points are still
 example data.**
 
@@ -60,9 +60,11 @@ Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` packag
 | Prayers · History | Past requests with status, rounds and everyone who prayed; Pray again (once a day), love gift |
 | Points | Buy packs (demo, nothing charged), your offline books, activity |
 
-Scripture is the American Standard Version (English) and the Textbibel von Kautzsch und
-Weizsäcker (German), both public domain. The example data (`Services.mock`, tests) uses the same
-texts for Genesis 1 and Psalm 23 and placeholder lines elsewhere.
+Scripture is English (ASV) by default, plus Arabic, Chichewa, Czech, Ewe, German, Serbian and
+Spanish, each public domain or CC BY-SA 4.0 and credited under its books and chapters. Arabic
+verses read right to left. The example data (`Services.mock`, tests) offers English, Arabic and
+German, with real text for Genesis 1 (Arabic: its first five verses) and Psalm 23 and placeholder
+lines elsewhere.
 
 ## How it's built
 
@@ -115,9 +117,9 @@ JSON; read them with `client.get(path, envelope: false)`. Everything else is `{m
 
 ## Before launch
 
-- Each language needs a translation we may use. English (ASV) and German (Kautzsch–Weizsäcker)
-  are public domain. The KJV and the public-domain Spanish texts in wldeh/bible-api have footnotes
-  or cross-references spliced into the verses, so they are not offered.
+- Each language needs a translation we may use, with clean verses. Eight pass; most other
+  wldeh/bible-api texts have translator notes glued into the verses, merge verses, lack books, or
+  forbid commercial use. Korean, Tagalog and Japanese are not in wldeh at all.
 - Points and offline books sold in the app must go through App Store / Google Play in-app
   purchase. The API's payment gateway is shaped for it (a receipt is sent as `proof` when
   confirming), but only the development sandbox exists so far.
@@ -126,7 +128,7 @@ JSON; read them with `client.get(path, envelope: false)`. Everything else is `{m
   text, its status and the names of the people who prayed are kept.
 - Still open: the daily limit for Pray again, who staffs the moderation queue, which existing
   voice-upload and streaming systems to reuse, whether books are sold for money or for points, and
-  a cleanly licensed Spanish (and Korean, Tagalog, Japanese) text.
+  a source for Korean, Tagalog and Japanese texts.
 
 Design and plan: `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 Fonts: DM Sans and Newsreader, SIL Open Font License (see `assets/fonts/`).

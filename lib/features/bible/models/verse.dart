@@ -1,3 +1,4 @@
+import '../../../shared/bidi.dart';
 import '../../../shared/scene.dart';
 import 'reading.dart';
 
@@ -11,7 +12,8 @@ class Verse {
   final int number;
   final String text;
 
-  String get reference => '$book $chapter:$number';
+  /// "Psalms 23:1". A right-to-left book name is isolated so it stays before its numbers.
+  String get reference => '${isolateDirection(book)} $chapter:$number';
 }
 
 class Chapter {
