@@ -97,7 +97,15 @@ class MockLibraryRepository implements LibraryRepository {
       chapters[c] = [for (final v in chapter.verses) (v.number, v.text)];
       onProgress?.call(c / book.chapters);
     }
-    final translation = MockBibleData.editions.firstWhere((e) => e.id == version).translation;
-    return OfflineBook(version: version, bookId: bookId, bookName: book.name, translation: translation, chapters: chapters, downloadedAt: DateTime.now());
+    final edition = MockBibleData.editions.firstWhere((e) => e.id == version);
+    return OfflineBook(
+      version: version,
+      bookId: bookId,
+      bookName: book.name,
+      translation: edition.translation,
+      textDirection: edition.textDirection,
+      chapters: chapters,
+      downloadedAt: DateTime.now(),
+    );
   }
 }

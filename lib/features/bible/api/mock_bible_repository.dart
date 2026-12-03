@@ -85,6 +85,7 @@ class MockBibleRepository implements BibleRepository {
     return value();
   }
 
+  /// German names for de-tkw; English for the others (the Arabic example keeps English book names).
   static String _name(String version, (String, String, int, int) book) => version == 'de-tkw' ? book.$2 : book.$1;
 
   (String, String, int, int)? _canon(String bookId) {
@@ -121,7 +122,13 @@ class MockBibleRepository implements BibleRepository {
   });
 
   List<String> _text(String version, String bookId, int chapter) {
-    if (bookId == 'genesis' && chapter == 1) return version == 'de-tkw' ? MockBibleData.genesis1Tkw : MockBibleData.genesis1Asv;
+    if (bookId == 'genesis' && chapter == 1) {
+      return switch (version) {
+        'de-tkw' => MockBibleData.genesis1Tkw,
+        'arb-kehm' => MockBibleData.genesis1Kehm,
+        _ => MockBibleData.genesis1Asv,
+      };
+    }
     if (bookId == 'psalms' && chapter == 23 && version == 'en-asv') return MockBibleData.psalm23Asv;
     final name = _name(version, _canon(bookId)!);
     return [for (var v = 1; v <= 12; v++) '$name $chapter:$v (example text; the app shows the real text from the API).'];

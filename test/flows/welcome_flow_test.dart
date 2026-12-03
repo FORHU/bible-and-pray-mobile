@@ -23,8 +23,8 @@ void main() {
     expect(find.text('11 of 66'), findsOneWidget);
     expect(find.text('14 books'), findsOneWidget);
     expect(find.text('Language race'), findsOneWidget);
-    // Rounds are counted from real voices: nothing is finished yet, so both are in round 1.
-    expect(find.text('0×'), findsNWidgets(2));
+    // Rounds are counted from real voices: nothing is finished yet, so all three are in round 1.
+    expect(find.text('0×'), findsNWidgets(3));
     expect(find.text('Round 1 is 27% voiced'), findsOneWidget);
     expect(find.text('Onnuri Church, Seoul'), findsOneWidget);
   });

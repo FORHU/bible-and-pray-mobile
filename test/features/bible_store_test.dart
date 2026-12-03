@@ -52,7 +52,7 @@ void main() {
 
       expect(store.version, 'en-asv');
       expect(store.language, 'English');
-      expect(store.languages, ['English', 'Deutsch']);
+      expect(store.languages, ['English', 'العربية', 'Deutsch']);
       expect(store.books, hasLength(66));
       expect(book('genesis').name, 'Genesis');
     });
