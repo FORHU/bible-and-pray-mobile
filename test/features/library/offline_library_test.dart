@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show TextDirection;
 
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/device_offline_library_io.dart';
@@ -36,6 +37,20 @@ void main() {
     expect(chapter.verses.map((v) => v.reference), ['Ruth 1:1', 'Ruth 1:2']);
     expect(book.chapter(3), isNull);
     expect(book.info.chapterCount, 2);
+  });
+
+  test('a downloaded book keeps the way its text runs, also once saved on the device', () {
+    final bundle = ruthBundle();
+    (bundle['translation'] as Map<String, dynamic>)['textDirection'] = 'rtl';
+
+    final book = OfflineBook.fromBundle(bundle);
+
+    expect(book.textDirection, TextDirection.rtl);
+    expect(OfflineBook.fromJson(book.toJson()).textDirection, TextDirection.rtl);
+  });
+
+  test('a book downloaded before the API said reads left to right', () {
+    expect(OfflineBook.fromBundle(ruthBundle()).textDirection, TextDirection.ltr);
   });
 
   for (final (name, make) in <(String, Future<OfflineLibrary> Function())>[
