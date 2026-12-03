@@ -174,4 +174,90 @@ void main() {
     await expectLater(client.post('/login', body: {}), throwsA(isA<Unauthorized>()));
     expect(tokens.refreshes, 0);
   });
+
+  test('keeps the error code the server sends with a broken rule', () async {
+    final client = ApiClient(
+      MockClient((_) async => reply(409, {'message': 'You have already contributed a voice-over for this book.', 'code': 'book_limit'})),
+      baseUrl: 'http://api.test/api',
+    );
+
+    await expectLater(
+      client.get('/x'),
+      throwsA(isA<Conflict>().having((e) => e.code, 'code', 'book_limit').having((e) => e.message, 'message', contains('this book'))),
+    );
+  });
+
+  test('maps 403 to Forbidden', () async {
+    final client = ApiClient(MockClient((_) async => reply(403, {'message': 'Purchase this book to download it.'})), baseUrl: 'http://api.test/api');
+    await expectLater(client.get('/x'), throwsA(isA<Forbidden>()));
+  });
+
+  test('posts raw bytes with their content type, and sends them again after a refresh', () async {
+    final seen = <http.Request>[];
+    final tokens = FakeTokens('old', refreshTo: 'new');
+    final client = ApiClient(
+      MockClient((request) async {
+        seen.add(request);
+        return request.headers['authorization'] == 'Bearer old' ? reply(401, {'message': 'expired'}) : reply(201, {'message': {'id': 'vo1'}});
+      }),
+      baseUrl: 'http://api.test/api',
+    )..tokens = tokens;
+
+    final result = await client.postBytes('/v1/upload', [1, 2, 3], contentType: 'audio/wav', auth: true);
+
+    expect(result, {'id': 'vo1'});
+    expect(seen, hasLength(2));
+    expect(seen.last.headers['content-type'], 'audio/wav');
+    expect(seen.last.bodyBytes, [1, 2, 3]);
+  });
+
+  test('puts JSON bodies', () async {
+    late http.Request seen;
+    final client = ApiClient(
+      MockClient((request) async {
+        seen = request;
+        return reply(200, {'message': 'saved'});
+      }),
+      baseUrl: 'http://api.test/api',
+    );
+
+    expect(await client.put('/v1/price', body: {'amountCents': 99}), 'saved');
+    expect(seen.method, 'PUT');
+    expect(jsonDecode(seen.body), {'amountCents': 99});
+  });
+
+  test('deletes, with the token when asked', () async {
+    late http.Request seen;
+    final client = ApiClient(
+      MockClient((request) async {
+        seen = request;
+        return reply(200, {'message': 'gone'});
+      }),
+      baseUrl: 'http://api.test/api',
+    )..tokens = FakeTokens('access-1');
+
+    expect(await client.delete('/v1/thing', auth: true), 'gone');
+    expect(seen.method, 'DELETE');
+    expect(seen.url.toString(), 'http://api.test/api/v1/thing');
+    expect(seen.headers['authorization'], 'Bearer access-1');
+  });
+
+  test('downloads with progress and unwraps the message', () async {
+    final body = utf8.encode(jsonEncode({'message': {'chapters': List.filled(50, 'verse text')}}));
+    final client = ApiClient(
+      MockClient.streaming((request, _) async {
+        final chunks = [for (var i = 0; i < body.length; i += 100) body.sublist(i, i + 100 > body.length ? body.length : i + 100)];
+        return http.StreamedResponse(Stream.fromIterable(chunks), 200, contentLength: body.length);
+      }),
+      baseUrl: 'http://api.test/api',
+    );
+    final progress = <double>[];
+
+    final result = await client.download('/v1/book', onProgress: progress.add);
+
+    expect((result as Map)['chapters'], hasLength(50));
+    expect(progress.length, greaterThan(2));
+    expect(progress.last, 1.0);
+    expect(progress, orderedEquals([...progress]..sort()));
+  });
 }

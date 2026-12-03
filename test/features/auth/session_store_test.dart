@@ -63,6 +63,39 @@ void main() {
     });
   });
 
+  group('offline launch', () {
+    test('with a remembered account, signs in from the device and keeps the tokens', () async {
+      final saved = repo.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+      store.saved = saved;
+      store.savedAccount = const Account(id: 'user-1', email: 'ruth@example.com', displayName: 'Ruth Martin');
+      repo.failNext = const NetworkError('down');
+
+      await session.restore();
+
+      expect(session.status, SessionStatus.signedIn);
+      expect(session.isOffline, isTrue);
+      expect(session.user.name, 'Ruth Martin');
+      expect(store.saved?.refresh, saved.refresh, reason: 'the tokens wait for the connection');
+    });
+
+    test('signing in remembers the account; signing out forgets it', () async {
+      repo.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+
+      await session.signIn(email: 'ruth@example.com', password: 'password1');
+      expect(store.savedAccount?.email, 'ruth@example.com');
+      expect(session.isOffline, isFalse);
+
+      await session.signOut();
+      expect(store.savedAccount, isNull);
+    });
+
+    test('an account round-trips through storage with its roles', () {
+      const account = Account(id: 'u1', email: 'mod@example.com', displayName: 'Mo', roles: ['moderator']);
+      final back = Account.fromJson(account.toJson());
+      expect([back.id, back.email, back.displayName, back.roles], ['u1', 'mod@example.com', 'Mo', ['moderator']]);
+    });
+  });
+
   test('signUp signs in, saves the tokens and names the user', () async {
     await session.signUp(email: ' ruth@example.com ', password: 'password1', name: 'Ruth Martin');
 
@@ -139,6 +172,42 @@ void main() {
     expect(await session.refreshTokens(), isFalse);
     expect(session.status, SessionStatus.signedOut);
     expect(store.saved, isNull);
+  });
+
+  group('staff', () {
+    test('roles come from /me: a moderator signing in is staff', () async {
+      repo.seed(email: 'mod@example.com', password: 'password1', roles: const ['moderator']);
+
+      await session.signIn(email: 'mod@example.com', password: 'password1');
+
+      expect(session.account!.roles, ['moderator']);
+      expect(session.isStaff, isTrue);
+    });
+
+    test('a reader without roles is not staff', () async {
+      await session.signUp(email: 'ruth@example.com', password: 'password1');
+      expect(session.isStaff, isFalse);
+    });
+
+    test('a restored session knows its roles', () async {
+      store.saved = repo.seed(email: 'admin@example.com', password: 'p', roles: const ['admin']);
+      await session.restore();
+      expect(session.isStaff, isTrue);
+    });
+
+    test('the example reader is staff only in the prototype demo', () {
+      session.signInAsExample();
+      expect(session.isStaff, isFalse);
+
+      final demo = SessionStore(auth: repo, tokens: store, exampleIsStaff: true)..signInAsExample();
+      expect(demo.isStaff, isTrue);
+    });
+
+    test('Account reads roles from the API', () {
+      final account = Account.fromJson({'id': 'u1', 'email': 'a@example.com', 'roles': ['admin']});
+      expect(account.roles, ['admin']);
+      expect(Account.fromJson({'id': 'u1', 'email': 'a@example.com'}).roles, isEmpty);
+    });
   });
 
   group('CurrentUser.forAccount', () {

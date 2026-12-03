@@ -19,7 +19,6 @@ class MockPointsRepository implements PointsRepository {
   Future<Wallet> fetchWallet() => _respond(
     () => Wallet(
       balance: startingBalance,
-      downloadedBooks: {'Matthew'},
       packs: const [
         PointPack(points: 500, priceLabel: r'$5'),
         PointPack(points: 1000, priceLabel: r'$10'),
@@ -31,7 +30,7 @@ class MockPointsRepository implements PointsRepository {
           subtitle: 'You prayed for "Father in surgery tomorrow"',
           amount: 12,
         ),
-        Activity(title: 'Downloaded Matthew', subtitle: 'Audio Bible · 1,071 voices', amount: -10),
+        Activity(title: 'Love gift sent', subtitle: 'Split evenly among 20 people who prayed', amount: -100),
         Activity(title: 'Bought 1,000 points', subtitle: 'Demo purchase', amount: 1000),
       ],
     ),
@@ -39,9 +38,6 @@ class MockPointsRepository implements PointsRepository {
 
   @override
   Future<void> buyPack(PointPack pack) => _respond(() {});
-
-  @override
-  Future<void> downloadBook(String book, int cost) => _respond(() {});
 
   @override
   Future<void> sendLoveGift({required int amount, required int recipients}) => _respond(() {});

@@ -4,10 +4,8 @@ import '../../../app/services.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
-import '../models/edition.dart';
 
-/// The chosen edition on the Bible tab: translation and round, Bibles finished, and how much of
-/// this round has a voice.
+/// The chosen translation on the Bible tab: its round, and how much of it has a voice.
 class EditionPanel extends StatelessWidget {
   const EditionPanel({super.key});
 
@@ -22,28 +20,26 @@ class EditionPanel extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                '${edition.language} · ${edition.translation} · Round ${formatCount(edition.round)}',
-                style: AppText.small,
-              ),
+              child: Text('${edition.language} · ${edition.translation} · Round ${formatCount(edition.round)}', style: AppText.small),
             ),
             const SizedBox(width: 12),
-            StatusTag('Finished ${formatCount(edition.finished)}×', positive: true),
+            StatusTag('${edition.percentVoiced}% voiced', positive: true),
           ],
         ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(formatCount(bible.editionVoiced), style: AppText.bigNumber),
+            Text(formatCount(edition.voicedVerses), style: AppText.bigNumber),
             const SizedBox(width: 10),
-            Flexible(child: Text('of ${formatCount(Edition.totalVerses)} verses', style: AppText.muted)),
+            Flexible(child: Text('of ${formatCount(edition.totalVerses)} verses', style: AppText.muted)),
           ],
         ),
-        ProgressBar(value: edition.percentVoiced / 100),
-        const Text(
-          'First come, first served. You can read one verse in each of the 66 books, and anyone is '
-          'welcome: kids, grandparents, every accent.',
+        ProgressBar(value: edition.totalVerses == 0 ? 0 : edition.voicedVerses / edition.totalVerses),
+        Text(
+          'First come, first served: each verse has one voice. You can voice one verse in each of the '
+          '66 books, and anyone is welcome: kids, grandparents, every accent. '
+          'You have voiced ${bible.booksVoiced} of 66.',
           style: AppText.small,
         ),
       ],

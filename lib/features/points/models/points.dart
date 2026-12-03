@@ -16,10 +16,9 @@ class Activity {
 }
 
 class Wallet {
-  const Wallet({required this.balance, required this.activity, required this.downloadedBooks, required this.packs});
+  const Wallet({required this.balance, required this.activity, required this.packs});
 
   final int balance;
   final List<Activity> activity;
-  final Set<String> downloadedBooks;
   final List<PointPack> packs;
 }

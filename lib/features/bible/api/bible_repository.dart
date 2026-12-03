@@ -1,3 +1,4 @@
+import '../../../shared/audio/recorder.dart';
 import '../models/book.dart';
 import '../models/edition.dart';
 import '../models/progress.dart';
@@ -5,44 +6,49 @@ import '../models/reading.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 
-/// Everything the Bible screens need from the backend. `MockBibleRepository` stands in until the
-/// API exists; a real implementation only has to satisfy this interface.
+/// Everything the Bible screens need from the backend. `ApiBibleRepository` talks to
+/// bible-and-pray-api; `MockBibleRepository` serves example data with the same rules.
+///
+/// Versions are the API's ids (`en-asv`), books are canonical ids (`genesis`). Methods throw an
+/// `ApiException` when the server says no; its `message` is written for the user.
 abstract interface class BibleRepository {
-  /// One edition per language, in race order (most Bibles finished first).
+  /// Every translation, with its voiced-verse count.
   Future<List<Edition>> fetchEditions();
-  Future<List<Book>> fetchBooks(String language);
-  Future<VerseOfTheDay> fetchVerseOfTheDay(String language);
 
-  /// Throws [ChapterNotAvailable] when the chapter has no text yet.
-  Future<Chapter> fetchChapter(String language, String book, int chapter);
+  /// The 66 books of [version], with their voiced counts.
+  Future<List<Book>> fetchBooks(String version);
 
-  /// The one reading of each voiced verse, by verse number. Open verses are missing.
-  Future<Map<int, Reading>> fetchReadings(String language, String book, int chapter);
+  Future<Chapter> fetchChapter(String version, String bookId, int chapter);
+
+  /// The one voice-over of each voiced verse, by verse number. Open verses are missing.
+  Future<Map<int, Reading>> fetchReadings(String version, String bookId, int chapter);
+
+  /// The signed-in reader's voice-overs, removed ones included.
+  Future<List<MyVoiceOver>> fetchMyVoiceOvers();
+
+  /// Uploads your reading of an open verse and returns it as stored. Throws `Conflict` when the
+  /// verse was taken first (`verse_taken`) or you already voiced this book (`book_limit`).
+  Future<Reading> uploadReading({required String version, required Verse verse, required RecordedClip clip});
+
+  /// Reports a voice-over once. Throws `Conflict` (`already_reported`) the second time.
+  Future<ReportOutcome> reportRecording(Reading reading, ReportReason reason, {String? description});
+
+  Future<VerseOfTheDay> fetchVerseOfTheDay(String version);
+
+  // Reading (your own progress, separate from voice-overs)
+
+  /// The chapters the signed-in reader marked as read in [version], by book.
+  Future<Map<String, Set<int>>> fetchReadChapters(String version);
+
+  /// Marks [chapter] as read (or not) and returns the book's read chapters. Marking twice changes
+  /// nothing. Throws `NotFound` for a chapter the translation does not have.
+  Future<Set<int>> setChapterRead(String version, String bookId, int chapter, {required bool read});
 
   Future<List<ChurchStanding>> fetchChurchRace();
 
-  /// In how many books the signed-in reader has read a verse.
-  Future<int> fetchMyBooksVoiced();
-
-  /// Uploads your reading of an open verse and returns it as stored.
-  Future<Reading> uploadReading(Verse verse, Duration length);
-
-  Future<void> reportRecording(Verse verse, String reason);
-
-  // Admin
+  // Moderators
 
   Future<ReportQueue> fetchReportQueue();
 
-  /// Removes the recording (its verse opens for the next person) or keeps it.
-  Future<void> resolveReport(String reportId, {required bool remove});
-}
-
-class ChapterNotAvailable implements Exception {
-  const ChapterNotAvailable(this.book, this.chapter);
-
-  final String book;
-  final int chapter;
-
-  @override
-  String toString() => '$book $chapter is not available yet';
+  Future<VoiceOverStatus> moderate(String voiceOverId, ModerationAction action);
 }

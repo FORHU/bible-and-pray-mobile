@@ -74,15 +74,19 @@ enum SessionStatus { restoring, signedOut, signedIn }
 /// Who is signed in, and their tokens. Real accounts come from [AuthRepository]; the example
 /// account (social buttons) has no tokens and never touches the API.
 class SessionStore extends ChangeNotifier implements TokenAccess {
-  SessionStore({required this._auth, required TokenStore tokens}) : _store = tokens;
+  SessionStore({required this._auth, required TokenStore tokens, this.exampleIsStaff = false}) : _store = tokens;
 
   final AuthRepository _auth;
   final TokenStore _store;
+
+  /// The prototype demo shows the example reader the moderation queue; the real app never does.
+  final bool exampleIsStaff;
 
   SessionStatus _status = SessionStatus.signedOut;
   Account? _account;
   TokenPair? _tokens;
   bool _example = false;
+  bool _offline = false;
   Future<bool>? _refreshing;
 
   SessionStatus get status => _status;
@@ -91,6 +95,13 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
 
   /// Signed in as the example reader rather than a real account.
   bool get isExample => _example;
+
+  /// Opened without a connection, as the account remembered on this device. Downloaded books
+  /// read; the API catches up (refreshing the tokens) once it is reachable.
+  bool get isOffline => _offline;
+
+  /// May open the moderation queue: a moderator or admin account (or the demo's example reader).
+  bool get isStaff => _example ? exampleIsStaff : (_account?.isStaff ?? false);
 
   CurrentUser get user {
     final account = _account;
@@ -111,14 +122,35 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
         return;
       }
       _account = await _auth.me();
+      await _remember(_account!);
       _set(SessionStatus.signedIn);
     } on Unauthorized {
       await _end();
+    } on NetworkError {
+      // Offline: open as the remembered account so downloaded books still read.
+      final tokens = await _store.read();
+      final remembered = await _store.readAccount();
+      if (tokens != null && remembered != null) {
+        _tokens = tokens;
+        _account = remembered;
+        _offline = true;
+        _set(SessionStatus.signedIn);
+        return;
+      }
+      _forget();
+      _set(SessionStatus.signedOut);
     } catch (_) {
-      // Offline, server trouble or unreadable storage: keep the saved tokens and try next launch.
+      // Server trouble or unreadable storage: keep the saved tokens and try next launch.
       _forget();
       _set(SessionStatus.signedOut);
     }
+  }
+
+  /// Best effort: an account not remembered only means no offline launch.
+  Future<void> _remember(Account account) async {
+    try {
+      await _store.writeAccount(account);
+    } catch (_) {}
   }
 
   Future<void> signUp({required String email, required String password, String? name}) =>
@@ -164,6 +196,7 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
     try {
       final fresh = await _auth.refresh(current.refresh);
       _tokens = fresh;
+      _offline = false;
       await _store.write(fresh);
       return true;
     } on Unauthorized {
@@ -178,6 +211,13 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
     _forget();
     _tokens = result.tokens;
     _account = result.account;
+    // Sign-in answers without roles; /me has them. Best effort: without it you are a reader.
+    try {
+      _account = await _auth.me();
+    } on ApiException {
+      // Keep the account from sign-in.
+    }
+    await _remember(_account!);
     _set(SessionStatus.signedIn);
   }
 
@@ -195,6 +235,7 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
     _tokens = null;
     _account = null;
     _example = false;
+    _offline = false;
   }
 
   void _set(SessionStatus status) {

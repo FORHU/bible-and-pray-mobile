@@ -25,10 +25,10 @@ class MockAuthRepository implements AuthRepository {
   ApiException? failNext;
 
   /// Registers an account and returns a live token pair for it, as if it had just signed in.
-  TokenPair seed({required String email, required String password, String? displayName}) {
+  TokenPair seed({required String email, required String password, String? displayName, List<String> roles = const []}) {
     final key = email.trim().toLowerCase();
     _passwords[key] = password;
-    _accounts[key] = Account(id: 'user-${_accounts.length + 1}', email: key, displayName: displayName);
+    _accounts[key] = Account(id: 'user-${_accounts.length + 1}', email: key, displayName: displayName, roles: roles);
     return _issue(key);
   }
 
@@ -56,7 +56,7 @@ class MockAuthRepository implements AuthRepository {
     if (_accounts.containsKey(key)) throw const Conflict('Email is already registered.');
     final name = displayName?.trim();
     final tokens = seed(email: key, password: password, displayName: (name == null || name.isEmpty) ? null : name);
-    return AuthResult(account: _accounts[key]!, tokens: tokens);
+    return AuthResult(account: _withoutRoles(_accounts[key]!), tokens: tokens);
   }
 
   @override
@@ -64,8 +64,11 @@ class MockAuthRepository implements AuthRepository {
     await _wait();
     final key = email.trim().toLowerCase();
     if (_passwords[key] != password) throw const Unauthorized('Invalid email or password.');
-    return AuthResult(account: _accounts[key]!, tokens: _issue(key));
+    return AuthResult(account: _withoutRoles(_accounts[key]!), tokens: _issue(key));
   }
+
+  /// Like the API, sign-up and sign-in answer without roles; only me() has them.
+  static Account _withoutRoles(Account a) => Account(id: a.id, email: a.email, displayName: a.displayName);
 
   @override
   Future<TokenPair> refresh(String refreshToken) async {
