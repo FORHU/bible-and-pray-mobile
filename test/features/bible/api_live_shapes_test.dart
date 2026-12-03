@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show TextDirection;
 
 import 'package:biblenprayer/app/api/api_client.dart';
 import 'package:biblenprayer/features/bible/api/api_bible_repository.dart';
@@ -25,6 +26,8 @@ ApiBibleRepository liveRepository() {
     '/api/v1/bible/versions': 'versions',
     '/api/v1/bible/en-asv/progress': 'progress-en-asv',
     '/api/v1/bible/de-tkw/progress': 'progress-de-tkw',
+    for (final v in ['arb-kehm', 'ny-tccl', 'cs-bkr', 'ee-oal', 'sr-Latn-srp1865', 'es-bes'])
+      '/api/v1/bible/$v/progress': 'progress-$v',
     '/api/v1/bible/en-asv/books': 'books-en-asv',
     '/api/v1/bible/en-asv/books/psalms/chapters/23': 'psalms-23',
     '/api/v1/bible/en-asv/books/psalms/chapters/23/voice-overs': 'psalms-23-voice-overs',
@@ -51,7 +54,10 @@ void main() {
     final books = await repo.fetchBooks('en-asv');
     final votd = await repo.fetchVerseOfTheDay('en-asv');
 
-    expect(editions.map((e) => e.id), ['en-asv', 'de-tkw']);
+    expect(editions.map((e) => e.id), [
+      'en-asv', 'arb-kehm', 'ny-tccl', 'cs-bkr', 'ee-oal', 'de-tkw', 'sr-Latn-srp1865', 'es-bes',
+    ]);
+    expect(editions.where((e) => e.textDirection == TextDirection.rtl).map((e) => e.id), ['arb-kehm']);
     expect(books, hasLength(66));
     expect(votd.verse.reference, 'Psalms 23:1');
     expect(votd.verse.text, 'Jehovah is my shepherd; I shall not want.');
