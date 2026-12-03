@@ -53,14 +53,18 @@ class VerseOfTheDayCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  verse.text,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.word,
-                    fontSize: 24,
-                    height: 1.15,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.card,
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    verse.text,
+                    textDirection: services.bible.edition.textDirection,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.word,
+                      fontSize: 24,
+                      height: 1.15,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.card,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),

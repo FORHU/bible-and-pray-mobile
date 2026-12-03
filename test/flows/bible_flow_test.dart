@@ -44,6 +44,36 @@ void main() {
       expect(services.bible.version, 'de-tkw');
     });
 
+    testWidgets('Arabic reads right to left: verses, the verse sheet and the verse of the day', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-bible');
+      await tapKey(tester, 'language-العربية');
+      expect(find.text('العربية · KEHM · Round 1'), findsOneWidget);
+
+      await tapKey(tester, 'book-genesis');
+      await tapKey(tester, 'chapter-1');
+      expect(find.text(MockBibleData.genesis1Kehm.first), findsOneWidget);
+      expect(Directionality.of(tester.element(find.byKey(const Key('verse-1')))), TextDirection.rtl);
+
+      await tapKey(tester, 'verse-1');
+      final rtl = find.byWidgetPredicate(
+        (w) => w is Text && w.data == MockBibleData.genesis1Kehm.first && w.textDirection == TextDirection.rtl,
+      );
+      expect(rtl, findsOneWidget);
+    });
+
+    testWidgets('the verse of the day follows the chosen translation’s direction', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-bible');
+      await tapKey(tester, 'language-العربية');
+      await tapKey(tester, 'nav-home');
+
+      final verse = find.byWidgetPredicate(
+        (w) => w is Text && w.textDirection == TextDirection.rtl && (w.data ?? '').startsWith('Psalms 23:1'),
+      );
+      expect(verse, findsOneWidget);
+    });
+
     testWidgets('a book shows its chapters; a chapter shows its verses and voices', (tester) async {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
