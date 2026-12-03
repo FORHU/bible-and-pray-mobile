@@ -1,80 +1,293 @@
-import '../../../shared/scene.dart';
+import '../../../app/api/api_exception.dart';
+import '../../../shared/audio/recorder.dart';
+import '../../../shared/people.dart';
 import '../models/book.dart';
+import '../models/edition.dart';
 import '../models/progress.dart';
-import '../models/take.dart';
+import '../models/reading.dart';
+import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_repository.dart';
 import 'mock_bible_data.dart';
 
 export 'bible_repository.dart';
 
-/// Serves the prototype's example data with a short delay, like a network would.
-/// Every language returns the same English text for now, as in the prototype.
+/// One voice-over in the example data.
+class _Voice {
+  _Voice({required this.id, required this.version, required this.bookId, required this.chapter, required this.verse, required this.readerId, required this.seconds, this.status = VoiceOverStatus.active, Set<String>? reporters, this.reasons = const {}})
+    : reporters = reporters ?? {};
+
+  final String id;
+  final String version;
+  final String bookId;
+  final int chapter;
+  final int verse;
+
+  /// An example person's id, or null for you.
+  final String? readerId;
+  final int seconds;
+  VoiceOverStatus status;
+
+  /// Who reported it ("me" for you) and why, counting reports made before the example starts.
+  final Set<String> reporters;
+  Map<ReportReason, int> reasons;
+  final notes = <String>[];
+
+  bool get mine => readerId == null;
+  int get reportCount => reasons.values.fold(0, (a, b) => a + b);
+}
+
+/// Serves example data with a short delay, like a network would, and keeps the API's rules: one
+/// voice per verse, one per reader per book, one report per listener, flagged at six reports, and
+/// chapters marked read per translation.
 class MockBibleRepository implements BibleRepository {
-  MockBibleRepository({this.latency = const Duration(milliseconds: 250)});
+  MockBibleRepository({this.latency = const Duration(milliseconds: 250)}) {
+    _seed();
+  }
 
   final Duration latency;
-  int _nextTakeId = 0;
+
+  static const _me = 'me';
+  static const flagAt = 6;
+
+  final _voices = <_Voice>[];
+
+  /// Chapters you marked read: version → book → chapters.
+  final _read = <String, Map<String, Set<int>>>{'en-asv': MockBibleData.myReading()};
+  var _nextId = 0;
+  var _removedThisWeek = 2;
+
+  void _seed() {
+    _Voice add(String version, String bookId, int chapter, int verse, String? reader, {VoiceOverStatus status = VoiceOverStatus.active, Map<ReportReason, int> reasons = const {}}) {
+      final voice = _Voice(id: 'vo-${_nextId++}', version: version, bookId: bookId, chapter: chapter, verse: verse, readerId: reader, seconds: 4 + verse % 7, status: status, reasons: reasons);
+      _voices.add(voice);
+      return voice;
+    }
+
+    for (var v = 1; v <= MockBibleData.genesis1Asv.length; v++) {
+      if (MockBibleData.genesisVoiced(v)) add('en-asv', 'genesis', 1, v, MockBibleData.genesisReader(v));
+    }
+    add('en-asv', 'psalms', 23, 1, MockBibleData.verseOfTheDayReader);
+    for (final (bookId, chapter, verse) in MockBibleData.myVoiceOvers) {
+      add('en-asv', bookId, chapter, verse, null);
+    }
+    // The moderation queue: Genesis 1:7 reached six reports; two more are being reviewed.
+    _voices.firstWhere((v) => v.bookId == 'genesis' && v.verse == 7)
+      ..status = VoiceOverStatus.flagged
+      ..reasons = {ReportReason.unclear: 3, ReportReason.wrongVerse: 2, ReportReason.other: 1}
+      ..notes.add('Music plays over the reading');
+    add('en-asv', 'psalms', 51, 3, 'p7', status: VoiceOverStatus.underReview, reasons: {ReportReason.profanity: 4, ReportReason.inappropriate: 3});
+    add('en-asv', 'john', 3, 8, 'p3', status: VoiceOverStatus.flagged, reasons: {ReportReason.wrongVerse: 6});
+  }
 
   Future<T> _respond<T>(T Function() value) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     return value();
   }
 
-  @override
-  Future<List<String>> fetchLanguages() => _respond(() => MockBibleData.languages);
+  /// German names for de-tkw; English for the others (the Arabic example keeps English book names).
+  static String _name(String version, (String, String, int, int) book) => version == 'de-tkw' ? book.$2 : book.$1;
+
+  (String, String, int, int)? _canon(String bookId) {
+    for (final b in MockBibleData.canon) {
+      if (MockBibleData.idOf(b.$1) == bookId) return b;
+    }
+    return null;
+  }
+
+  Edition _edition(String version) => MockBibleData.editions.firstWhere((e) => e.id == version, orElse: () => throw const NotFound('Version not found.'));
+
+  List<_Voice> _live(String version) => [for (final v in _voices) if (v.version == version && v.status != VoiceOverStatus.removed) v];
+
+  int _added(String version, [String? bookId]) => _voices.where((v) => v.version == version && v.mine && v.id.startsWith('new-') && (bookId == null || v.bookId == bookId)).length;
 
   @override
-  Future<List<Book>> fetchBooks(String language) => _respond(() => MockBibleData.books);
+  Future<List<Edition>> fetchEditions() => _respond(() => [for (final e in MockBibleData.editions) e.withVoiced(e.voicedVerses + _added(e.id))]);
 
   @override
-  Future<BibleStats> fetchStats(String language) => _respond(() => MockBibleData.stats);
+  Future<List<Book>> fetchBooks(String version) => _respond(() {
+    final edition = _edition(version);
+    final share = edition.voicedVerses / Edition.defaultTotalVerses;
+    return [
+      for (var i = 0; i < MockBibleData.canon.length; i++)
+        () {
+          final b = MockBibleData.canon[i];
+          final id = MockBibleData.idOf(b.$1);
+          final chapters = version == 'de-tkw' ? MockBibleData.germanChapters[id] ?? b.$3 : b.$3;
+          // Matthew is finished; the rest have a share of voices like their edition.
+          final voiced = id == 'matthew' ? b.$4 : (b.$4 * share).round() + _added(version, id);
+          return Book(id: id, name: _name(version, b), order: i + 1, chapters: chapters, totalVerses: b.$4, voicedVerses: voiced);
+        }(),
+    ];
+  });
+
+  List<String> _text(String version, String bookId, int chapter) {
+    if (bookId == 'genesis' && chapter == 1) {
+      return switch (version) {
+        'de-tkw' => MockBibleData.genesis1Tkw,
+        'arb-kehm' => MockBibleData.genesis1Kehm,
+        _ => MockBibleData.genesis1Asv,
+      };
+    }
+    if (bookId == 'psalms' && chapter == 23 && version == 'en-asv') return MockBibleData.psalm23Asv;
+    final name = _name(version, _canon(bookId)!);
+    return [for (var v = 1; v <= 12; v++) '$name $chapter:$v (example text; the app shows the real text from the API).'];
+  }
+
+  /// The book, after checking [version] has [chapter] in it (German Joel has four, English three).
+  (String, String, int, int) _bookWith(String version, String bookId, int chapter) {
+    _edition(version);
+    final book = _canon(bookId);
+    final chapters = book == null ? 0 : (version == 'de-tkw' ? MockBibleData.germanChapters[bookId] ?? book.$3 : book.$3);
+    if (book == null || chapter < 1 || chapter > chapters) throw const NotFound('Book or chapter not found.');
+    return book;
+  }
 
   @override
-  Future<VerseOfTheDay> fetchVerseOfTheDay(String language) => _respond(
-    () => const VerseOfTheDay(
-      verse: Verse(book: 'Psalm', chapter: 23, number: 1, text: MockBibleData.psalm23v1),
-      readerIds: MockBibleData.verseOfTheDayReaders,
-    ),
-  );
-
-  @override
-  Future<Chapter> fetchChapter(String language, String book, int chapter) => _respond(() {
-    if (book != 'Genesis' || chapter != 1) throw ChapterNotAvailable(book, chapter);
+  Future<Chapter> fetchChapter(String version, String bookId, int chapter) => _respond(() {
+    final book = _bookWith(version, bookId, chapter);
+    final name = _name(version, book);
+    final text = _text(version, bookId, chapter);
     return Chapter(
-      book: 'Genesis',
-      number: 1,
-      title: 'In the beginning',
-      artwork: Scene.dawn,
-      verses: [
-        for (var i = 0; i < MockBibleData.genesis1.length; i++)
-          Verse(book: 'Genesis', chapter: 1, number: i + 1, text: MockBibleData.genesis1[i]),
-      ],
+      book: name,
+      bookId: bookId,
+      number: chapter,
+      verses: [for (var i = 0; i < text.length; i++) Verse(book: name, bookId: bookId, chapter: chapter, number: i + 1, text: text[i])],
     );
   });
 
+  Reading _reading(_Voice v) {
+    final person = v.readerId == null ? null : personById(v.readerId!);
+    return Reading(
+      id: v.id,
+      readerName: person?.name ?? 'You',
+      readerId: v.readerId,
+      seconds: v.seconds,
+      status: v.status,
+      mine: v.mine,
+      reportedByMe: v.reporters.contains(_me),
+    );
+  }
+
   @override
-  Future<Map<int, List<Take>>> fetchTakes(String language, String book, int chapter) => _respond(() {
-    if (book != 'Genesis' || chapter != 1) throw ChapterNotAvailable(book, chapter);
-    return MockBibleData.genesis1Takes();
+  Future<Map<int, Reading>> fetchReadings(String version, String bookId, int chapter) => _respond(
+    () => {for (final v in _live(version)) if (v.bookId == bookId && v.chapter == chapter) v.verse: _reading(v)},
+  );
+
+  @override
+  Future<List<MyVoiceOver>> fetchMyVoiceOvers() => _respond(
+    () => [for (final v in _voices) if (v.mine) MyVoiceOver(bookId: v.bookId, version: v.version, chapter: v.chapter, verse: v.verse, status: v.status)],
+  );
+
+  @override
+  Future<Reading> uploadReading({required String version, required Verse verse, required RecordedClip clip}) => _respond(() {
+    if (_voices.any((v) => v.mine && v.bookId == verse.bookId && v.status != VoiceOverStatus.removed)) {
+      throw const Conflict('You have already contributed a voice-over for this book.', 'book_limit');
+    }
+    if (_live(version).any((v) => v.bookId == verse.bookId && v.chapter == verse.chapter && v.verse == verse.number)) {
+      throw const Conflict('This verse already has a voice-over contributed by another user.', 'verse_taken');
+    }
+    final seconds = clip.length.inMilliseconds < 3000 ? 3 : (clip.length.inMilliseconds / 1000).round();
+    final voice = _Voice(id: 'new-${_nextId++}', version: version, bookId: verse.bookId, chapter: verse.chapter, verse: verse.number, readerId: null, seconds: seconds);
+    _voices.add(voice);
+    return _reading(voice);
+  });
+
+  _Voice _find(String id) => _voices.firstWhere((v) => v.id == id && v.status != VoiceOverStatus.removed, orElse: () => throw const NotFound('Voice-over not found.'));
+
+  @override
+  Future<ReportOutcome> reportRecording(Reading reading, ReportReason reason, {String? description}) => _respond(() {
+    final voice = _find(reading.id);
+    if (voice.mine) throw const Forbidden('You cannot report your own voice-over.', 'own_voice_over');
+    if (!voice.reporters.add(_me)) throw const Conflict('You have already reported this voice-over.', 'already_reported');
+    voice.reasons = {...voice.reasons, reason: (voice.reasons[reason] ?? 0) + 1};
+    final note = description?.trim();
+    if (reason == ReportReason.other && note != null && note.isNotEmpty) voice.notes.add(note);
+    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active) voice.status = VoiceOverStatus.flagged;
+    return ReportOutcome(reportCount: voice.reportCount, status: voice.status);
+  });
+
+  // Other people, for the example and tests: someone else voices a verse, or reports one.
+
+  /// [readerId] (an example person) voices a verse, as another reader might at any moment.
+  void addExampleVoice(String version, String bookId, int chapter, int verse, String readerId) {
+    _voices.add(_Voice(id: 'vo-${_nextId++}', version: version, bookId: bookId, chapter: chapter, verse: verse, readerId: readerId, seconds: 5));
+  }
+
+  /// Another listener reports [voiceOverId].
+  Future<void> addExampleReport(String voiceOverId, ReportReason reason) async {
+    final voice = _find(voiceOverId);
+    voice.reporters.add('listener-${voice.reporters.length}');
+    voice.reasons = {...voice.reasons, reason: (voice.reasons[reason] ?? 0) + 1};
+    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active) voice.status = VoiceOverStatus.flagged;
+  }
+
+  @override
+  Future<VerseOfTheDay> fetchVerseOfTheDay(String version) async {
+    final chapter = await fetchChapter(version, 'psalms', 23);
+    final readings = await fetchReadings(version, 'psalms', 23);
+    return VerseOfTheDay(verse: chapter.verses.first, reading: readings[1]);
+  }
+
+  @override
+  Future<Map<String, Set<int>>> fetchReadChapters(String version) => _respond(() {
+    _edition(version);
+    return {for (final MapEntry(:key, :value) in (_read[version] ?? {}).entries) if (value.isNotEmpty) key: {...value}};
+  });
+
+  @override
+  Future<Set<int>> setChapterRead(String version, String bookId, int chapter, {required bool read}) => _respond(() {
+    _bookWith(version, bookId, chapter);
+    final chapters = (_read[version] ??= {})[bookId] ??= {};
+    read ? chapters.add(chapter) : chapters.remove(chapter);
+    return {...chapters};
   });
 
   @override
   Future<List<ChurchStanding>> fetchChurchRace() => _respond(() => MockBibleData.churchRace);
 
-  @override
-  Future<int> fetchMyVersesVoiced() => _respond(() => MockBibleData.myVersesVoiced);
+  String _reference(_Voice v) => '${_name(v.version, _canon(v.bookId)!)} ${v.chapter}:${v.verse}';
 
   @override
-  Future<Take> submitTake(Verse verse, Duration length, {required bool first}) => _respond(
-    () => Take(
-      id: 'me${_nextTakeId++}',
-      readerId: null,
-      likes: first ? 1 : 0,
-      seconds: length.inMilliseconds < 3000 ? 3 : (length.inMilliseconds / 1000).round(),
-    ),
-  );
+  Future<ReportQueue> fetchReportQueue() => _respond(() {
+    final items = [for (final v in _voices) if (v.status.awaitingReview) v]..sort((a, b) => b.reportCount.compareTo(a.reportCount));
+    return ReportQueue(
+      items: [
+        for (final v in items)
+          ReportedRecording(
+            id: v.id,
+            reference: _reference(v),
+            readerName: v.readerId == null ? 'You' : personById(v.readerId!).name,
+            readerId: v.readerId,
+            reasons: v.reasons,
+            status: v.status,
+            notes: List.of(v.notes),
+            bookId: v.bookId,
+            chapter: v.chapter,
+            verse: v.verse,
+          ),
+      ],
+      awaitingReview: items.length,
+      totalReports: _voices.fold(0, (sum, v) => sum + v.reportCount),
+      removedThisWeek: _removedThisWeek,
+    );
+  });
 
   @override
-  Future<void> setLiked(String takeId, bool liked) => _respond(() {});
+  Future<VoiceOverStatus> moderate(String voiceOverId, ModerationAction action) => _respond(() {
+    final voice = _find(voiceOverId);
+    final allowed = switch (action) {
+      ModerationAction.review => voice.status == VoiceOverStatus.flagged,
+      ModerationAction.approve => voice.status != VoiceOverStatus.approved,
+      ModerationAction.remove => true,
+    };
+    if (!allowed) throw const Conflict('This voice-over cannot change that way.', 'invalid_transition');
+    voice.status = switch (action) {
+      ModerationAction.review => VoiceOverStatus.underReview,
+      ModerationAction.approve => VoiceOverStatus.approved,
+      ModerationAction.remove => VoiceOverStatus.removed,
+    };
+    if (action == ModerationAction.remove) _removedThisWeek++;
+    return voice.status;
+  });
 }

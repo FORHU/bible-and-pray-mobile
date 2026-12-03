@@ -1,43 +1,130 @@
+import 'package:http/http.dart' as http;
+
+import '../features/auth/api/api_auth_repository.dart';
+import '../features/auth/api/mock_auth_repository.dart';
+import '../features/auth/api/token_store.dart';
 import '../features/auth/stores/session_store.dart';
+import '../features/bible/api/api_bible_repository.dart';
+import '../features/bible/api/bible_preferences.dart';
 import '../features/bible/api/mock_bible_repository.dart';
+import '../features/bible/api/read_chapters_journal.dart';
 import '../features/bible/stores/bible_store.dart';
+import '../features/bible/stores/read_chapters_store.dart';
+import '../features/library/api/api_library_repository.dart';
+import '../features/library/api/mock_library_repository.dart';
+import '../features/library/offline/device_offline_library.dart';
+import '../features/library/offline/offline_library.dart';
+import '../features/library/stores/library_store.dart';
 import '../features/points/api/mock_points_repository.dart';
 import '../features/points/stores/points_store.dart';
 import '../features/prayers/api/mock_prayer_repository.dart';
 import '../features/prayers/stores/prayer_store.dart';
+import '../shared/audio/device_audio.dart';
 import '../shared/audio/playback.dart';
 import '../shared/audio/player_store.dart';
 import '../shared/audio/recorder.dart';
 import '../shared/components/toast.dart';
+import 'api/api_client.dart';
+import 'api/api_config.dart';
 
 /// The composition root: the one place that decides which implementations the app uses.
 ///
-/// To move a feature onto the real API, write `ApiBibleRepository implements BibleRepository`
-/// (and so on) and pass it here instead of the mock. Screens and stores do not change.
+/// To move a feature onto the real API, write `ApiXRepository implements XRepository` on the shared
+/// [ApiClient] and pass it here instead of the mock. Screens and stores do not change.
 class Services {
   Services({
+    required AuthRepository authRepository,
+    required TokenStore tokenStore,
     required BibleRepository bibleRepository,
+    required LibraryRepository libraryRepository,
+    required OfflineLibrary offlineLibrary,
     required PrayerRepository prayerRepository,
     required PointsRepository pointsRepository,
     required PlaybackEngine playback,
     required this.newRecorder,
-  }) : bible = BibleStore(bibleRepository),
+    BiblePreferences? biblePreferences,
+    ReadChaptersJournal? readChaptersJournal,
+    bool exampleIsStaff = false,
+  }) : session = SessionStore(auth: authRepository, tokens: tokenStore, exampleIsStaff: exampleIsStaff),
+       library = LibraryStore(libraryRepository, offlineLibrary),
        prayers = PrayerStore(prayerRepository),
        points = PointsStore(pointsRepository),
-       player = PlayerStore(playback);
+       player = PlayerStore(playback) {
+    bible = BibleStore(
+      bibleRepository,
+      preferences: biblePreferences,
+      isStaff: () => session.isStaff,
+      reading: ReadChaptersStore(bibleRepository, journal: readChaptersJournal, account: () => session.account?.id),
+    );
+    session.addListener(_onSessionChanged);
+  }
 
-  /// Everything on mock data with simulated audio.
-  factory Services.mock({Duration latency = const Duration(milliseconds: 250)}) => Services(
-    bibleRepository: MockBibleRepository(latency: latency),
-    prayerRepository: MockPrayerRepository(latency: latency),
-    pointsRepository: MockPointsRepository(latency: latency),
-    playback: SimulatedPlaybackEngine(),
-    newRecorder: SimulatedRecorder.new,
-  );
+  /// Who the Bible and library stores were loaded for.
+  String? _signedInAs;
 
-  final session = SessionStore();
+  /// Your voice-overs, chapters read, books and staff access belong to an account: another account
+  /// signing in reloads them.
+  void _onSessionChanged() {
+    if (!session.signedIn) return;
+    final who = session.account?.id ?? 'example';
+    if (who == _signedInAs) return;
+    final switched = _signedInAs != null;
+    _signedInAs = who;
+    if (!switched) return;
+    for (final store in [bible, library]) {
+      if (store.isLoaded || store.error != null) store.load(force: true);
+    }
+  }
+
+  /// Everything on example data with simulated audio. The example reader sees the moderation
+  /// queue, as in the prototype. Tests pass their own [auth] or [tokens] to control sign-in.
+  factory Services.mock({
+    Duration latency = const Duration(milliseconds: 250),
+    AuthRepository? auth,
+    TokenStore? tokens,
+    OfflineLibrary? offline,
+  }) {
+    final bible = MockBibleRepository(latency: latency);
+    return Services(
+      authRepository: auth ?? MockAuthRepository(latency: latency),
+      tokenStore: tokens ?? MemoryTokenStore(),
+      bibleRepository: bible,
+      libraryRepository: MockLibraryRepository(latency: latency, bible: MockBibleRepository(latency: Duration.zero)),
+      offlineLibrary: offline ?? MemoryOfflineLibrary(),
+      prayerRepository: MockPrayerRepository(latency: latency),
+      pointsRepository: MockPointsRepository(latency: latency),
+      playback: SimulatedPlaybackEngine(),
+      newRecorder: SimulatedRecorder.new,
+      exampleIsStaff: true,
+    );
+  }
+
+  /// The app as shipped: accounts, the Bible (scripture, voice-overs, moderation) and offline books
+  /// from the API at [ApiConfig.baseUrl], real microphone and playback. Prayers and points are
+  /// still example data until their API exists.
+  factory Services.live() {
+    final client = ApiClient(http.Client(), baseUrl: ApiConfig.baseUrl);
+    final live = Services(
+      authRepository: ApiAuthRepository(client),
+      tokenStore: SecureTokenStore(),
+      bibleRepository: ApiBibleRepository(client),
+      libraryRepository: ApiLibraryRepository(client),
+      offlineLibrary: createDeviceOfflineLibrary(),
+      biblePreferences: DeviceBiblePreferences(),
+      readChaptersJournal: DeviceReadChaptersJournal(),
+      prayerRepository: MockPrayerRepository(),
+      pointsRepository: MockPointsRepository(),
+      playback: DevicePlaybackEngine(),
+      newRecorder: MicRecorder.new,
+    );
+    client.tokens = live.session;
+    return live;
+  }
+
+  final SessionStore session;
   final toasts = ToastController();
-  final BibleStore bible;
+  late final BibleStore bible;
+  final LibraryStore library;
   final PrayerStore prayers;
   final PointsStore points;
   final PlayerStore player;
@@ -47,10 +134,12 @@ class Services {
 
   void loadAll() {
     bible.load();
+    library.load();
     prayers.load();
     points.load();
   }
 }
 
-/// The app's services. Tests replace this with `Services.mock(latency: Duration.zero)`.
+/// The app's services. `main()` swaps in `Services.live()`; tests use
+/// `Services.mock(latency: Duration.zero)`.
 Services services = Services.mock();

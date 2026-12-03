@@ -6,7 +6,8 @@ import '../../../shared/components/basics.dart';
 import '../../../shared/components/photo_card.dart';
 import '../models/book.dart';
 
-/// A book as a card: cover, name, a detail line, something on the right, and optionally progress.
+/// A book as a card: cover, name, a detail line, something on the right, and optionally how far you
+/// have read it.
 class BookRow extends StatelessWidget {
   const BookRow({
     super.key,
@@ -70,7 +71,7 @@ class BookRow extends StatelessWidget {
                     ),
                     if (showProgress) ...[
                       const SizedBox(height: 8),
-                      ProgressBar(value: book.voicedVerses / book.totalVerses),
+                      ProgressBar(value: book.percentRead / 100),
                     ],
                   ],
                 ),

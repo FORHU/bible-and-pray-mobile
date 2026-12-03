@@ -7,7 +7,7 @@ import '../../../shared/components/basics.dart';
 import '../../bible/models/progress.dart';
 import '../../../shared/components/layout.dart';
 
-/// Your reader level, the five steps, verses voiced and how many to the next level.
+/// Your reader level, the five steps, books voiced (one verse per book) and how many to the next level.
 class LevelPanel extends StatelessWidget {
   const LevelPanel({super.key});
 
@@ -17,7 +17,7 @@ class LevelPanel extends StatelessWidget {
   Widget _build(BuildContext context) {
     final bible = services.bible;
     final level = bible.level;
-    final toNext = bible.versesToNextLevel;
+    final toNext = bible.booksToNextLevel;
     return Panel(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -41,7 +41,7 @@ class LevelPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _Stat(label: 'Verses voiced', value: formatCount(bible.versesVoiced)),
+                  child: _Stat(label: 'Books you voiced', value: '${bible.booksVoiced} of ${Level.books}'),
                 ),
                 const VerticalDivider(width: 1, thickness: 1, color: AppColors.line),
                 Expanded(
@@ -49,7 +49,7 @@ class LevelPanel extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 14),
                     child: _Stat(
                       label: 'To next level',
-                      value: toNext == null ? 'Top level' : '$toNext ${toNext == 1 ? 'verse' : 'verses'}',
+                      value: toNext == null ? 'Top level' : '$toNext ${toNext == 1 ? 'book' : 'books'}',
                     ),
                   ),
                 ),

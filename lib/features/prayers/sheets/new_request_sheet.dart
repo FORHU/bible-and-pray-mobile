@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
@@ -5,17 +6,25 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
+import '../../../shared/components/basics.dart';
+import '../../../shared/components/layout.dart';
 import '../../../shared/components/recorder_panel.dart';
+import '../../../shared/components/segmented.dart';
 import '../../../shared/components/sheet.dart';
+import '../models/prayer_request.dart';
+import '../stores/prayer_store.dart';
 
-Future<void> showNewRequestSheet(BuildContext context) => showAppSheet<void>(context, (_) => const NewRequestSheet());
+/// Ask for prayer. With three requests already open, explains the limit instead.
+Future<void> showNewRequestSheet(BuildContext context) =>
+    showAppSheet<void>(context, (_) => services.prayers.canPost ? const NewRequestSheet() : const RequestLimitSheet());
 
-/// Ask for prayer: a short title, your voice, and whether to stay anonymous.
+/// Ask for prayer: a short title, then your voice or a written request, and whether to stay anonymous.
 class NewRequestSheet extends StatefulWidget {
   const NewRequestSheet({super.key});
 
   static const maxSeconds = 60;
   static const maxTitleLength = 60;
+  static const maxTextLength = 400;
 
   @override
   State<NewRequestSheet> createState() => _NewRequestSheetState();
@@ -24,6 +33,8 @@ class NewRequestSheet extends StatefulWidget {
 class _NewRequestSheetState extends State<NewRequestSheet> {
   late final _recorder = RecorderController(maxSeconds: NewRequestSheet.maxSeconds, recorder: services.newRecorder());
   final _title = TextEditingController();
+  final _text = TextEditingController();
+  RequestKind _kind = RequestKind.voice;
   bool _anonymous = true;
   bool _posted = false;
 
@@ -31,23 +42,37 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
   void initState() {
     super.initState();
     _title.addListener(() => setState(() {}));
+    _text.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _recorder.dispose();
     _title.dispose();
+    _text.dispose();
     super.dispose();
   }
 
-  bool get _canPost => _recorder.phase == RecorderPhase.done && _recorder.clip != null && _title.text.trim().isNotEmpty;
+  bool get _canPost =>
+      _title.text.trim().isNotEmpty &&
+      switch (_kind) {
+        RequestKind.voice => _recorder.phase == RecorderPhase.done && _recorder.clip != null,
+        RequestKind.text => _text.text.trim().isNotEmpty,
+      };
+
+  void _setKind(RequestKind kind) {
+    if (kind == RequestKind.text) _recorder.reset();
+    setState(() => _kind = kind);
+  }
 
   Future<void> _post() async {
     final user = services.session.user;
     await services.prayers.postRequest(
       title: _title.text.trim(),
+      kind: _kind,
+      text: _kind == RequestKind.text ? _text.text.trim() : null,
+      length: _kind == RequestKind.voice ? _recorder.clip!.length : null,
       anonymous: _anonymous,
-      length: _recorder.clip!.length,
       authorName: user.name,
       place: user.place,
     );
@@ -61,41 +86,57 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
         children: [
           SuccessView(
             title: 'Request posted',
-            body: 'People around the world can now pray for you. You will hear each prayer under “For me”.',
+            body:
+                'People can now pray for you, up to 100 voice prayers in the next 24 hours. You will hear each '
+                'one under “For me”.',
           ),
         ],
       );
     }
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(16)),
-      borderSide: BorderSide(color: AppColors.line),
-    );
     return ListenableBuilder(
       listenable: _recorder,
       builder: (context, _) => SheetBody(
         children: [
           const SheetHeader(kicker: 'Ask for prayer', title: 'What can we pray for?'),
-          TextField(
+          _Field(
             controller: _title,
+            hint: 'Short title, e.g. Healing for my mother',
             maxLength: NewRequestSheet.maxTitleLength,
-            textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(fontSize: 15, color: AppColors.ink),
-            decoration: const InputDecoration(
-              hintText: 'Short title, e.g. Healing for my mother',
-              hintStyle: TextStyle(color: AppColors.faint),
-              counterText: '',
-              filled: true,
-              fillColor: AppColors.card,
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: border,
-              enabledBorder: border,
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(16)),
-                borderSide: BorderSide(color: AppColors.espresso),
-              ),
-            ),
           ),
-          RecorderPanel(controller: _recorder, label: 'Tell us in your own voice'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: gapped([
+              const Text('How do you want to share it?', style: TextStyle(fontWeight: FontWeight.w700)),
+              SegmentedTabs<RequestKind>(
+                segments: const [
+                  Segment(value: RequestKind.voice, label: 'Voice', icon: LucideIcons.mic),
+                  Segment(value: RequestKind.text, label: 'Text', icon: LucideIcons.pencil),
+                ],
+                selected: _kind,
+                onChanged: _setKind,
+              ),
+            ], 8),
+          ),
+          if (_kind == RequestKind.voice)
+            RecorderPanel(controller: _recorder, label: 'Tell us in your own voice')
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Field(
+                  controller: _text,
+                  hint: 'Write what you would like people to pray for. Strangers will answer with their voice.',
+                  maxLength: NewRequestSheet.maxTextLength,
+                  lines: 5,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_text.text.length} / ${NewRequestSheet.maxTextLength}',
+                  textAlign: TextAlign.right,
+                  style: AppText.small.copyWith(fontFeatures: AppText.tabular),
+                ),
+              ],
+            ),
           _ToggleRow(
             title: 'Post anonymously',
             subtitle: 'Only your city is shown',
@@ -103,11 +144,96 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
             onChanged: (v) => setState(() => _anonymous = v),
           ),
           const Text(
-            'Your request stays open for 24 hours. People reply with 20-second voice prayers.',
+            'Your request stays open for 24 hours and takes up to 100 voice prayers. After that the voices are '
+            'deleted, and the text stays in your History.',
             style: AppText.small,
           ),
           AppButton(label: 'Post request', expand: true, onPressed: _canPost ? _post : null),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown instead of the form when three of your requests are already open.
+class RequestLimitSheet extends StatelessWidget {
+  const RequestLimitSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const max = PrayerStore.maxOpenRequests;
+    return SheetBody(
+      children: [
+        const SheetHeader(kicker: 'Ask for prayer', title: 'You have $max open requests'),
+        const Text(
+          'To keep the wall fair, each person can have up to $max requests open at once. A new one can be '
+          'posted as soon as one of yours ends.',
+          style: AppText.muted,
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: gapped([
+            for (final m in services.prayers.myRequests)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 12),
+                    CapChip('${m.hoursLeft}h left'),
+                  ],
+                ),
+              ),
+          ], 6),
+        ),
+        AppButton(label: 'OK', expand: true, onPressed: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({required this.controller, required this.hint, required this.maxLength, this.lines = 1});
+
+  final TextEditingController controller;
+  final String hint;
+  final int maxLength;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(16)),
+      borderSide: BorderSide(color: AppColors.line),
+    );
+    return TextField(
+      controller: controller,
+      maxLength: maxLength,
+      minLines: lines,
+      maxLines: lines,
+      textCapitalization: TextCapitalization.sentences,
+      style: const TextStyle(fontSize: 15, height: 1.45, color: AppColors.ink),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintMaxLines: lines,
+        hintStyle: const TextStyle(color: AppColors.faint),
+        counterText: '',
+        filled: true,
+        fillColor: AppColors.card,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          borderSide: BorderSide(color: AppColors.espresso),
+        ),
       ),
     );
   }

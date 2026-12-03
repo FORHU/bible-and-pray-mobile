@@ -2,17 +2,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
-import '../../../app/theme/app_colors.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
+import '../../../shared/components/segmented.dart';
 import '../../../shared/components/top_bar.dart';
-import '../components/for_me_section.dart';
+import '../components/history_section.dart';
+import '../components/my_request_page.dart';
+import '../components/my_requests_section.dart';
 import '../components/request_card.dart';
 import '../sheets/new_request_sheet.dart';
 import '../stores/prayer_store.dart';
 
-/// The prayer wall (requests from strangers) and "For me" (everyone who prayed for you).
+/// The prayer wall, For me (your open requests, each with its own page) and History.
 class PrayersView extends StatelessWidget {
   const PrayersView({super.key});
 
@@ -23,26 +25,36 @@ class PrayersView extends StatelessWidget {
       alsoListenTo: [services.player],
       builder: (context) {
         final prayers = services.prayers;
-        final onWall = prayers.tab == PrayerTab.wall;
+        final tab = prayers.tab;
+        if (prayers.openRequestId case final id?) {
+          return TabScreen(children: [MyRequestPage(request: prayers.myRequestById(id))]);
+        }
+        final (kicker, title) = switch (tab) {
+          PrayerTab.wall => ('${prayers.openCount} open requests', 'Someone needs your voice'),
+          PrayerTab.mine => (
+            '${prayers.myRequests.length} of ${PrayerStore.maxOpenRequests} open requests',
+            'Your prayer requests',
+          ),
+          PrayerTab.history => ('Your past requests', 'Prayer history'),
+        };
         return Stack(
           children: [
             TabScreen(
               children: [
                 const TopBar(title: 'Prayers'),
-                onWall
-                    ? TitleBlock(kicker: '${prayers.openCount} open requests', title: 'Someone needs your voice')
-                    : const TitleBlock(kicker: 'Your request', title: 'Voices praying for you'),
+                TitleBlock(kicker: kicker, title: title),
                 const _PrayerTabs(),
-                if (onWall)
-                  Column(
+                switch (tab) {
+                  PrayerTab.wall => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: gapped([for (final r in prayers.requests) RequestCard(request: r)], 12),
-                  )
-                else
-                  const ForMeSection(),
+                  ),
+                  PrayerTab.mine => const MyRequestsSection(),
+                  PrayerTab.history => const HistorySection(),
+                },
               ],
             ),
-            if (onWall)
+            if (tab != PrayerTab.history)
               Positioned(
                 right: 18,
                 // Clear of the now-playing bar when it is showing.
@@ -69,69 +81,15 @@ class _PrayerTabs extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final prayers = services.prayers;
-    final newVoices = prayers.newVoiceCount;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Segment(
-              label: 'Prayer wall',
-              selected: prayers.tab == PrayerTab.wall,
-              onTap: () => prayers.showTab(PrayerTab.wall),
-            ),
-          ),
-          Expanded(
-            child: _Segment(
-              label: 'For me',
-              badge: newVoices > 0 ? CountBadge('$newVoices') : null,
-              selected: prayers.tab == PrayerTab.mine,
-              onTap: () => prayers.showTab(PrayerTab.mine),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Segment extends StatelessWidget {
-  const _Segment({required this.label, required this.selected, required this.onTap, this.badge});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final Widget? badge;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected ? AppColors.card : Colors.transparent,
-        shape: const StadiumBorder(),
-        elevation: selected ? 1 : 0,
-        shadowColor: const Color(0x14000000),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(fontWeight: FontWeight.w600, color: selected ? AppColors.ink : AppColors.muted),
-                ),
-                if (badge != null) ...[const SizedBox(width: 6), badge!],
-              ],
-            ),
-          ),
-        ),
-      ),
+    final newPrayers = prayers.newPrayerCount;
+    return SegmentedTabs<PrayerTab>(
+      segments: [
+        const Segment(value: PrayerTab.wall, label: 'Wall'),
+        Segment(value: PrayerTab.mine, label: 'For me', badge: newPrayers > 0 ? CountBadge('$newPrayers') : null),
+        const Segment(value: PrayerTab.history, label: 'History'),
+      ],
+      selected: prayers.tab,
+      onChanged: prayers.showTab,
     );
   }
 }

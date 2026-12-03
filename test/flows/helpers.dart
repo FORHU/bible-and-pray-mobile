@@ -3,10 +3,11 @@ import 'package:biblenprayer/app/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Starts the app on a phone-sized screen with fresh mock services that answer instantly.
-Future<void> startApp(WidgetTester tester, {bool signedIn = true}) async {
-  services = Services.mock(latency: Duration.zero);
-  if (signedIn) services.session.signIn();
+/// Starts the app on a phone-sized screen with fresh mock services that answer instantly, or
+/// with [using] when a test needs different example data.
+Future<void> startApp(WidgetTester tester, {bool signedIn = true, Services? using}) async {
+  services = using ?? Services.mock(latency: Duration.zero);
+  if (signedIn) services.session.signInAsExample();
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -49,4 +50,12 @@ Future<void> recordFor(WidgetTester tester, Duration length) async {
   await tester.pump(length);
   await tester.tap(mic);
   await settle(tester);
+}
+
+/// Types [text] into the text field with key [key].
+Future<void> enterField(WidgetTester tester, String key, String text) async {
+  final field = find.byKey(Key(key));
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await tester.pump();
 }

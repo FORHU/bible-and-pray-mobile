@@ -1,10 +1,10 @@
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
-import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
@@ -13,19 +13,15 @@ import '../../bible/components/book_row.dart';
 import '../models/points.dart';
 import '../stores/points_store.dart';
 
-/// Balance, point packs (demo purchase), books to download for offline listening, and activity.
+/// Balance, point packs (demo purchase), your offline books, and activity.
 class PointsView extends StatelessWidget {
   const PointsView({super.key});
-
-  Future<void> _download(String book) async {
-    final ok = await services.points.download(book);
-    services.toasts.show(ok ? '$book saved for offline listening' : 'Not enough points');
-  }
 
   @override
   Widget build(BuildContext context) {
     return StoreGate(
       stores: [services.points, services.bible],
+      alsoListenTo: [services.library],
       builder: (context) {
         final points = services.points;
         return TabScreen(
@@ -79,31 +75,7 @@ class PointsView extends StatelessWidget {
                 ),
               ], 12),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: gapped([
-                const SectionHeader(
-                  'Download books',
-                  trailing: Text('${PointsStore.downloadCost} pts each', style: AppText.small),
-                ),
-                for (final book in services.bible.books.take(6))
-                  BookRow(
-                    book: book,
-                    detail: '${formatCount(book.listenMinutes)} min · ${formatCount(book.voicedVerses)} voices',
-                    showProgress: false,
-                    trailing: points.isDownloaded(book.name)
-                        ? const StatusTag('Saved', positive: true)
-                        : AppButton(
-                            key: Key('download-${book.name}'),
-                            label: '${PointsStore.downloadCost}',
-                            icon: LucideIcons.download,
-                            variant: AppButtonVariant.white,
-                            small: true,
-                            onPressed: () => _download(book.name),
-                          ),
-                  ),
-              ], 10),
-            ),
+            const _OfflineBooks(),
             Panel(
               children: [
                 const Text('Activity', style: AppText.h2),
@@ -206,6 +178,41 @@ class _ActivityRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The books you bought to read offline, and whether each is on this device.
+class _OfflineBooks extends StatelessWidget {
+  const _OfflineBooks();
+
+  @override
+  Widget build(BuildContext context) {
+    final library = services.library;
+    final bible = services.bible;
+    final owned = [for (final b in bible.books) if (library.owns(b.id)) b];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: gapped([
+        SectionHeader('Your offline books', trailing: Text('${owned.length} owned', style: AppText.small)),
+        if (library.needsAccount)
+          const FinePrint('Sign in with your email account to buy books and read them offline.', center: false)
+        else if (owned.isEmpty)
+          const FinePrint('Buy a book from its page in the Bible tab to read it without internet.', center: false)
+        else
+          for (final book in owned)
+            BookRow(
+              key: Key('owned-${book.id}'),
+              book: book,
+              detail: '${book.chapters} chapters · ${bible.edition.translation}',
+              showProgress: false,
+              trailing: library.isDownloaded(book.id, bible.version)
+                  ? const StatusTag('Downloaded', positive: true)
+                  : const Icon(LucideIcons.download, size: 18, color: AppColors.ink),
+              onTap: () => context.go('/bible/${book.id}'),
+            ),
+        const FinePrint('Bought once, yours on every device. Downloading again is always free.', center: false),
+      ], 10),
     );
   }
 }

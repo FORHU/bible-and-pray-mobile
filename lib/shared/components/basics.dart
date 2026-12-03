@@ -83,7 +83,7 @@ class ProgressBar extends StatelessWidget {
   }
 }
 
-/// Rounded label on a photo: dark glass by default, white when [light].
+/// Rounded label on a photo: dark glass by default, white when [light]. Icons are star yellow.
 class Pill extends StatelessWidget {
   const Pill(this.label, {super.key, this.icon, this.iconColor, this.light = false});
 
@@ -105,7 +105,7 @@ class Pill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[Icon(icon, size: 13, color: iconColor ?? fg), const SizedBox(width: 5)],
+            if (icon != null) ...[Icon(icon, size: 13, color: iconColor ?? AppColors.star), const SizedBox(width: 5)],
             Flexible(
               child: Text(
                 label,
@@ -151,6 +151,23 @@ class StatusTag extends StatelessWidget {
   }
 }
 
+/// The small "You" chip next to your church or language.
+class YouChip extends StatelessWidget {
+  const YouChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
+      child: const Text(
+        'You',
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ink),
+      ),
+    );
+  }
+}
+
 /// Warm count badge ("3", "new").
 class CountBadge extends StatelessWidget {
   const CountBadge(this.label, {super.key});
@@ -168,6 +185,117 @@ class CountBadge extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.card, height: 1),
+      ),
+    );
+  }
+}
+
+/// "23 / 100": how many prayed out of the cap. Warm when the request is [full].
+class CapChip extends StatelessWidget {
+  const CapChip(this.label, {super.key, this.full = false});
+
+  final String label;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: full ? AppColors.warmSoft : AppColors.soft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: full ? AppColors.warmText : AppColors.muted,
+            fontFeatures: AppText.tabular,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "You give · 300 points": a label and a bold value, with a hairline under all but the [last].
+class SummaryRow extends StatelessWidget {
+  const SummaryRow({super.key, required this.label, required this.value, this.last = false});
+
+  final String label;
+  final String value;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        children: [
+          Text(label, style: AppText.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: AppText.tabular),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A soft box of fine print explaining what is kept and for how long.
+class KeepNote extends StatelessWidget {
+  const KeepNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
+      child: Text(text, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.muted)),
+    );
+  }
+}
+
+/// "God answered" (green) or "Still praying" (warm).
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.label, {super.key, required this.positive});
+
+  final String label;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: positive ? AppColors.good.withValues(alpha: .14) : AppColors.warmSoft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: positive ? AppColors.good : AppColors.warmText,
+          ),
+        ),
       ),
     );
   }
@@ -308,16 +436,18 @@ class CircleIconButton extends StatelessWidget {
 
 /// The round espresso play button on voice rows.
 class PlayButton extends StatelessWidget {
-  const PlayButton({super.key, required this.onPressed, required this.semanticLabel});
+  const PlayButton({super.key, required this.onPressed, required this.semanticLabel, this.size = 40});
 
   final VoidCallback onPressed;
   final String semanticLabel;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return CircleIconButton(
       icon: Icons.play_arrow_rounded,
-      iconSize: 22,
+      size: size,
+      iconSize: size * .55,
       onPressed: onPressed,
       semanticLabel: semanticLabel,
       color: AppColors.espresso,

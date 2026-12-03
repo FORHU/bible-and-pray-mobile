@@ -1,3 +1,4 @@
+import 'package:biblenprayer/app/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,11 +10,42 @@ void main() {
     expect(find.text('Read the Word together'), findsOneWidget);
 
     await tapText(tester, 'Create new account');
+    await enterField(tester, 'auth-name', 'Ruth Martin');
+    await enterField(tester, 'auth-email', 'ruth@example.com');
+    await enterField(tester, 'auth-password', 'password1');
+    await tapKey(tester, 'auth-submit');
 
+    expect(find.text('RM'), findsWidgets);
     expect(find.text('Today’s journey'), findsOneWidget);
-    expect(find.text('The Lord is my shepherd; I shall not want.'), findsOneWidget);
+    expect(find.text('Jehovah is my shepherd; I shall not want.'), findsOneWidget);
+    expect(find.text('Psalms 23:1 · Read by Kim Ji-hoon · Seoul'), findsOneWidget);
     expect(find.text('Faithful Reader'), findsOneWidget);
+    expect(find.text('11 of 66'), findsOneWidget);
+    expect(find.text('14 books'), findsOneWidget);
+    expect(find.text('Language race'), findsOneWidget);
+    // Rounds are counted from real voices: nothing is finished yet, so all three are in round 1.
+    expect(find.text('0×'), findsNWidgets(3));
+    expect(find.text('Round 1 is 27% voiced'), findsOneWidget);
     expect(find.text('Onnuri Church, Seoul'), findsOneWidget);
+  });
+
+  testWidgets('the social buttons sign in as the example account', (tester) async {
+    await startApp(tester, signedIn: false);
+    await tester.tap(find.bySemanticsLabel('Continue with Google'));
+    await settle(tester);
+    expect(find.text('Today’s journey'), findsOneWidget);
+    expect(services.session.isExample, isTrue);
+  });
+
+  testWidgets('"Voice a verse" on Home opens the first book you have not voiced yet', (tester) async {
+    await startApp(tester);
+    expect(find.text('Start with Genesis: pick any open verse.'), findsNothing);
+    expect(find.textContaining('Genesis is next for you'), findsOneWidget);
+
+    await tapText(tester, 'Voice a verse');
+
+    expect(find.text('Genesis 1'), findsOneWidget);
+    expect(find.text('Next in line. Tap to voice it.'), findsOneWidget);
   });
 
   testWidgets('the bottom bar switches between the four tabs', (tester) async {
@@ -41,6 +73,7 @@ void main() {
   testWidgets('the "Prayers for you" tile on Home opens For me', (tester) async {
     await startApp(tester);
     await tapText(tester, 'Prayers for you');
-    expect(find.text('Voices praying for you'), findsOneWidget);
+    expect(find.text('Your prayer requests'), findsOneWidget);
+    expect(find.text('Play 4 new prayers'), findsOneWidget);
   });
 }

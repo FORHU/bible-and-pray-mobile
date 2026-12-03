@@ -10,10 +10,8 @@ void main() {
     await store.load();
   });
 
-  test('you start with 1,240 points and Matthew saved', () {
+  test('you start with 1,240 points', () {
     expect(store.balance, 1240);
-    expect(store.isDownloaded('Matthew'), isTrue);
-    expect(store.isDownloaded('Exodus'), isFalse);
   });
 
   test('buying a pack adds its points and logs it', () async {
@@ -23,28 +21,12 @@ void main() {
     expect(store.activity.first.amount, 500);
   });
 
-  test('downloading a book costs 10 points and saves it', () async {
-    expect(await store.download('Exodus'), isTrue);
-    expect(store.balance, 1230);
-    expect(store.isDownloaded('Exodus'), isTrue);
-    expect(store.activity.first.title, 'Downloaded Exodus');
-    expect(store.activity.first.amount, -10);
-  });
-
-  test('downloading is refused with fewer than 10 points', () async {
-    final poor = PointsStore(MockPointsRepository(latency: Duration.zero, startingBalance: 5));
-    await poor.load();
-    expect(await poor.download('Exodus'), isFalse);
-    expect(poor.balance, 5);
-    expect(poor.isDownloaded('Exodus'), isFalse);
-  });
-
   test('a love gift is split evenly among everyone who prayed, rounding down', () async {
     final share = await store.sendLoveGift(amount: 300, recipients: 23);
     expect(share, 13);
     expect(store.balance, 940);
     expect(store.activity.first.title, 'Love gift sent');
-    expect(store.activity.first.subtitle, 'Split among 23 people who prayed');
+    expect(store.activity.first.subtitle, 'Split evenly among 23 people who prayed');
     expect(store.activity.first.amount, -300);
   });
 

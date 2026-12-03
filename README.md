@@ -1,21 +1,45 @@
 # BibleNPrayer
 
-The Bible read aloud by all of us, and prayer you can hear. Every verse is read by a different
-person, so the whole Bible becomes one audio Bible in thousands of voices; when someone asks for
-prayer, strangers answer with short voice prayers.
+The Bible read aloud by all of us, and prayer you can hear. Every verse has one voice, first come,
+first served, so the whole Bible becomes one audio Bible in thousands of voices; when someone asks
+for prayer, strangers answer with short voice prayers (up to 100 per request).
 
-This is the Flutter app (iOS and Android) built from the BibleNPrayer V2 prototype. **All data is
-mock** while the APIs are being chosen, and **audio is simulated**: playback runs on timers and
-recording shows a live waveform without touching the microphone.
+This is the Flutter app (iOS, Android and web) built from the BibleNPrayer V3 prototype. Against
+[bible-and-pray-api](../bible-and-pray-api) these are **real**: email accounts, **the Bible**
+(scripture from wldeh/bible-api in English and German, community voice-overs recorded with the
+microphone and streamed, reports and the moderators' queue, and the chapters you mark as read) and
+**offline books** (bought through
+the API's payment flow, downloaded, readable without internet). **Prayers and points are still
+example data.**
 
 ## Run it
 
 ```sh
 flutter pub get
-flutter run            # on a connected device or emulator
-flutter test           # unit and widget tests
+flutter run -d chrome  # or on a connected device or emulator
+flutter test           # unit and widget tests (no API needed)
 flutter analyze
 ```
+
+Sign-in needs the API running (see its README: `docker compose up -d`, then `yarn dev`). The app
+looks for it at `http://localhost:3001/api`, or `http://10.0.2.2:3001/api` on the Android
+emulator. Point it elsewhere with `--dart-define=API_BASE_URL=https://…/api`. A real phone on
+Wi-Fi needs your computer's LAN address; over USB, `adb reverse tcp:3001 tcp:3001` makes
+`localhost` work.
+
+The Apple, Google and Facebook buttons still sign in as the example reader without the API (that
+reader can browse and listen, but recording, reporting and buying need an email account).
+
+**Buying books in development.** No real payment provider is connected yet. Start the API with
+`PAYMENT_PROVIDER=sandbox` and the purchase sheet shows a test payment step (pay, decline or
+cancel; no money moves). Without it, buying answers "Payments are not available yet."
+
+**Moderators.** The report queue on Home appears only for staff accounts. Make an account one with
+`yarn role:grant reader@example.com moderator` in the API folder, then sign in again.
+
+**Microphone.** Android asks for `RECORD_AUDIO` and iOS shows `NSMicrophoneUsageDescription` the
+first time you tap the mic; on the web the browser asks (it needs `localhost` or HTTPS). A refused
+microphone is explained under the recorder.
 
 Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` package.
 
@@ -23,53 +47,86 @@ Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` packag
 
 | Screen | What you can do |
 | --- | --- |
-| Welcome | Any button signs in with the example account |
-| Home | Verse of the day (plays in three voices), today's journey, your level, whole-Bible progress, church race |
-| Bible | Switch edition, see progress per book, open Genesis 1 |
-| Genesis 1 | See who read each verse, play the chapter, open a verse |
-| Verse sheet | Hear and like takes (the most-liked one plays in the Bible), record and send your own |
-| Prayers | Prayer wall with a 24-hour countdown, pray with a 20-second recording, ask for prayer |
-| For me | Hear everyone who prayed for you, send an optional love gift split among them |
-| Points | Buy packs (demo, nothing charged), download books for 10 points, activity |
+| Welcome | Create an account or sign in with email (real); social buttons sign in as the example reader |
+| Home | Verse of the day, today's journey, your level (books voiced, of 66), language race, church race, admin queue button |
+| Bible | Choose a language (English by default, remembered), the translation's voice-over round, all 66 books with how many of their chapters you have read; offline, your downloaded books |
+| Book | How far you have read it (chapters read) and how much of it is voiced, your voiced verse (one per book), the chapters with the ones you read ticked, buy it for offline reading, download it, remove the copy |
+| Chapter | Every verse with its one voice or "open", text size, next open verse, play the chapter, **Mark as read** (tap again to unmark; offline it waits on the device), previous / next chapter, reads offline when downloaded |
+| Verse sheet | Hear the verse's voice-over (with its reader and review status) and report it once (five reasons, a note with Other), or record an open verse: record, listen back, record again, upload. Refusals are explained (taken first, one per book) |
+| Purchase sheet | The server's price, a test payment (sandbox), the server's confirmation; owned books download again free |
+| Admin queue | Moderators only: voice-overs with six or more reports, reasons and notes; start review, keep, or remove (the verse reopens) |
+| Prayers · Wall | Requests by voice or text, who prayed out of 100 (playable), pray with a 20-second recording; full requests stay listenable |
+| Prayers · For me | Your open requests (up to 3), new prayers first; each has its own page with every voice, God answered and a love gift |
+| Prayers · History | Past requests with status, rounds and everyone who prayed; Pray again (once a day), love gift |
+| Points | Buy packs (demo, nothing charged), your offline books, activity |
 
-Only Genesis 1:1–14 (KJV, public domain) has text; other books say so.
+Scripture is the American Standard Version (English) and the Textbibel von Kautzsch und
+Weizsäcker (German), both public domain. The example data (`Services.mock`, tests) uses the same
+texts for Genesis 1 and Psalm 23 and placeholder lines elsewhere.
 
 ## How it's built
 
 ```
 lib/
   app/          app widget, router (go_router), shell, theme, services.dart
-  features/     auth, home, bible, prayers, points
+  features/     auth, home, bible, library (offline books), admin, prayers, points
                   models/  api/ (repository interface + mock)  stores/  views/  components/  sheets/
   shared/       people, audio (playback + recorder), components (landscape, pill, panel, …)
 ```
 
-- **Repositories** (`BibleRepository`, `PrayerRepository`, `PointsRepository`) are interfaces.
-  The `Mock…` implementations serve the prototype's example data with a 250 ms delay.
+- **Repositories** (`BibleRepository`, `LibraryRepository`, `PrayerRepository`,
+  `PointsRepository`) are interfaces. `ApiBibleRepository` and `ApiLibraryRepository` talk to the
+  API; the `Mock…` implementations serve example data with a 250 ms delay and keep the API's rules
+  (one voice per verse, one per book, one report each, flagged at six), so flow tests mean something.
+- **Reading and voicing are different things.** A book's percentage is the chapters you marked
+  read (the button after each chapter) of its chapters, per translation, saved on the API. The
+  voice-over numbers (round, verses voiced, books you voiced) are about the shared audio Bible.
+- **Stores**: `BibleStore` (translations, books, your voice-overs, moderation queue),
+  `ReadChaptersStore` (the chapters you marked read; shows a mark at once, keeps it on the device
+  per account and sends it when online),
+  `ChapterStore` (one chapter on screen: verses, voices, upload, report; reads a downloaded copy
+  first) and `LibraryStore` (prices, ownership, downloads). The server decides every rule; stores
+  show its answer.
+- **Offline books** live in an `OfflineLibrary`: JSON files in the app's support folder on phones,
+  browser storage on the web. The signed-in account is remembered next to the tokens, so the app
+  opens offline and the downloads still read.
+- **API**: `lib/app/api/` holds `ApiClient` (JSON, the `{message}` envelope, errors as `ApiException`,
+  Bearer tokens with one refresh-and-retry on 401). `SessionStore` keeps the tokens in secure
+  storage and restores the session at launch.
 - **Stores** are `ChangeNotifier`s (`BibleStore`, `PrayerStore`, `PointsStore`, `PlayerStore`,
   `SessionStore`). Components read them through `Watch` / `StoreGate`, which show a spinner while
   loading and a retry button on error.
-- **Audio** sits behind `PlaybackEngine` and `VoiceRecorder`; `SimulatedPlaybackEngine` and
-  `SimulatedRecorder` are the stand-ins.
+- **Audio** sits behind `PlaybackEngine` and `VoiceRecorder`. Live: `DevicePlaybackEngine`
+  (audioplayers; streams voice-overs, plays your take before upload) and `MicRecorder` (record;
+  16 kHz mono WAV, about 1 MB for the 30-second limit). Tests and the example use the simulated ones.
 - **Photos** are drawn: `LandscapePainter` is a port of the prototype's scene generator.
 
 ### Moving to the real API
 
-`lib/app/services.dart` is the only place that picks implementations. For each feature:
+`lib/app/services.dart` is the only place that picks implementations. Auth, the Bible and the
+library are on the API; for prayers and points:
 
-1. Write `ApiBibleRepository implements BibleRepository` (and so on).
-2. Pass it to `Services(...)` instead of the mock.
+1. Write `ApiPrayerRepository implements PrayerRepository` (and so on) on the shared `ApiClient`,
+   as `ApiBibleRepository` does.
+2. Pass it to `Services.live()` instead of the mock.
 
-For real audio, implement `PlaybackEngine` with a player and `VoiceRecorder` with a recorder
-(for example the `record` package) and pass those in the same way. Screens and stores don't change.
+Note that the API's scripture routes (`/v1/bible/versions`, `/books`, `/chapters`) answer with bare
+JSON; read them with `client.get(path, envelope: false)`. Everything else is `{message}`.
 
 ## Before launch
 
-- Modern translations (NIV, ESV) are copyrighted; each language needs a translation we may use.
-- Points sold in the app must go through App Store / Google Play in-app purchase, and never turn
-  back into cash.
-- Still open: how long a request stays open (the app uses 24 hours), who checks recordings, and
-  which existing voice-upload and streaming systems to reuse.
+- Each language needs a translation we may use. English (ASV) and German (Kautzsch–Weizsäcker)
+  are public domain. The KJV and the public-domain Spanish texts in wldeh/bible-api have footnotes
+  or cross-references spliced into the verses, so they are not offered.
+- Points and offline books sold in the app must go through App Store / Google Play in-app
+  purchase. The API's payment gateway is shaped for it (a receipt is sent as `proof` when
+  confirming), but only the development sandbox exists so far.
+- Voice-over audio is stored on the API server's disk; production needs object storage.
+- Voice prayers are deleted after 24 hours and each request takes at most 100; only the request
+  text, its status and the names of the people who prayed are kept.
+- Still open: the daily limit for Pray again, who staffs the moderation queue, which existing
+  voice-upload and streaming systems to reuse, whether books are sold for money or for points, and
+  a cleanly licensed Spanish (and Korean, Tagalog, Japanese) text.
 
 Design and plan: `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 Fonts: DM Sans and Newsreader, SIL Open Font License (see `assets/fonts/`).

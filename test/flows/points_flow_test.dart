@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -15,14 +16,16 @@ void main() {
     expect(find.text('Bought 500 points'), findsOneWidget);
   });
 
-  testWidgets('downloading a book costs 10 points and marks it saved', (tester) async {
+  testWidgets('your offline books are listed with whether they are on this device', (tester) async {
     await startApp(tester);
     await tapKey(tester, 'nav-points');
 
-    await tapKey(tester, 'download-Exodus');
+    await tester.ensureVisible(find.text('Your offline books'));
+    expect(find.text('Your offline books'), findsOneWidget);
+    expect(find.byKey(const Key('owned-matthew')), findsOneWidget);
 
-    expect(find.text('1,230'), findsOneWidget);
-    expect(find.text('Exodus saved for offline listening'), findsOneWidget);
-    expect(find.text('Downloaded Exodus'), findsOneWidget);
+    await tapKey(tester, 'owned-matthew');
+    expect(find.text('Matthew'), findsWidgets);
+    expect(find.byKey(const Key('download-book')), findsOneWidget);
   });
 }

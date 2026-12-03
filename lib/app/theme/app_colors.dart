@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Colour tokens from the BibleNPrayer V2 prototype. One light look, on purpose.
+/// Colour tokens from the BibleNPrayer V3 prototype. One light look, on purpose.
 abstract final class AppColors {
   static const bg = Color(0xFFF5F3F0);
   static const card = Color(0xFFFFFFFF);
@@ -12,7 +12,18 @@ abstract final class AppColors {
   static const star = Color(0xFFF2B33D);
   static const good = Color(0xFF4E8A5C);
   static const warm = Color(0xFFC9875E);
-  static const liked = Color(0xFFC4553F);
+
+  /// Warm tint behind "Still praying", a full request and the report counter.
+  static const warmSoft = Color(0xFFF4ECE4);
+
+  /// Text on [warmSoft].
+  static const warmText = Color(0xFF8A5A3E);
+
+  /// Body text of the "This request is full" note.
+  static const noteText = Color(0xFF6D5446);
+
+  /// "Report this recording".
+  static const flag = Color(0xFFA0503C);
 
   /// Inactive tab labels and input placeholders.
   static const faint = Color(0xFFA79E98);

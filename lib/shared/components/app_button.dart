@@ -16,6 +16,7 @@ class AppButton extends StatelessWidget {
     this.small = false,
     this.expand = false,
     this.shadow = false,
+    this.trailing,
   });
 
   final String label;
@@ -29,6 +30,9 @@ class AppButton extends StatelessWidget {
 
   /// The floating "Ask for prayer" button's lift.
   final bool shadow;
+
+  /// Shown after the label, such as a count badge.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +76,7 @@ class AppButton extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (trailing != null) ...[const SizedBox(width: 8), trailing!],
                 ],
               ),
             ),

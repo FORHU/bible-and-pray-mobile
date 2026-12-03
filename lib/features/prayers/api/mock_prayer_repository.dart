@@ -1,4 +1,5 @@
 import '../../../shared/people.dart';
+import '../../../shared/scene.dart';
 import '../models/prayer_request.dart';
 import 'prayer_repository.dart';
 
@@ -6,9 +7,12 @@ export 'prayer_repository.dart';
 
 /// Serves the prototype's example prayer requests with a short delay, like a network would.
 class MockPrayerRepository implements PrayerRepository {
-  MockPrayerRepository({this.latency = const Duration(milliseconds: 250)});
+  MockPrayerRepository({this.latency = const Duration(milliseconds: 250), this.myRequestCount = 3});
 
   final Duration latency;
+
+  /// How many of the three example requests of yours are open (fewer lets you post a new one).
+  final int myRequestCount;
   int _nextId = 0;
 
   Future<T> _respond<T>(T Function() value) async {
@@ -32,8 +36,9 @@ class MockPrayerRepository implements PrayerRepository {
     int hoursLeft,
     int count,
     String said,
-    List<int> prayers,
-  ) => PrayerRequest(
+    List<int> prayers, {
+    RequestKind kind = RequestKind.voice,
+  }) => PrayerRequest(
     id: id,
     title: title,
     author: author,
@@ -41,8 +46,47 @@ class MockPrayerRepository implements PrayerRepository {
     hoursLeft: hoursLeft,
     prayedCount: count,
     transcript: said,
-    prayerIds: [for (final i in prayers) mockPeople[i].id],
+    kind: kind,
+    voices: [
+      for (var k = 0; k < prayers.length; k++)
+        VoicePrayer(
+          personId: mockPeople[prayers[k]].id,
+          seconds: 15 + k * 2,
+          transcript: _prayerTexts[(k + prayers[k]) % _prayerTexts.length],
+        ),
+    ],
     requestSeconds: 12 + title.length % 15,
+  );
+
+  static MyRequest _mine(
+    String id,
+    String title, {
+    required RequestKind kind,
+    required bool anonymous,
+    required int count,
+    required int newCount,
+    required int hoursLeft,
+    required List<int> people,
+    required Scene artwork,
+    String? text,
+  }) => MyRequest(
+    id: id,
+    kind: kind,
+    title: title,
+    anonymous: anonymous,
+    text: text,
+    prayedCount: count,
+    newCount: newCount,
+    hoursLeft: hoursLeft,
+    artwork: artwork,
+    voices: [
+      for (var i = 0; i < people.length && i < count && i < 8; i++)
+        VoicePrayer(
+          personId: mockPeople[people[i]].id,
+          seconds: 14 + (i * 3) % 7,
+          transcript: _prayerTexts[(i + title.length) % _prayerTexts.length],
+        ),
+    ],
   );
 
   @override
@@ -67,6 +111,7 @@ class MockPrayerRepository implements PrayerRepository {
         41,
         'I have a job interview this Friday. My family depends on it. Pray for calm and wisdom.',
         [2, 4, 6],
+        kind: RequestKind.text,
       ),
       _request(
         'r3',
@@ -74,9 +119,9 @@ class MockPrayerRepository implements PrayerRepository {
         'Anonymous',
         'Seoul, Korea',
         22,
-        112,
+        100,
         'My father has heart surgery tomorrow morning. Please pray for the surgeons and for his recovery.',
-        [1, 3, 5, 7],
+        [1, 3, 5, 7, 0, 2],
       ),
       _request(
         'r4',
@@ -97,27 +142,88 @@ class MockPrayerRepository implements PrayerRepository {
         18,
         'My brother and I have not spoken in three years. Pray that God softens both our hearts.',
         [6, 2],
+        kind: RequestKind.text,
       ),
     ],
   );
 
   @override
-  Future<MyRequest> fetchMyRequest() => _respond(
-    () => MyRequest(
-      title: 'Healing for my 6-year-old daughter',
-      hoursLeft: 18,
-      prayedCount: 23,
-      anonymous: true,
-      voices: [
-        for (var i = 0; i < mockPeople.length; i++)
-          VoicePrayer(
-            personId: mockPeople[i].id,
-            seconds: 14 + (i * 3) % 7,
-            transcript: _prayerTexts[i % _prayerTexts.length],
-            isNew: i < 3,
-          ),
-      ],
-    ),
+  Future<List<MyRequest>> fetchMyRequests() => _respond(
+    () => [
+      _mine(
+        'm1',
+        'Healing for my 6-year-old daughter',
+        kind: RequestKind.voice,
+        anonymous: true,
+        count: 23,
+        newCount: 3,
+        hoursLeft: 18,
+        people: [0, 1, 2, 3, 4, 5, 6, 7],
+        artwork: Scene.meadow,
+      ),
+      _mine(
+        'm2',
+        'Wisdom for our move to Manila',
+        kind: RequestKind.text,
+        anonymous: false,
+        text:
+            'We are moving the whole family to Manila next month for my husband’s work. Pray for a good school '
+            'for our kids and a church to call home.',
+        count: 57,
+        newCount: 0,
+        hoursLeft: 6,
+        people: [3, 5, 1, 6, 0, 2, 7, 4],
+        artwork: Scene.olive,
+      ),
+      _mine(
+        'm3',
+        'My first week at a new church',
+        kind: RequestKind.voice,
+        anonymous: true,
+        count: 4,
+        newCount: 1,
+        hoursLeft: 23,
+        people: [2, 7, 4, 1],
+        artwork: Scene.dawn,
+      ),
+    ].take(myRequestCount).toList(),
+  );
+
+  @override
+  Future<List<HistoryEntry>> fetchHistory() => _respond(
+    () => const [
+      HistoryEntry(
+        id: 'h1',
+        title: 'Pray for Billy to get married',
+        answered: false,
+        round: 3,
+        people: 214,
+        since: 'Mar 2',
+        lastPosted: 'Nov 30',
+        prayerIds: ['p1', 'p4', 'p6', 'p2'],
+      ),
+      HistoryEntry(
+        id: 'h2',
+        title: 'Lose weight this year',
+        answered: true,
+        round: 1,
+        people: 38,
+        since: 'Sep 14',
+        lastPosted: 'Sep 15',
+        prayerIds: ['p0', 'p3', 'p7', 'p5'],
+      ),
+      HistoryEntry(
+        id: 'h3',
+        title: 'A new job for my husband',
+        answered: true,
+        round: 2,
+        people: 52,
+        since: 'Jun 8',
+        lastPosted: 'Jun 10',
+        prayerIds: ['p5', 'p2', 'p1', 'p6'],
+        gifted: true,
+      ),
+    ],
   );
 
   @override
@@ -126,10 +232,12 @@ class MockPrayerRepository implements PrayerRepository {
   @override
   Future<PrayerRequest> postRequest({
     required String title,
+    required RequestKind kind,
     required bool anonymous,
-    required Duration length,
     required String authorName,
     required String place,
+    String? text,
+    Duration? length,
   }) => _respond(
     () => PrayerRequest(
       id: 'new${_nextId++}',
@@ -138,9 +246,36 @@ class MockPrayerRepository implements PrayerRepository {
       place: place,
       hoursLeft: PrayerRequest.openHours,
       prayedCount: 0,
+      transcript: text ?? title,
+      kind: kind,
+      voices: const [],
+      requestSeconds: length?.inSeconds ?? 0,
+    ),
+  );
+
+  @override
+  Future<void> markAnswered(String requestId) => _respond(() {});
+
+  @override
+  Future<PrayerRequest> prayAgain(
+    String historyId, {
+    required String title,
+    required int round,
+    required String authorName,
+    required String place,
+    Duration? update,
+  }) => _respond(
+    () => PrayerRequest(
+      id: 'again${_nextId++}',
+      title: title,
+      author: authorName,
+      place: place,
+      hoursLeft: PrayerRequest.openHours,
+      prayedCount: 0,
       transcript: title,
-      prayerIds: const [],
-      requestSeconds: length.inSeconds,
+      round: round,
+      voices: const [],
+      requestSeconds: update?.inSeconds ?? 12 + title.length % 15,
     ),
   );
 }

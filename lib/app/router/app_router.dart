@@ -1,26 +1,38 @@
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/views/report_queue_view.dart';
 import '../../features/auth/stores/session_store.dart';
 import '../../features/auth/views/welcome_view.dart';
+import '../../features/bible/views/book_view.dart';
 import '../../features/bible/views/books_view.dart';
 import '../../features/bible/views/chapter_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/points/views/points_view.dart';
 import '../../features/prayers/views/prayers_view.dart';
 import '../shell/app_shell.dart';
+import '../views/loading_view.dart';
 
-/// `/welcome` until signed in; then the four tabs inside the shell. Genesis 1 opens at
-/// `/bible/genesis/1`, pushed over the Bible tab so the bottom bar stays.
+/// `/loading` while a saved session is checked, `/welcome` until signed in; then the four tabs
+/// inside the shell. A book opens at `/bible/genesis` and a chapter at `/bible/genesis/1`, over the
+/// Bible tab so the bottom bar stays. `?version=de-tkw` opens a downloaded copy while offline.
 GoRouter buildRouter(SessionStore session) {
   return GoRouter(
     initialLocation: '/home',
     refreshListenable: session,
     redirect: (context, state) {
-      final atWelcome = state.matchedLocation == '/welcome';
-      if (!session.signedIn) return atWelcome ? null : '/welcome';
-      return atWelcome ? '/home' : null;
+      final here = state.matchedLocation;
+      final target = switch (session.status) {
+        SessionStatus.restoring => '/loading',
+        SessionStatus.signedOut => '/welcome',
+        SessionStatus.signedIn => (here == '/welcome' || here == '/loading') ? '/home' : null,
+      };
+      return target == here ? null : target;
     },
     routes: [
+      GoRoute(
+        path: '/loading',
+        pageBuilder: (context, state) => const NoTransitionPage(child: LoadingView()),
+      ),
       GoRoute(
         path: '/welcome',
         pageBuilder: (context, state) => const NoTransitionPage(child: WelcomeView()),
@@ -37,11 +49,19 @@ GoRouter buildRouter(SessionStore session) {
             pageBuilder: (context, state) => const NoTransitionPage(child: BooksView()),
             routes: [
               GoRoute(
-                path: ':book/:chapter',
-                builder: (context, state) => ChapterView(
-                  book: state.pathParameters['book']!,
-                  chapter: int.tryParse(state.pathParameters['chapter']!) ?? 1,
-                ),
+                path: ':book',
+                builder: (context, state) =>
+                    BookView(bookId: state.pathParameters['book']!, version: state.uri.queryParameters['version']),
+                routes: [
+                  GoRoute(
+                    path: ':chapter',
+                    builder: (context, state) => ChapterView(
+                      book: state.pathParameters['book']!,
+                      chapter: int.tryParse(state.pathParameters['chapter']!) ?? 1,
+                      version: state.uri.queryParameters['version'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -52,6 +72,11 @@ GoRouter buildRouter(SessionStore session) {
           GoRoute(
             path: '/points',
             pageBuilder: (context, state) => const NoTransitionPage(child: PointsView()),
+          ),
+          // Admin report queue, opened from Home. No tab is selected.
+          GoRoute(
+            path: '/admin',
+            pageBuilder: (context, state) => const NoTransitionPage(child: ReportQueueView()),
           ),
         ],
       ),
