@@ -4,18 +4,27 @@ The Bible read aloud by all of us, and prayer you can hear. Every verse has one 
 first served, so the whole Bible becomes one audio Bible in thousands of voices; when someone asks
 for prayer, strangers answer with short voice prayers (up to 100 per request).
 
-This is the Flutter app (iOS and Android) built from the BibleNPrayer V3 prototype. **All data is
-mock** while the APIs are being chosen, and **audio is simulated**: playback runs on timers and
-recording shows a live waveform without touching the microphone.
+This is the Flutter app (iOS, Android and web) built from the BibleNPrayer V3 prototype. **Sign-in
+is real**: email accounts come from [bible-and-pray-api](../bible-and-pray-api). **Everything else
+is mock data** for now, and **audio is simulated**: playback runs on timers and recording shows a
+live waveform without touching the microphone.
 
 ## Run it
 
 ```sh
 flutter pub get
-flutter run            # on a connected device or emulator
-flutter test           # unit and widget tests
+flutter run -d chrome  # or on a connected device or emulator
+flutter test           # unit and widget tests (no API needed)
 flutter analyze
 ```
+
+Sign-in needs the API running (see its README: `docker compose up -d`, then `yarn dev`). The app
+looks for it at `http://localhost:3001/api`, or `http://10.0.2.2:3001/api` on the Android
+emulator. Point it elsewhere with `--dart-define=API_BASE_URL=https://…/api`. A real phone on
+Wi-Fi needs your computer's LAN address; over USB, `adb reverse tcp:3001 tcp:3001` makes
+`localhost` work.
+
+The Apple, Google and Facebook buttons still sign in as the example reader without the API.
 
 Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` package.
 
@@ -23,7 +32,7 @@ Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` packag
 
 | Screen | What you can do |
 | --- | --- |
-| Welcome | Any button signs in with the example account |
+| Welcome | Create an account or sign in with email (real); social buttons sign in as the example reader |
 | Home | Verse of the day, today's journey, your level (books voiced, of 66), language race, church race, admin queue button |
 | Bible | Switch language (each has its own translation, round and Bibles finished), see progress per book, open Genesis 1 |
 | Genesis 1 | One voice per verse, text size, "next open verse", play the chapter, open a verse |
@@ -49,6 +58,9 @@ lib/
 
 - **Repositories** (`BibleRepository`, `PrayerRepository`, `PointsRepository`) are interfaces.
   The `Mock…` implementations serve the prototype's example data with a 250 ms delay.
+- **API**: `lib/app/api/` holds `ApiClient` (JSON, the `{message}` envelope, errors as `ApiException`,
+  Bearer tokens with one refresh-and-retry on 401). `SessionStore` keeps the tokens in secure
+  storage and restores the session at launch.
 - **Stores** are `ChangeNotifier`s (`BibleStore`, `PrayerStore`, `PointsStore`, `PlayerStore`,
   `SessionStore`). Components read them through `Watch` / `StoreGate`, which show a spinner while
   loading and a retry button on error.
@@ -60,7 +72,8 @@ lib/
 
 `lib/app/services.dart` is the only place that picks implementations. For each feature:
 
-1. Write `ApiBibleRepository implements BibleRepository` (and so on).
+1. Write `ApiBibleRepository implements BibleRepository` (and so on) on the shared `ApiClient`,
+   as `ApiAuthRepository` does.
 2. Pass it to `Services(...)` instead of the mock.
 
 For real audio, implement `PlaybackEngine` with a player and `VoiceRecorder` with a recorder

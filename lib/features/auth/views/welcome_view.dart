@@ -6,8 +6,10 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/landscape.dart';
 import '../components/brand_logos.dart';
+import '../sheets/auth_sheet.dart';
 
-/// Sign-up over a lake at dawn. Every button signs in with the example account for now.
+/// Sign-up over a lake at dawn. Email accounts are real; the social buttons sign in as the
+/// example reader until the API supports them.
 class WelcomeView extends StatelessWidget {
   const WelcomeView({super.key});
 
@@ -59,7 +61,7 @@ class _AuthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void enter() => services.session.signIn();
+    void example() => services.session.signInAsExample();
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 22),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -71,13 +73,17 @@ class _AuthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppButton(label: 'Create new account', expand: true, onPressed: enter),
+          AppButton(
+            label: 'Create new account',
+            expand: true,
+            onPressed: () => showAuthSheet(context, AuthMode.create),
+          ),
           const SizedBox(height: 6),
           AppButton(
             label: 'I already have an account',
             variant: AppButtonVariant.plain,
             expand: true,
-            onPressed: enter,
+            onPressed: () => showAuthSheet(context, AuthMode.signIn),
           ),
           Container(
             margin: const EdgeInsets.fromLTRB(0, 14, 0, 12),
@@ -94,11 +100,11 @@ class _AuthCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _SocialButton(svg: BrandLogos.apple, label: 'Continue with Apple', onTap: enter),
+              _SocialButton(svg: BrandLogos.apple, label: 'Continue with Apple', onTap: example),
               const SizedBox(width: 16),
-              _SocialButton(svg: BrandLogos.google, label: 'Continue with Google', onTap: enter),
+              _SocialButton(svg: BrandLogos.google, label: 'Continue with Google', onTap: example),
               const SizedBox(width: 16),
-              _SocialButton(svg: BrandLogos.facebook, label: 'Continue with Facebook', onTap: enter, size: 22),
+              _SocialButton(svg: BrandLogos.facebook, label: 'Continue with Facebook', onTap: example, size: 22),
             ],
           ),
         ],

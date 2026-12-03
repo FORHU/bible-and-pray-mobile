@@ -9,19 +9,29 @@ import '../../features/home/views/home_view.dart';
 import '../../features/points/views/points_view.dart';
 import '../../features/prayers/views/prayers_view.dart';
 import '../shell/app_shell.dart';
+import '../views/loading_view.dart';
 
-/// `/welcome` until signed in; then the four tabs inside the shell. Genesis 1 opens at
-/// `/bible/genesis/1`, pushed over the Bible tab so the bottom bar stays.
+/// `/loading` while a saved session is checked, `/welcome` until signed in; then the four tabs
+/// inside the shell. Genesis 1 opens at `/bible/genesis/1`, pushed over the Bible tab so the
+/// bottom bar stays.
 GoRouter buildRouter(SessionStore session) {
   return GoRouter(
     initialLocation: '/home',
     refreshListenable: session,
     redirect: (context, state) {
-      final atWelcome = state.matchedLocation == '/welcome';
-      if (!session.signedIn) return atWelcome ? null : '/welcome';
-      return atWelcome ? '/home' : null;
+      final here = state.matchedLocation;
+      final target = switch (session.status) {
+        SessionStatus.restoring => '/loading',
+        SessionStatus.signedOut => '/welcome',
+        SessionStatus.signedIn => (here == '/welcome' || here == '/loading') ? '/home' : null,
+      };
+      return target == here ? null : target;
     },
     routes: [
+      GoRoute(
+        path: '/loading',
+        pageBuilder: (context, state) => const NoTransitionPage(child: LoadingView()),
+      ),
       GoRoute(
         path: '/welcome',
         pageBuilder: (context, state) => const NoTransitionPage(child: WelcomeView()),

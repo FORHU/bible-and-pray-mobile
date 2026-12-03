@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/services.dart';
 import '../../app/theme/app_colors.dart';
+import '../../features/auth/sheets/account_sheet.dart';
 import 'basics.dart';
 import 'layout.dart';
 
@@ -19,7 +20,16 @@ class TopBar extends StatelessWidget {
   Widget _build(BuildContext context) {
     return Row(
       children: [
-        UserAvatar(initials: services.session.user.initials),
+        Semantics(
+          button: true,
+          label: 'Your account',
+          child: GestureDetector(
+            key: const Key('top-bar-avatar'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => showAccountSheet(context),
+            child: UserAvatar(initials: services.session.user.initials),
+          ),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

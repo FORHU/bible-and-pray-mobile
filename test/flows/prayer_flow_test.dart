@@ -1,4 +1,6 @@
 import 'package:biblenprayer/app/services.dart';
+import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
+import 'package:biblenprayer/features/auth/api/token_store.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
@@ -11,6 +13,8 @@ import 'helpers.dart';
 
 /// Mock services where only two of your three example requests are open, so you can post one.
 Services _withTwoOpenRequests() => Services(
+  authRepository: MockAuthRepository(),
+  tokenStore: MemoryTokenStore(),
   bibleRepository: MockBibleRepository(latency: Duration.zero),
   prayerRepository: MockPrayerRepository(latency: Duration.zero, myRequestCount: 2),
   pointsRepository: MockPointsRepository(latency: Duration.zero),
