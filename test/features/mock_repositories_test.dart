@@ -1,4 +1,7 @@
+import 'dart:ui' show TextDirection;
+
 import 'package:biblenprayer/app/api/api_exception.dart';
+import 'package:biblenprayer/features/bible/api/mock_bible_data.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/reading.dart';
 import 'package:biblenprayer/features/bible/models/report.dart';
@@ -12,13 +15,21 @@ void main() {
   group('MockBibleRepository', () {
     final bible = MockBibleRepository(latency: Duration.zero);
 
-    test('offers English (ASV) and German (TKW), like the API', () async {
+    test('offers English (ASV), Arabic (KEHM) and German (TKW), in the API order', () async {
       final editions = await bible.fetchEditions();
       expect(editions.map((e) => [e.id, e.language, e.translation]), [
         ['en-asv', 'English', 'ASV'],
+        ['arb-kehm', 'العربية', 'KEHM'],
         ['de-tkw', 'Deutsch', 'TKW'],
       ]);
       expect(editions.first.voicedVerses, 8398);
+      expect(editions.map((e) => e.textDirection), [TextDirection.ltr, TextDirection.rtl, TextDirection.ltr]);
+    });
+
+    test('Arabic Genesis 1 opens with the real text', () async {
+      final chapter = await bible.fetchChapter('arb-kehm', 'genesis', 1);
+      expect(chapter.verses.first.text, MockBibleData.genesis1Kehm.first);
+      expect(chapter.verses, hasLength(5));
     });
 
     test('has the 66 books in each translation, named and divided as it does', () async {

@@ -1,3 +1,5 @@
+import 'dart:ui' show TextDirection;
+
 import '../../bible/models/verse.dart';
 
 /// A downloaded book: the whole text of one book in one translation, readable offline.
@@ -9,6 +11,7 @@ class OfflineBook {
     required this.translation,
     required this.chapters,
     required this.downloadedAt,
+    this.textDirection = TextDirection.ltr,
   });
 
   /// The API's download (`format: biblenprayer.book.v1`).
@@ -27,6 +30,7 @@ class OfflineBook {
           ],
       },
       downloadedAt: at ?? DateTime.now(),
+      textDirection: translation['textDirection'] == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
     );
   }
 
@@ -40,6 +44,9 @@ class OfflineBook {
   /// Chapter number → (verse number, text).
   final Map<int, List<(int, String)>> chapters;
   final DateTime downloadedAt;
+
+  /// Which way the text runs (from the translation); left to right for books saved before the API said.
+  final TextDirection textDirection;
 
   OfflineBookInfo get info => OfflineBookInfo(version: version, bookId: bookId, bookName: bookName, translation: translation, chapterCount: chapters.length, downloadedAt: downloadedAt);
 
@@ -56,7 +63,7 @@ class OfflineBook {
 
   Map<String, dynamic> toJson() => {
     'format': 'biblenprayer.book.v1',
-    'translation': {'id': version, 'abbreviation': translation},
+    'translation': {'id': version, 'abbreviation': translation, 'textDirection': textDirection.name},
     'book': {'id': bookId, 'name': bookName},
     'chapters': [
       for (final MapEntry(key: chapter, value: verses) in chapters.entries)

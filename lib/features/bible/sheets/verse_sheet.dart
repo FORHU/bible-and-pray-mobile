@@ -138,7 +138,10 @@ class _VerseSheetState extends State<VerseSheet> {
         return SheetBody(
           children: [
             SheetHeader(kicker: [verse.reference, if (edition != null) edition.language, if (edition != null) edition.translation].join(' · ')),
-            Text(verse.text, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
+            SizedBox(
+              width: double.infinity,
+              child: Text(verse.text, textDirection: store.textDirection, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
+            ),
             if (reading != null)
               if (_reporting && !reading.reportedByMe) ..._reportForm(reading) else ..._voiced(verse, reading)
             else if (store.voicesUnavailable)

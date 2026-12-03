@@ -1,3 +1,5 @@
+import 'dart:ui' show TextDirection;
+
 /// A translation of the Bible in one language, and how far its current round of voices has come.
 /// When every verse has a voice that Bible is finished and a new round starts at Genesis 1:1.
 class Edition {
@@ -11,6 +13,7 @@ class Edition {
     this.voicedVerses = 0,
     this.totalVerses = defaultTotalVerses,
     this.finished = 0,
+    this.textDirection = TextDirection.ltr,
   });
 
   /// `/v1/bible/versions` row, with the voiced count from `/progress` when known.
@@ -21,6 +24,7 @@ class Edition {
     translation: json['abbreviation'] as String? ?? json['id'] as String,
     name: json['name'] as String,
     attribution: json['attribution'] as String? ?? '',
+    textDirection: json['textDirection'] == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
     voicedVerses: voicedVerses,
     totalVerses: totalVerses ?? defaultTotalVerses,
   );
@@ -41,6 +45,9 @@ class Edition {
   final String name;
   final String attribution;
 
+  /// Which way the scripture runs: right to left for Arabic and Kurdish.
+  final TextDirection textDirection;
+
   final int voicedVerses;
   final int totalVerses;
 
@@ -60,5 +67,6 @@ class Edition {
     voicedVerses: voiced,
     totalVerses: totalVerses,
     finished: finished,
+    textDirection: textDirection,
   );
 }

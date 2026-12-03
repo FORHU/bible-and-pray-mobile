@@ -141,6 +141,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
     return VerseRow(
       verse: verse,
       fontSize: services.bible.textSize.verse,
+      textDirection: store.textDirection,
       voice: reading == null
           ? VerseVoice.open
           : reading.isMine

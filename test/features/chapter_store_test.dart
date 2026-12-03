@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show TextDirection;
 
 import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
@@ -50,6 +51,37 @@ void main() {
     await store.load();
     return store;
   }
+
+  group('text direction', () {
+    test('a chapter runs the way its translation does', () async {
+      expect((await open('genesis', 1)).textDirection, TextDirection.ltr);
+      expect((await open('genesis', 1, version: 'arb-kehm')).textDirection, TextDirection.rtl);
+    });
+
+    test('a downloaded book keeps its direction when the Bible could not load', () async {
+      await offline.save(
+        OfflineBook(
+          version: 'arb-kehm',
+          bookId: 'ruth',
+          bookName: 'راعوث',
+          translation: 'KEHM',
+          textDirection: TextDirection.rtl,
+          chapters: const {
+            1: [(1, 'وَحَدَثَ فِي أَيَّامِ حُكْمِ الْقُضَاةِ')],
+          },
+          downloadedAt: DateTime(2026, 12, 3),
+        ),
+      );
+      repo.offline = true;
+      final neverLoaded = BibleStore(repo);
+
+      final store = ChapterStore(repository: repo, bible: neverLoaded, offline: offline, version: 'arb-kehm', bookId: 'ruth', number: 1);
+      await store.load();
+
+      expect(store.chapter.verses.single.text, 'وَحَدَثَ فِي أَيَّامِ حُكْمِ الْقُضَاةِ');
+      expect(store.textDirection, TextDirection.rtl);
+    });
+  });
 
   test('a chapter has its verses and each voiced verse its one voice', () async {
     final store = await open('genesis', 1);

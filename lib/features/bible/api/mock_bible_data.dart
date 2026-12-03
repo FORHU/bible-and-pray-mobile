@@ -1,12 +1,14 @@
+import 'dart:ui' show TextDirection;
+
 import '../../../shared/people.dart';
 import '../models/edition.dart';
 import '../models/progress.dart';
 
-/// Example data in the shape the API sends: two public-domain translations, 66 books, a few
-/// chapters with real text and their voice-overs. Used by tests and `Services.mock`.
+/// Example data in the shape the API sends: three translations (one right to left), 66 books, a
+/// few chapters with real text and their voice-overs. Used by tests and `Services.mock`.
 ///
 /// Text: American Standard Version (1901) and the Textbibel von Kautzsch und Weizsäcker, both in
-/// the public domain, as served by wldeh/bible-api.
+/// the public domain, and Ketab El Hayat (CC BY-SA 4.0), as served by wldeh/bible-api.
 abstract final class MockBibleData {
   static const english = Edition(
     id: 'en-asv',
@@ -28,7 +30,20 @@ abstract final class MockBibleData {
     voicedVerses: 2140,
   );
 
-  static const editions = [english, german];
+  /// Ketab El Hayat (New Arabic Version), © 1988, 1997, 2012 Biblica, Inc., CC BY-SA 4.0, as
+  /// served by wldeh/bible-api. Right to left.
+  static const arabic = Edition(
+    id: 'arb-kehm',
+    language: 'العربية',
+    languageCode: 'ar',
+    translation: 'KEHM',
+    name: 'Ketab El Hayat (New Arabic Version)',
+    attribution: '© 1988, 1997, 2012 Biblica, Inc. CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). '
+        'Source: eBible.org via wldeh/bible-api.',
+    textDirection: TextDirection.rtl,
+  );
+
+  static const editions = [english, arabic, german];
 
   /// The 66 books: English name, German name, chapters (English numbering) and verses.
   static const canon = <(String, String, int, int)>[
@@ -180,6 +195,15 @@ abstract final class MockBibleData {
     "Und Gott sprach: Hiermit weise ich euch alle samentragenden Pflanzen an, die allenthalben auf Erden wachsen, dazu alle Bäume mit samenhaltigen Früchten - das sei eure Nahrung!",
     "Dagegen allen Tieren auf der Erde und allen Vögeln am Himmel und allem, was auf Erden kriecht, was da beseelt ist, bestimme ich alles Gras und Kraut zur Nahrung. Und es geschah so.",
     "Und Gott sah, daß alles, was er gemacht, sehr gut sei. Und es wurde Abend und wurde Morgen, der sechste Tag.",
+  ];
+
+  /// The first five verses of Genesis 1 in Ketab El Hayat.
+  static const genesis1Kehm = [
+    'فِي الْبَدْءِ خَلَقَ اللهُ السَّمَاوَاتِ وَالأَرْضَ،',
+    'وَإِذْ كَانَتِ الأَرْضُ مُشَوَّشَةً وَمُقْفِرَةً وَتَكْتَنِفُ الظُّلْمَةُ وَجْهَ الْمِيَاهِ، وَإِذْ كَانَ رُوحُ اللهِ يُرَفْرِفُ عَلَى سَطْحِ الْمِيَاهِ،',
+    'أَمَرَ اللهُ: «لِيَكُنْ نُورٌ». فَصَارَ نُورٌ،',
+    'وَرَأَى اللهُ النُّورَ فَاسْتَحْسَنَهُ وَفَصَلَ بَيْنَهُ وَبَيْنَ الظَّلامِ.',
+    'وَسَمَّى اللهُ النُّورَ نَهَاراً، أَمَّا الظَّلامُ فَسَمَّاهُ لَيْلاً. وَهَكَذَا جَاءَ مَسَاءٌ أَعْقَبَهُ صَبَاحٌ، فَكَانَ الْيَوْمَ الأَوَّلَ.',
   ];
   static const churchRace = [
     ChurchStanding(name: 'Onnuri Church', city: 'Seoul', verses: 2318),
