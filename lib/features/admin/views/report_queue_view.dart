@@ -9,8 +9,8 @@ import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../components/report_card.dart';
 
-/// Admin: recordings listeners reported, most reports first. Removing one reopens its verse.
-/// In the real app this is a separate dashboard; the prototype shows it inside the app.
+/// Moderators: voice-overs listeners reported, waiting ones first, most reports first. Removing
+/// one reopens its verse. Only staff accounts (moderator or admin) see it.
 class ReportQueueView extends StatelessWidget {
   const ReportQueueView({super.key});
 
@@ -21,6 +21,19 @@ class ReportQueueView extends StatelessWidget {
       alsoListenTo: [services.player],
       builder: (context) {
         final bible = services.bible;
+        if (!bible.isStaff) {
+          return TabScreen(
+            children: [
+              _BackRow(),
+              const Panel(
+                children: [
+                  Text('Moderators only', style: AppText.h3),
+                  Text('The report queue is for moderators and admins.', style: AppText.muted),
+                ],
+              ),
+            ],
+          );
+        }
         return TabScreen(
           children: [
             Row(
@@ -63,14 +76,17 @@ class ReportQueueView extends StatelessWidget {
               ),
             ),
             const Text(
-              'Listeners report recordings that are not the Bible. Nothing is hidden until an admin decides. '
-              'Removing a recording reopens the verse for the next person.',
+              'A voice-over comes here when six listeners report it. Nothing is hidden until a moderator '
+              'decides: keep it, or remove it and reopen the verse for the next reader.',
               style: AppText.small,
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: gapped([for (final item in bible.reportQueue) ReportCard(item: item)], 10),
-            ),
+            if (bible.reportQueue.isEmpty)
+              const Panel(children: [Text('Nothing to review. Thank you!', style: AppText.muted)])
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: gapped([for (final item in bible.reportQueue) ReportCard(item: item)], 10),
+              ),
           ],
         );
       },
@@ -125,6 +141,17 @@ class _Stat extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
         ],
       ),
+    );
+  }
+}
+
+class _BackRow extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: 'Back to Home', onPressed: () => context.go('/home')),
+      ],
     );
   }
 }

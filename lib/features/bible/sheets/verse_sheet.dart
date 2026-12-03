@@ -1,10 +1,10 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
-import '../../../shared/audio/playback.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -16,19 +16,22 @@ import '../components/reader.dart';
 import '../models/reading.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
+import '../stores/chapter_store.dart';
+import '../views/chapter_view.dart';
 
-/// Opens a verse. An open verse hands you the first open verse in line (first come, first served).
-Future<void> showVerseSheet(BuildContext context, int verse) {
-  final target = services.bible.verseToRead(verse);
-  return showAppSheet<void>(context, (_) => VerseSheet(verse: target));
-}
+/// Opens [verse] of the chapter in [store]: its voice-over (listen, report) or, while it is open,
+/// a recorder to voice it yourself.
+Future<void> showVerseSheet(BuildContext context, ChapterStore store, int verse) =>
+    showAppSheet<void>(context, (_) => VerseSheet(store: store, verse: verse));
 
-/// One verse: its one voice (play it, or report it), or a recorder to read it yourself.
+/// One verse: its one voice-over, or a recorder to contribute it. First come, first served, one
+/// verse per book; every rule is checked again by the server, and its answer is shown as is.
 class VerseSheet extends StatefulWidget {
-  const VerseSheet({super.key, required this.verse});
+  const VerseSheet({super.key, required this.store, required this.verse});
 
   static const maxSeconds = 30;
 
+  final ChapterStore store;
   final int verse;
 
   @override
@@ -39,140 +42,201 @@ class _VerseSheetState extends State<VerseSheet> {
   late final _recorder = RecorderController(maxSeconds: VerseSheet.maxSeconds, recorder: services.newRecorder());
 
   bool _uploaded = false;
+  bool _uploading = false;
+  String? _uploadProblem;
+
   bool _reporting = false;
-  String? _reason;
-  ReportedRecording? _reportSent;
+  bool _sendingReport = false;
+  ReportReason? _reason;
+  final _note = TextEditingController();
+  ReportOutcome? _reportSent;
+  String? _reportProblem;
+
+  ChapterStore get store => widget.store;
 
   @override
   void dispose() {
     _recorder.dispose();
+    _note.dispose();
     super.dispose();
   }
 
+  static String _explain(ApiException e, String action) => switch (e) {
+    NetworkError() => 'You are offline. Connect and try again.',
+    Unauthorized() => 'Sign in with your email account to $action.',
+    _ => e.message,
+  };
+
   Future<void> _upload() async {
-    await services.bible.upload(widget.verse, _recorder.clip!.length);
-    if (mounted) setState(() => _uploaded = true);
+    setState(() {
+      _uploading = true;
+      _uploadProblem = null;
+    });
+    try {
+      await store.upload(widget.verse, _recorder.clip!);
+      if (mounted) setState(() => _uploaded = true);
+    } on ApiException catch (e) {
+      // Taken first or another book reading: the store reloaded, so the sheet now shows why.
+      if (mounted) setState(() => _uploadProblem = _explain(e, 'record a verse'));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   Future<void> _sendReport() async {
-    final item = await services.bible.report(widget.verse, _reason!);
-    if (mounted) setState(() => _reportSent = item);
+    setState(() {
+      _sendingReport = true;
+      _reportProblem = null;
+    });
+    try {
+      final outcome = await store.report(widget.verse, _reason!, description: _reason == ReportReason.other ? _note.text : null);
+      if (mounted) setState(() => _reportSent = outcome);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _reportProblem = _explain(e, 'report a voice-over');
+        if (e is Conflict) _reporting = false;
+      });
+    } finally {
+      if (mounted) setState(() => _sendingReport = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([services.bible, services.player, _recorder]),
+      listenable: Listenable.merge([store, services.bible, services.player, _recorder]),
       builder: (context, _) {
-        final bible = services.bible;
-        final verse = bible.chapter.verse(widget.verse);
+        final verse = store.chapter.verse(widget.verse)!;
         if (_uploaded) {
+          final left = 66 - services.bible.booksVoiced;
           return SheetBody(
             children: [
               SuccessView(
                 title: 'Uploaded',
-                body: 'You are the voice of ${verse.reference}. You can read one verse in each of the other 65 books.',
+                body: 'You are the voice of ${verse.reference}. '
+                    '${left > 0 ? 'You can voice one verse in each of the other $left books.' : 'You have voiced a verse in all 66 books.'}',
               ),
             ],
           );
         }
-        if (_reportSent case final item?) {
-          final n = item.reports;
+        if (_reportSent case final outcome?) {
+          final n = outcome.reportCount;
           return SheetBody(
             children: [
               SuccessView(
                 title: 'Report sent',
                 body:
                     'Thank you. ${verse.reference} now has $n ${n == 1 ? 'report' : 'reports'}. '
-                    'An admin will listen and decide.',
+                    '${outcome.status.awaitingReview ? 'A moderator will listen and decide; it stays up until then.' : 'When six listeners report a voice-over, a moderator listens and decides.'}',
               ),
             ],
           );
         }
-        final reading = bible.readingOf(verse.number);
+        final reading = store.readingOf(verse.number);
+        final edition = services.bible.isLoaded ? services.bible.editions.where((e) => e.id == store.version).firstOrNull : null;
         return SheetBody(
           children: [
-            SheetHeader(kicker: '${verse.reference} · ${bible.language} · ${bible.edition.translation}'),
+            SheetHeader(kicker: [verse.reference, if (edition != null) edition.language, if (edition != null) edition.translation].join(' · ')),
             Text(verse.text, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
             if (reading != null)
-              if (_reporting && !bible.hasReported(verse.number)) _reportForm() else ..._voiced(verse, reading)
-            else if (!bible.canRead)
-              Panel(
-                gap: 4,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'You already read Genesis 1:${bible.myVerse}.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const Text(
-                    'One verse per book, so this one is for someone else. Exodus is your next book.',
-                    textAlign: TextAlign.center,
-                    style: AppText.muted,
-                  ),
-                ],
-              )
-            else ...[
+              if (_reporting && !reading.reportedByMe) ..._reportForm(reading) else ..._voiced(verse, reading)
+            else if (store.voicesUnavailable)
               const Panel(
                 gap: 4,
                 children: [
-                  Text('This verse is yours to read.', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text(
-                    'Record it, listen back, then upload. You can read one verse in each book.',
-                    style: AppText.small,
-                  ),
+                  Text('You are offline.', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text('Voices and recording come back when you are connected.', style: AppText.small),
                 ],
-              ),
-              RecorderPanel(controller: _recorder, label: 'Read the verse aloud', playbackText: verse.text),
-              AppButton(
-                label: 'Upload my verse',
-                expand: true,
-                onPressed: _recorder.phase == RecorderPhase.done && _recorder.clip != null ? _upload : null,
-              ),
-            ],
+              )
+            else if (!store.canRead)
+              _bookTaken()
+            else
+              ..._recorderFlow(verse),
           ],
         );
       },
     );
   }
 
-  List<Widget> _voiced(Verse verse, Reading reading) {
+  Widget _bookTaken() {
     final bible = services.bible;
-    final reader = Reader.of(reading.readerId);
-    final key = 'take-${verse.number}';
+    final next = bible.nextBookToRead;
+    final mine = bible.myVerseIn(store.bookId);
+    return Panel(
+      gap: 4,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const Text('You have already contributed a voice-over for this book.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+          '${mine == null ? '' : 'You voiced $mine. '}One verse per book, so this one is for someone else.'
+          '${next == null ? '' : ' ${next.name} is your next book.'}',
+          textAlign: TextAlign.center,
+          style: AppText.muted,
+        ),
+        if (_uploadProblem != null) Text(_uploadProblem!, textAlign: TextAlign.center, style: AppText.small),
+      ],
+    );
+  }
+
+  List<Widget> _recorderFlow(Verse verse) {
+    final clip = _recorder.clip;
     return [
+      const Panel(
+        gap: 4,
+        children: [
+          Text('This verse is yours to voice.', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text('Record it, listen back, then upload. You can voice one verse in each book, and nobody can replace it.', style: AppText.small),
+        ],
+      ),
+      RecorderPanel(controller: _recorder, label: 'Read the verse aloud', playbackText: verse.text),
+      if (_uploadProblem != null) _Notice(_uploadProblem!),
+      AppButton(
+        key: const Key('upload-verse'),
+        label: _uploading ? 'Uploading…' : 'Upload my verse',
+        expand: true,
+        onPressed: !_uploading && _recorder.phase == RecorderPhase.done && clip != null ? _upload : null,
+      ),
+    ];
+  }
+
+  List<Widget> _voiced(Verse verse, Reading reading) {
+    final reader = Reader.of(reading);
+    final key = verseKey(verse);
+    final status = reading.status;
+    return [
+      // "Someone took this verse first": the upload was refused and their voice is now shown.
+      if (_uploadProblem != null) _Notice(_uploadProblem!),
       VoiceRow(
         title: reader.name,
-        subtitle: '${reader.church} · ${formatClock(reading.seconds)}',
+        subtitle: '${reader.detail} · ${formatClock(reading.seconds)}',
+        titleBadge: status.awaitingReview ? const StatusTag('Under review') : null,
         playLabel: 'Play ${verse.reference} read by ${reader.name}',
-        onPlay: () => services.player.play(
-          PlaybackItem(
-            key: key,
-            label: verse.reference,
-            subtitle: 'Read by ${reader.name}',
-            text: verse.text,
-            voice: reader.voice,
-          ),
-        ),
+        onPlay: () => services.player.play(verseItem(verse, reading)),
         wave: WaveMini(seed: verse.number + 4, bars: 14, active: services.player.isPlaying(key)),
       ),
-      const Text(
-        'One voice per verse, first come, first served. Every accent and every age is welcome, so there '
-        'is no voting on voices.',
+      Text(
+        status.awaitingReview
+            ? 'Listeners reported this voice-over and a moderator is reviewing it. It stays up until a decision.'
+            : 'One voice per verse, first come, first served. Every accent and every age is welcome, so there is no voting on voices.',
         style: AppText.small,
       ),
+      if (_reportProblem != null) _Notice(_reportProblem!),
       if (reading.isMine)
         const Align(alignment: Alignment.centerLeft, child: StatusTag('This is your verse', positive: true))
-      else if (bible.hasReported(verse.number))
-        const Text('You reported this recording. An admin will review it.', style: AppText.small)
+      else if (reading.reportedByMe)
+        const Text('You have already reported this voice-over. A moderator will review it.', style: AppText.small)
       else
         Align(
           alignment: Alignment.centerLeft,
           child: Semantics(
             button: true,
             child: InkWell(
-              onTap: () => setState(() => _reporting = true),
+              key: const Key('report-voice-over'),
+              onTap: () => setState(() {
+                _reporting = true;
+                _reportProblem = null;
+              }),
               borderRadius: BorderRadius.circular(8),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
@@ -181,10 +245,7 @@ class _VerseSheetState extends State<VerseSheet> {
                   children: [
                     Icon(LucideIcons.flag, size: 15, color: AppColors.flag),
                     SizedBox(width: 6),
-                    Text(
-                      'Report this recording',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.flag),
-                    ),
+                    Text('Report Voice-Over', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.flag)),
                   ],
                 ),
               ),
@@ -194,24 +255,56 @@ class _VerseSheetState extends State<VerseSheet> {
     ];
   }
 
-  Widget _reportForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: gapped([
-        const Text('What is wrong with this recording?', style: AppText.h2),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: gapped([
-            for (final reason in ReportReasons.all)
-              _ReasonButton(label: reason, selected: reason == _reason, onTap: () => setState(() => _reason = reason)),
-          ], 8),
-        ),
-        const Text(
-          'Accents, age and pronunciation are never a reason to report. An admin listens and decides.',
-          style: AppText.small,
-        ),
-        AppButton(label: 'Send report', expand: true, onPressed: _reason == null ? null : _sendReport),
-      ], 10),
+  List<Widget> _reportForm(Reading reading) {
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: gapped([
+          const Text('What is wrong with this voice-over?', style: AppText.h2),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: gapped([
+              for (final reason in ReportReason.values)
+                _ReasonButton(label: reason.label, selected: reason == _reason, onTap: () => setState(() => _reason = reason)),
+            ], 8),
+          ),
+          if (_reason == ReportReason.other)
+            TextField(
+              key: const Key('report-note'),
+              controller: _note,
+              maxLength: 500,
+              maxLines: 3,
+              minLines: 2,
+              decoration: const InputDecoration(hintText: 'Tell the moderators what is wrong (optional)', border: OutlineInputBorder()),
+            ),
+          const Text('Accents, age and pronunciation are never a reason to report. A moderator listens and decides.', style: AppText.small),
+          if (_reportProblem != null) _Notice(_reportProblem!),
+          AppButton(
+            key: const Key('send-report'),
+            label: _sendingReport ? 'Sending…' : 'Send report',
+            expand: true,
+            onPressed: _reason == null || _sendingReport ? null : _sendReport,
+          ),
+          AppButton(label: 'Back', variant: AppButtonVariant.plain, expand: true, onPressed: () => setState(() => _reporting = false)),
+        ], 10),
+      ),
+    ];
+  }
+}
+
+/// Why something did not work, in the sheet.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('sheet-notice'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: AppColors.warmSoft, borderRadius: BorderRadius.circular(14)),
+      child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.warmText)),
     );
   }
 }
@@ -241,9 +334,7 @@ class _ReasonButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-                ),
+                Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500))),
                 if (selected) const Icon(LucideIcons.check, size: 18, color: AppColors.ink),
               ],
             ),

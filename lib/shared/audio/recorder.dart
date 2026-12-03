@@ -1,11 +1,28 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-/// A finished recording. [path] is where a real recorder saved the audio; null when simulated.
+/// A finished recording. [path] is where a real recorder saved the audio (a file, or a `blob:` URL
+/// on the web) and [read] loads its bytes for upload; both are null when simulated.
 class RecordedClip {
-  const RecordedClip({required this.length, this.path});
+  const RecordedClip({required this.length, this.path, this.read, this.mimeType = 'audio/wav'});
 
   final Duration length;
   final String? path;
+  final Future<Uint8List> Function()? read;
+  final String mimeType;
+
+  /// Real audio that can be played back and uploaded.
+  bool get hasAudio => read != null;
+}
+
+/// The user (or the system) did not allow the microphone.
+class MicrophoneDenied implements Exception {
+  const MicrophoneDenied([this.message = 'Allow the microphone to record. You can change it in your device settings.']);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 /// Records from the microphone. Swap [SimulatedRecorder] for a real one (for example the
@@ -20,7 +37,11 @@ abstract interface class VoiceRecorder {
 
   Future<RecordedClip> stop(Duration length);
 
+  /// Throws the take away (record again).
   Future<void> cancel();
+
+  /// Releases the microphone for good.
+  Future<void> dispose();
 }
 
 /// Pretends to record: no microphone, no permission, a believable moving level.
@@ -42,4 +63,7 @@ class SimulatedRecorder implements VoiceRecorder {
 
   @override
   Future<void> cancel() async {}
+
+  @override
+  Future<void> dispose() async {}
 }

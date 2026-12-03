@@ -2,6 +2,8 @@ import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
+import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
+import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
@@ -16,6 +18,8 @@ Services _withTwoOpenRequests() => Services(
   authRepository: MockAuthRepository(),
   tokenStore: MemoryTokenStore(),
   bibleRepository: MockBibleRepository(latency: Duration.zero),
+  libraryRepository: MockLibraryRepository(latency: Duration.zero),
+  offlineLibrary: MemoryOfflineLibrary(),
   prayerRepository: MockPrayerRepository(latency: Duration.zero, myRequestCount: 2),
   pointsRepository: MockPointsRepository(latency: Duration.zero),
   playback: SimulatedPlaybackEngine(),

@@ -7,7 +7,7 @@ import '../models/verse.dart';
 /// Whose voice a verse has: someone's, yours, or none yet.
 enum VerseVoice { someone, mine, open }
 
-/// A verse in the chapter: number, text, and who read it (or that it is open).
+/// A verse in the chapter: number, text, and who voiced it (or that it is open).
 /// While it plays it turns white with an espresso bar on the left.
 class VerseRow extends StatelessWidget {
   const VerseRow({

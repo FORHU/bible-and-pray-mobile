@@ -1,0 +1,180 @@
+import '../../../app/api/api_client.dart';
+import '../../../app/api/api_exception.dart';
+import '../../../shared/audio/recorder.dart';
+import '../models/book.dart';
+import '../models/edition.dart';
+import '../models/progress.dart';
+import '../models/reading.dart';
+import '../models/report.dart';
+import '../models/verse.dart';
+import 'bible_repository.dart';
+import 'mock_bible_data.dart';
+
+export 'bible_repository.dart';
+
+/// The Bible on bible-and-pray-api: scripture from wldeh/bible-api (through the API), the chapters
+/// you marked read, community voice-overs, reports and the moderation queue.
+///
+/// The scripture routes (`/versions`, `/books`, `/chapters`) answer with bare JSON; the others wrap
+/// it in `{message}` like the rest of the API.
+///
+/// Church standings have no API yet; they stay the example data.
+class ApiBibleRepository implements BibleRepository {
+  ApiBibleRepository(this._client);
+
+  final ApiClient _client;
+
+  /// Book lists by version, for naming books in chapters (they never change).
+  final _books = <String, Future<List<Book>>>{};
+
+  static Map<String, dynamic> _map(Object? value) => value as Map<String, dynamic>;
+  static List<Map<String, dynamic>> _list(Object? value) => [for (final item in value as List<dynamic>) item as Map<String, dynamic>];
+
+  String _bible(String version) => '/v1/bible/${Uri.encodeComponent(version)}';
+  String _chapter(String version, String bookId, int chapter) =>
+      '${_bible(version)}/books/${Uri.encodeComponent(bookId)}/chapters/$chapter';
+
+  @override
+  Future<List<Edition>> fetchEditions() async {
+    final versions = _list(await _client.get('/v1/bible/versions', envelope: false));
+    final progress = await Future.wait([for (final v in versions) _progress(v['id'] as String)]);
+    return [
+      for (var i = 0; i < versions.length; i++)
+        Edition.fromJson(versions[i], voicedVerses: progress[i]['voicedVerses'] as int, totalVerses: progress[i]['totalVerses'] as int?),
+    ];
+  }
+
+  Future<Map<String, dynamic>> _progress(String version) async => _map(await _client.get('${_bible(version)}/progress'));
+
+  @override
+  Future<List<Book>> fetchBooks(String version) {
+    final cached = _books[version];
+    if (cached != null) return cached;
+    final loading = _loadBooks(version);
+    _books[version] = loading;
+    // A failed load is not kept: the next call tries again.
+    loading.catchError((Object _) {
+      _books.remove(version);
+      return const <Book>[];
+    });
+    return loading;
+  }
+
+  Future<List<Book>> _loadBooks(String version) async {
+    // Future.wait (not a record's .wait) rethrows the failure as it is: a NetworkError stays one.
+    final results = await Future.wait<Object?>([_client.get('${_bible(version)}/books', envelope: false), _progress(version)]);
+    final voiced = {for (final b in _list(_map(results[1])['books'])) b['id'] as String: b['voiced'] as int};
+    return [for (final row in _list(results[0])) Book.fromJson(row, voiced: voiced[row['id']] ?? 0)];
+  }
+
+  Future<String> _bookName(String version, String bookId) async {
+    for (final b in await fetchBooks(version)) {
+      if (b.id == bookId) return b.name;
+    }
+    return bookId;
+  }
+
+  @override
+  Future<Chapter> fetchChapter(String version, String bookId, int chapter) async {
+    final results = await Future.wait<Object?>([_client.get(_chapter(version, bookId, chapter), envelope: false), _bookName(version, bookId)]);
+    final body = results[0];
+    final name = results[1] as String;
+    return Chapter(
+      book: name,
+      bookId: bookId,
+      number: chapter,
+      verses: [
+        for (final v in _list(_map(body)['verses']))
+          Verse(book: name, bookId: bookId, chapter: chapter, number: v['verse'] as int, text: v['text'] as String),
+      ],
+    );
+  }
+
+  @override
+  Future<Map<int, Reading>> fetchReadings(String version, String bookId, int chapter) async {
+    // Signed in, the API marks which ones are yours and which you reported.
+    final rows = _list(await _client.get('${_chapter(version, bookId, chapter)}/voice-overs', auth: true));
+    return {for (final row in rows) row['verse'] as int: Reading.fromJson(row, resolve: _client.resolve)};
+  }
+
+  @override
+  Future<List<MyVoiceOver>> fetchMyVoiceOvers() async {
+    final body = _map(await _client.get('/v1/voice-overs/mine', auth: true));
+    return [for (final item in _list(body['items'])) MyVoiceOver.fromJson(item)];
+  }
+
+  @override
+  Future<Reading> uploadReading({required String version, required Verse verse, required RecordedClip clip}) async {
+    final read = clip.read;
+    if (read == null) throw const BadRequest('This take is simulated, so there is no audio to upload.', 'invalid_audio');
+    final bytes = await read();
+    final body = await _client.postBytes(
+      '${_chapter(version, verse.bookId, verse.chapter)}/verses/${verse.number}/voice-over',
+      bytes,
+      contentType: clip.mimeType,
+      auth: true,
+    );
+    return Reading.fromJson(_map(body), resolve: _client.resolve);
+  }
+
+  @override
+  Future<ReportOutcome> reportRecording(Reading reading, ReportReason reason, {String? description}) async {
+    final note = description?.trim();
+    final body = _map(
+      await _client.post(
+        '/v1/voice-overs/${Uri.encodeComponent(reading.id)}/reports',
+        body: {'reason': reason.apiValue, if (reason == ReportReason.other && note != null && note.isNotEmpty) 'description': note},
+        auth: true,
+      ),
+    );
+    return ReportOutcome(reportCount: body['reportCount'] as int, status: VoiceOverStatus.parse(body['status'] as String?));
+  }
+
+  @override
+  Future<VerseOfTheDay> fetchVerseOfTheDay(String version) async {
+    // A fixed verse until the API picks one each day.
+    const bookId = 'psalms';
+    final results = await Future.wait<Object>([fetchChapter(version, bookId, 23), fetchReadings(version, bookId, 23)]);
+    final chapter = results[0] as Chapter;
+    final readings = results[1] as Map<int, Reading>;
+    return VerseOfTheDay(verse: chapter.verses.first, reading: readings[chapter.verses.first.number]);
+  }
+
+  @override
+  Future<Map<String, Set<int>>> fetchReadChapters(String version) async {
+    final body = _map(await _client.get('${_bible(version)}/reading', auth: true));
+    return {for (final book in _list(body['books'])) book['id'] as String: _chapters(book)};
+  }
+
+  @override
+  Future<Set<int>> setChapterRead(String version, String bookId, int chapter, {required bool read}) async {
+    final path = '${_chapter(version, bookId, chapter)}/read';
+    final body = read ? await _client.put(path, auth: true) : await _client.delete(path, auth: true);
+    return _chapters(_map(body));
+  }
+
+  static Set<int> _chapters(Map<String, dynamic> book) => {for (final c in book['chapters'] as List<dynamic>) c as int};
+
+  @override
+  Future<List<ChurchStanding>> fetchChurchRace() async => MockBibleData.churchRace;
+
+  @override
+  Future<ReportQueue> fetchReportQueue() async {
+    final body = _map(await _client.get('/v1/admin/voice-overs', auth: true));
+    final stats = _map(body['stats']);
+    return ReportQueue(
+      items: [for (final item in _list(body['items'])) ReportedRecording.fromJson(item, resolve: _client.resolve)],
+      awaitingReview: stats['awaitingReview'] as int,
+      totalReports: stats['totalReports'] as int,
+      removedThisWeek: stats['removedThisWeek'] as int,
+    );
+  }
+
+  @override
+  Future<VoiceOverStatus> moderate(String voiceOverId, ModerationAction action) async {
+    final body = _map(
+      await _client.post('/v1/admin/voice-overs/${Uri.encodeComponent(voiceOverId)}/decision', body: {'action': action.apiValue}, auth: true),
+    );
+    return VoiceOverStatus.parse(body['status'] as String?);
+  }
+}

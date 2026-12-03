@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Recording a verse's voice-over. Asked for the first time the reader taps the mic. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="biblenprayer"
         android:name="${applicationName}"

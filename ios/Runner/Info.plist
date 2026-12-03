@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>BibleNPrayer records your voice when you read a verse aloud for the community Bible.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Biblenprayer</string>
 	<key>CFBundleExecutable</key>
