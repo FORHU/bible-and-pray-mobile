@@ -24,12 +24,16 @@ class RecorderController extends ChangeNotifier {
   RecordedClip? _clip;
   List<double> _levels = List.filled(bars, _quiet);
   Timer? _timer;
+  String? _error;
 
   RecorderPhase get phase => _phase;
   Duration get elapsed => _elapsed;
   RecordedClip? get clip => _clip;
   List<double> get levels => _levels;
   bool get isSimulated => _recorder.isSimulated;
+
+  /// Why the last start failed (for example the microphone was refused), or null.
+  String? get error => _error;
   Duration get maxLength => Duration(seconds: maxSeconds);
   double get progress => math.min(1, _elapsed.inMicroseconds / maxLength.inMicroseconds);
 
@@ -39,10 +43,22 @@ class RecorderController extends ChangeNotifier {
     _phase = RecorderPhase.recording;
     _elapsed = Duration.zero;
     _clip = null;
+    _error = null;
     _levels = List.filled(bars, _quiet);
     notifyListeners();
     _timer = Timer.periodic(tick, (_) => _onTick());
-    await _recorder.start();
+    try {
+      await _recorder.start();
+    } catch (e) {
+      // No microphone (refused, missing, busy): back to the start, with the reason.
+      _timer?.cancel();
+      _timer = null;
+      _phase = RecorderPhase.idle;
+      _elapsed = Duration.zero;
+      _levels = List.filled(bars, _quiet);
+      _error = e is MicrophoneDenied ? e.message : 'The microphone could not start. Please try again.';
+      notifyListeners();
+    }
   }
 
   void _onTick() {
@@ -82,7 +98,7 @@ class RecorderController extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
-    _recorder.cancel();
+    _recorder.cancel().whenComplete(_recorder.dispose);
     super.dispose();
   }
 }

@@ -1,0 +1,153 @@
+import 'dart:typed_data';
+
+import 'package:biblenprayer/app/api/api_exception.dart';
+import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
+import 'package:biblenprayer/features/bible/models/reading.dart';
+import 'package:biblenprayer/features/bible/models/report.dart';
+import 'package:biblenprayer/features/bible/models/verse.dart';
+import 'package:biblenprayer/features/bible/stores/bible_store.dart';
+import 'package:biblenprayer/features/bible/stores/chapter_store.dart';
+import 'package:biblenprayer/features/library/models/offline_book.dart';
+import 'package:biblenprayer/features/library/offline/offline_library.dart';
+import 'package:biblenprayer/shared/audio/recorder.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The example data, able to lose its connection.
+class OfflineableRepository extends MockBibleRepository {
+  OfflineableRepository() : super(latency: Duration.zero);
+
+  bool offline = false;
+
+  @override
+  Future<Chapter> fetchChapter(String version, String bookId, int chapter) async {
+    if (offline) throw const NetworkError('offline');
+    return super.fetchChapter(version, bookId, chapter);
+  }
+
+  @override
+  Future<Map<int, Reading>> fetchReadings(String version, String bookId, int chapter) async {
+    if (offline) throw const NetworkError('offline');
+    return super.fetchReadings(version, bookId, chapter);
+  }
+}
+
+final clip = RecordedClip(length: const Duration(seconds: 4), read: () async => Uint8List(8));
+
+void main() {
+  late OfflineableRepository repo;
+  late BibleStore bible;
+  late MemoryOfflineLibrary offline;
+
+  setUp(() async {
+    repo = OfflineableRepository();
+    offline = MemoryOfflineLibrary();
+    bible = BibleStore(repo);
+    await bible.load();
+  });
+
+  Future<ChapterStore> open(String bookId, int chapter, {String version = 'en-asv'}) async {
+    final store = ChapterStore(repository: repo, bible: bible, offline: offline, version: version, bookId: bookId, number: chapter);
+    await store.load();
+    return store;
+  }
+
+  test('a chapter has its verses and each voiced verse its one voice', () async {
+    final store = await open('genesis', 1);
+
+    expect(store.error, isNull);
+    expect(store.chapter.verses, hasLength(31));
+    expect(store.chapter.verses.first.text, 'In the beginning God created the heavens and the earth.');
+    expect(store.readingOf(1)!.readerName, 'Maria Santos');
+    expect(store.readingOf(12), isNull);
+    expect(store.nextOpenVerse, 12);
+    expect(store.canRead, isTrue);
+  });
+
+  test('uploading your reading makes it yours and closes the book for you', () async {
+    final store = await open('genesis', 1);
+
+    final reading = await store.upload(12, clip);
+
+    expect(reading.mine, isTrue);
+    expect(store.readingOf(12)!.mine, isTrue);
+    expect(store.canRead, isFalse);
+    expect(bible.myVerseIn('genesis'), 'Genesis 1:12');
+    expect(store.nextOpenVerse, 14);
+  });
+
+  test('when someone took the verse first, says so and shows their voice', () async {
+    final store = await open('genesis', 1);
+    // While you were recording, Pastor Ben voiced Genesis 1:12.
+    repo.addExampleVoice('en-asv', 'genesis', 1, 12, 'p5');
+
+    await expectLater(store.upload(12, clip), throwsA(isA<Conflict>().having((e) => e.code, 'code', 'verse_taken')));
+
+    expect(store.readingOf(12)!.readerName, 'Pastor Ben');
+    expect(store.canRead, isTrue);
+  });
+
+  test('a second book reading is refused even when this screen did not know', () async {
+    final first = await open('genesis', 1);
+    final second = await open('genesis', 1);
+    await first.upload(12, clip);
+
+    await expectLater(second.upload(14, clip), throwsA(isA<Conflict>().having((e) => e.code, 'code', 'book_limit')));
+    expect(second.canRead, isFalse);
+  });
+
+  test('reporting a voice-over counts once and remembers you reported it', () async {
+    final store = await open('genesis', 1);
+
+    final outcome = await store.report(2, ReportReason.unclear);
+
+    expect(outcome.reportCount, 1);
+    expect(store.readingOf(2)!.reportedByMe, isTrue);
+    await expectLater(store.report(2, ReportReason.profanity), throwsA(isA<Conflict>()));
+    expect(store.readingOf(2)!.reportedByMe, isTrue);
+  });
+
+  test('the sixth report sends it to the moderators, and it keeps playing', () async {
+    final store = await open('genesis', 1);
+    // Five listeners reported Genesis 1:3 before you.
+    final mock = repo;
+    for (var i = 0; i < 5; i++) {
+      await mock.addExampleReport(store.readingOf(3)!.id, ReportReason.wrongVerse);
+    }
+
+    final outcome = await store.report(3, ReportReason.wrongVerse);
+
+    expect([outcome.reportCount, outcome.status], [6, VoiceOverStatus.flagged]);
+    expect(store.readingOf(3)!.status, VoiceOverStatus.flagged);
+  });
+
+  test('a downloaded book reads offline; voices wait for the connection', () async {
+    await offline.save(
+      OfflineBook.fromBundle({
+        'translation': {'id': 'en-asv', 'abbreviation': 'ASV'},
+        'book': {'id': 'ruth', 'name': 'Ruth'},
+        'chapters': [
+          {
+            'chapter': 1,
+            'verses': [
+              {'verse': 1, 'text': 'And it came to pass in the days when the judges judged.'},
+            ],
+          },
+        ],
+      }),
+    );
+    repo.offline = true;
+
+    final store = await open('ruth', 1);
+
+    expect(store.error, isNull);
+    expect(store.isFromDownload, isTrue);
+    expect(store.voicesUnavailable, isTrue);
+    expect(store.chapter.verses.single.reference, 'Ruth 1:1');
+  });
+
+  test('offline without a download, the chapter fails so the screen can offer to retry', () async {
+    repo.offline = true;
+    final store = await open('exodus', 1);
+    expect(store.error, isA<NetworkError>());
+  });
+}

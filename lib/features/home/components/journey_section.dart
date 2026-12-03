@@ -8,11 +8,9 @@ import '../../../app/theme/app_theme.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
-import '../../bible/components/next_verse_card.dart';
-import '../../bible/sheets/verse_sheet.dart';
 import '../../prayers/stores/prayer_store.dart';
 
-/// "Today's journey": three swipeable steps — read a verse, pray for someone, hear your prayers.
+/// "Today's journey": three swipeable steps — voice a verse, pray for someone, hear your prayers.
 class JourneySection extends StatelessWidget {
   const JourneySection({super.key});
 
@@ -22,7 +20,7 @@ class JourneySection extends StatelessWidget {
   Widget _build(BuildContext context) {
     final bible = services.bible;
     final prayers = services.prayers;
-    final nextVerse = bible.nextOpenVerse;
+    final nextBook = bible.nextBookToRead;
     final newVoices = prayers.newPrayerCount;
     final myCount = prayers.myRequests.length;
 
@@ -45,13 +43,13 @@ class JourneySection extends StatelessWidget {
                   scene: Scene.dawn,
                   seed: 3,
                   pill: const Pill('1 min', icon: LucideIcons.mic, light: true),
-                  title: 'Read a verse',
-                  body: !bible.canRead
-                      ? 'You read Genesis. Exodus is next for you.'
-                      : nextVerse != null
-                      ? 'Genesis 1:$nextVerse is next in line for a voice.'
-                      : 'Every verse in Genesis 1 has a voice.',
-                  onTap: () => readNextVerse(context),
+                  title: 'Voice a verse',
+                  body: nextBook == null
+                      ? 'You have voiced a verse in all 66 books.'
+                      : bible.booksVoiced == 0
+                      ? 'Start with ${nextBook.name}: pick any open verse.'
+                      : '${nextBook.name} is next for you: ${bible.booksVoiced} of 66 books voiced.',
+                  onTap: () => context.go(nextBook == null ? '/bible' : '/bible/${nextBook.id}/1'),
                 ),
                 _JourneyTile(
                   scene: Scene.meadow,
@@ -86,23 +84,6 @@ class JourneySection extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Opens Genesis 1 and, if you may still read there, the next open verse.
-void readNextVerse(BuildContext context) {
-  final bible = services.bible;
-  final root = Navigator.of(context, rootNavigator: true);
-  context.go('/bible/genesis/1');
-  if (!bible.canRead) {
-    services.toasts.show(NextVerseCard.nextBookToast);
-    return;
-  }
-  final next = bible.nextOpenVerse;
-  if (next == null) return;
-  // After the chapter is on screen, so the sheet opens over it.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (root.mounted) showVerseSheet(root.context, next);
-  });
 }
 
 class _JourneyTile extends StatelessWidget {

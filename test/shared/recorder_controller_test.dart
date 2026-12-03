@@ -67,4 +67,35 @@ void main() {
       c.dispose();
     });
   });
+
+  test('a refused microphone leaves the recorder idle and says why', () {
+    fakeAsync((async) {
+      final recorder = _DeniedRecorder();
+      final c = RecorderController(maxSeconds: 30, recorder: recorder);
+
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 2));
+
+      expect(c.phase, RecorderPhase.idle);
+      expect(c.elapsed, Duration.zero);
+      expect(c.error, contains('microphone'));
+
+      recorder.allowed = true;
+      c.start();
+      async.flushMicrotasks();
+      expect(c.phase, RecorderPhase.recording);
+      expect(c.error, isNull);
+      c.dispose();
+    });
+  });
+}
+
+class _DeniedRecorder extends SimulatedRecorder {
+  bool allowed = false;
+
+  @override
+  Future<void> start() async {
+    if (!allowed) throw const MicrophoneDenied();
+  }
 }

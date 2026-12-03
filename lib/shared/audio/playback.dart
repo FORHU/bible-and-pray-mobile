@@ -8,6 +8,8 @@ class PlaybackItem {
     required this.subtitle,
     required this.text,
     this.voice = 0,
+    this.url,
+    this.localPath,
   });
 
   /// Identifies the row on screen that should light up while this plays.
@@ -20,6 +22,12 @@ class PlaybackItem {
 
   /// Which reader's voice (index into the example people).
   final int voice;
+
+  /// A recording to stream (a voice-over). Null for example recordings, which are simulated.
+  final String? url;
+
+  /// A recording on this device (your take before upload): a file path, or a `blob:` URL on the web.
+  final String? localPath;
 }
 
 /// Plays audio. Swap [SimulatedPlaybackEngine] for a real player once recordings are streamed.

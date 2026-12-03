@@ -12,7 +12,8 @@ import '../components/level_panel.dart';
 import '../components/progress_panels.dart';
 import '../components/verse_of_the_day_card.dart';
 
-/// Verse of the day, today's journey, your level, the language and church races, and the admin queue.
+/// Verse of the day, today's journey, your level, the language and church races, and (for
+/// moderators) the report queue.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
@@ -30,10 +31,7 @@ class HomeView extends StatelessWidget {
           LanguageRacePanel(),
           ChurchRacePanel(),
           _AdminButton(),
-          FinePrint(
-            'Prototype with example data. In the real app the admin queue is a separate dashboard. '
-            'Points and payments are not real.',
-          ),
+          FinePrint('Prayers, points and the church race are example data for now.'),
         ],
       ),
     );
@@ -46,15 +44,18 @@ class _AdminButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Watch(
-      [services.bible],
-      builder: (context) => AppButton(
-        label: 'Admin: report queue',
-        icon: LucideIcons.shield,
-        variant: AppButtonVariant.white,
-        expand: true,
-        trailing: CountBadge('${services.bible.openReports}'),
-        onPressed: () => context.go('/admin'),
-      ),
+      [services.bible, services.session],
+      // Moderators and admins only.
+      builder: (context) => !services.session.isStaff
+          ? const SizedBox.shrink()
+          : AppButton(
+              label: 'Admin: report queue',
+              icon: LucideIcons.shield,
+              variant: AppButtonVariant.white,
+              expand: true,
+              trailing: CountBadge('${services.bible.openReports}'),
+              onPressed: () => context.go('/admin'),
+            ),
     );
   }
 }

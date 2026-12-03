@@ -24,6 +24,13 @@ class RecorderPanel extends StatelessWidget {
   final String? playbackText;
 
   void _listenBack() {
+    final clip = controller.clip;
+    if (clip != null && clip.hasAudio) {
+      services.player.play(
+        PlaybackItem(key: 'recorder-take', label: 'Your recording', subtitle: 'Listen before you upload', text: playbackText ?? '', localPath: clip.path),
+      );
+      return;
+    }
     final text = playbackText;
     if (text == null) {
       services.toasts.show('Simulated take: nothing to play back');
@@ -75,6 +82,15 @@ class RecorderPanel extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
+              if (controller.error case final error?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error,
+                  key: const Key('recorder-error'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.warmText),
+                ),
+              ],
               if (phase == RecorderPhase.done) ...[
                 const SizedBox(height: 12),
                 Wrap(

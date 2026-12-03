@@ -1,16 +1,26 @@
 /// A signed-up user as the API returns it (`PublicUser`).
 class Account {
-  const Account({required this.id, required this.email, this.displayName});
+  const Account({required this.id, required this.email, this.displayName, this.roles = const []});
 
   factory Account.fromJson(Map<String, dynamic> json) => Account(
     id: json['id'] as String,
     email: json['email'] as String,
     displayName: json['displayName'] as String?,
+    roles: [for (final r in json['roles'] as List<dynamic>? ?? const []) r as String],
   );
 
   final String id;
   final String email;
   final String? displayName;
+
+  /// Staff roles from `/v1/auth/me`: "moderator" reviews reported voice-overs, "admin" also sets
+  /// prices. Sign-up and sign-in responses do not carry them.
+  final List<String> roles;
+
+  bool get isStaff => roles.contains('admin') || roles.contains('moderator');
+
+  /// What the device remembers for launching offline (no secrets).
+  Map<String, dynamic> toJson() => {'id': id, 'email': email, 'displayName': displayName, 'roles': roles};
 }
 
 /// A 15-minute access token and the single-use refresh token that renews it.
