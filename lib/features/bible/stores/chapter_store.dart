@@ -1,3 +1,5 @@
+import 'dart:ui' show TextDirection;
+
 import '../../../app/api/api_exception.dart';
 import '../../../shared/audio/recorder.dart';
 import '../../../shared/loadable_store.dart';
@@ -33,11 +35,14 @@ class ChapterStore extends LoadableStore {
   Map<int, Reading> _readings = const {};
   bool _fromDownload = false;
   bool _voicesUnavailable = false;
+  TextDirection _textDirection = TextDirection.ltr;
 
   @override
   Future<void> fetch() async {
-    final downloaded = (await _offline?.read(version, bookId))?.chapter(number);
+    final book = await _offline?.read(version, bookId);
+    final downloaded = book?.chapter(number);
     _fromDownload = downloaded != null;
+    _textDirection = book?.textDirection ?? _translationDirection();
     if (downloaded != null) {
       _chapter = downloaded;
       try {
@@ -68,6 +73,16 @@ class ChapterStore extends LoadableStore {
 
   /// Offline: the text is here but the voices are not.
   bool get voicesUnavailable => _voicesUnavailable;
+
+  /// Which way this chapter's text runs: from the downloaded copy, else from its translation.
+  TextDirection get textDirection => _textDirection;
+
+  TextDirection _translationDirection() {
+    for (final edition in _bible.editions) {
+      if (edition.id == version) return edition.textDirection;
+    }
+    return TextDirection.ltr;
+  }
 
   Reading? readingOf(int verse) => _readings[verse];
 
