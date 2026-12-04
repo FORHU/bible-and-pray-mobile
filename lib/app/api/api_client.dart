@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -17,9 +18,38 @@ abstract interface class TokenAccess {
 /// JSON over HTTP to bible-and-pray-api. Response bodies are `{"message": …}` (with a `code` when
 /// a request broke a rule); calls return the unwrapped `message` or throw an [ApiException]. The
 /// scripture routes answer with bare JSON: read those with `envelope: false`.
+class ApiBinaryResponse {
+  const ApiBinaryResponse({required this.bytes, this.contentType});
+
+  final Uint8List bytes;
+  final String? contentType;
+}
+
+class _RequestDeadline {
+  _RequestDeadline(this.limit) : _elapsed = Stopwatch()..start();
+
+  final Duration limit;
+  final Stopwatch _elapsed;
+
+  Duration remaining() {
+    final duration = limit - _elapsed.elapsed;
+    if (duration <= Duration.zero) {
+      throw TimeoutException('Request deadline expired.');
+    }
+    return duration;
+  }
+
+  bool get expired => _elapsed.elapsed >= limit;
+}
+
 class ApiClient {
-  ApiClient(this._http, {required String baseUrl, this.timeout = const Duration(seconds: 10)})
-    : _base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+  ApiClient(
+    this._http, {
+    required String baseUrl,
+    this.timeout = const Duration(seconds: 10),
+  }) : _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl;
 
   final http.Client _http;
   final String _base;
@@ -32,23 +62,104 @@ class ApiClient {
   String resolve(String path) => '$_base$path';
 
   /// [envelope] false returns the whole body, for routes that do not wrap it in `{message}`.
-  Future<Object?> get(String path, {bool auth = false, bool envelope = true}) => _send('GET', path, auth: auth, envelope: envelope);
+  Future<Object?> get(String path, {bool auth = false, bool envelope = true}) =>
+      _send('GET', path, auth: auth, envelope: envelope);
 
-  Future<Object?> post(String path, {Map<String, Object?>? body, bool auth = false}) =>
-      _send('POST', path, json: body, auth: auth);
+  Future<Object?> post(
+    String path, {
+    Map<String, Object?>? body,
+    bool auth = false,
+  }) => _send('POST', path, json: body, auth: auth);
 
-  Future<Object?> put(String path, {Map<String, Object?>? body, bool auth = false}) =>
-      _send('PUT', path, json: body, auth: auth);
+  Future<Object?> put(
+    String path, {
+    Map<String, Object?>? body,
+    bool auth = false,
+  }) => _send('PUT', path, json: body, auth: auth);
 
-  Future<Object?> delete(String path, {bool auth = false}) => _send('DELETE', path, auth: auth);
+  Future<Object?> patch(
+    String path, {
+    Map<String, Object?>? body,
+    bool auth = false,
+  }) => _send('PATCH', path, json: body, auth: auth);
+
+  Future<Object?> delete(String path, {bool auth = false}) =>
+      _send('DELETE', path, auth: auth);
 
   /// Posts [bytes] as the body, such as a recording (`audio/wav`).
-  Future<Object?> postBytes(String path, List<int> bytes, {required String contentType, bool auth = false}) =>
-      _send('POST', path, bytes: bytes, contentType: contentType, auth: auth, limit: const Duration(seconds: 60));
+  Future<Object?> postBytes(
+    String path,
+    List<int> bytes, {
+    required String contentType,
+    bool auth = false,
+  }) => _send(
+    'POST',
+    path,
+    bytes: bytes,
+    contentType: contentType,
+    auth: auth,
+    limit: const Duration(seconds: 60),
+  );
 
   /// GETs a large response, reporting how much has arrived (0 to 1) when the size is known.
-  Future<Object?> download(String path, {bool auth = false, void Function(double progress)? onProgress}) =>
-      _send('GET', path, auth: auth, onProgress: onProgress, limit: const Duration(minutes: 3));
+  Future<Object?> download(
+    String path, {
+    bool auth = false,
+    void Function(double progress)? onProgress,
+  }) => _send(
+    'GET',
+    path,
+    auth: auth,
+    onProgress: onProgress,
+    limit: const Duration(minutes: 3),
+  );
+
+  /// Fetches authenticated binary content using the same bearer and one-time 401 refresh flow as
+  /// JSON calls. [url] must resolve to this API's origin so credentials are never sent elsewhere.
+  Future<ApiBinaryResponse> getBytesFromUrl(
+    String url, {
+    bool auth = false,
+    Duration limit = const Duration(seconds: 60),
+  }) async {
+    final path = _pathForResolvedUrl(url);
+    final response = await _sendResponse(
+      'GET',
+      path,
+      auth: auth,
+      accept: '*/*',
+      totalLimit: limit,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _unwrap(response);
+      throw StateError('Unreachable: failed API responses must throw.');
+    }
+    return ApiBinaryResponse(
+      bytes: response.bodyBytes,
+      contentType: response.headers['content-type'],
+    );
+  }
+
+  String _pathForResolvedUrl(String url) {
+    final uri = Uri.parse(url);
+    if (!uri.hasScheme || !uri.hasAuthority) return url;
+    final base = Uri.parse(_base);
+    if (uri.scheme != base.scheme ||
+        uri.host != base.host ||
+        uri.port != base.port) {
+      throw ArgumentError.value(url, 'url', 'Must use the configured API origin.');
+    }
+    final basePath = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    if (basePath.isNotEmpty &&
+        uri.path != basePath &&
+        !uri.path.startsWith('$basePath/')) {
+      throw ArgumentError.value(url, 'url', 'Must use the configured API base path.');
+    }
+    final path = basePath.isEmpty ? uri.path : uri.path.substring(basePath.length);
+    return Uri(path: path.isEmpty ? '/' : path, query: uri.hasQuery ? uri.query : null)
+        .toString();
+  }
 
   Future<Object?> _send(
     String method,
@@ -61,14 +172,75 @@ class ApiClient {
     Duration? limit,
     void Function(double progress)? onProgress,
   }) async {
-    Future<http.Response> once() =>
-        _once(method, path, json: json, bytes: bytes, contentType: contentType, auth: auth, limit: limit ?? timeout, onProgress: onProgress);
+    final response = await _sendResponse(
+      method,
+      path,
+      json: json,
+      bytes: bytes,
+      contentType: contentType,
+      auth: auth,
+      limit: limit ?? timeout,
+      onProgress: onProgress,
+    );
+    return _unwrap(response, envelope: envelope);
+  }
+
+  Future<http.Response> _sendResponse(
+    String method,
+    String path, {
+    Map<String, Object?>? json,
+    List<int>? bytes,
+    String? contentType,
+    bool auth = false,
+    String accept = 'application/json',
+    Duration? limit,
+    Duration? totalLimit,
+    void Function(double progress)? onProgress,
+  }) async {
+    final deadline = totalLimit == null ? null : _RequestDeadline(totalLimit);
+    Duration requestLimit() {
+      if (deadline == null) {
+        return limit ?? timeout;
+      }
+      try {
+        return deadline.remaining();
+      } on TimeoutException {
+        throw const NetworkError('The server took too long to answer.');
+      }
+    }
+
+    Future<http.Response> once() => _once(
+      method,
+      path,
+      json: json,
+      bytes: bytes,
+      contentType: contentType,
+      auth: auth,
+      accept: accept,
+      limit: requestLimit(),
+      onProgress: onProgress,
+      deadline: deadline,
+    );
+
     var response = await once();
     final access = tokens;
-    if (response.statusCode == 401 && auth && access != null && await access.refreshTokens()) {
-      response = await once();
+    if (response.statusCode == 401 && auth && access != null) {
+      bool refreshed;
+      if (deadline == null) {
+        refreshed = await access.refreshTokens();
+      } else {
+        try {
+          refreshed = await access.refreshTokens().timeout(requestLimit());
+        } on TimeoutException {
+          throw const NetworkError('The server took too long to answer.');
+        }
+        requestLimit();
+      }
+      if (refreshed) {
+        response = await once();
+      }
     }
-    return _unwrap(response, envelope: envelope);
+    return response;
   }
 
   Future<http.Response> _once(
@@ -78,22 +250,37 @@ class ApiClient {
     required List<int>? bytes,
     required String? contentType,
     required bool auth,
+    required String accept,
     required Duration limit,
     required void Function(double progress)? onProgress,
+    _RequestDeadline? deadline,
   }) async {
-    final request = http.Request(method, Uri.parse('$_base$path'))..headers['accept'] = 'application/json';
+    final abort = deadline == null ? null : Completer<void>();
+    final http.Request request = abort == null
+        ? http.Request(method, Uri.parse('$_base$path'))
+        : http.AbortableRequest(
+            method,
+            Uri.parse('$_base$path'),
+            abortTrigger: abort.future,
+          );
+    request.headers['accept'] = accept;
     if (json != null) {
       request.headers['content-type'] = 'application/json';
       request.body = jsonEncode(json);
     } else if (bytes != null) {
-      request.headers['content-type'] = contentType ?? 'application/octet-stream';
+      request.headers['content-type'] =
+          contentType ?? 'application/octet-stream';
       request.bodyBytes = bytes;
     }
     final token = auth ? tokens?.accessToken : null;
     if (token != null) request.headers['authorization'] = 'Bearer $token';
+    if (abort != null && deadline != null) {
+      return _sendWithOverallDeadline(request, abort, deadline, onProgress);
+    }
     try {
       final streamed = await _http.send(request).timeout(limit);
-      if (onProgress == null) return await http.Response.fromStream(streamed).timeout(limit);
+      if (onProgress == null)
+        return await http.Response.fromStream(streamed).timeout(limit);
       return await _collect(streamed, onProgress).timeout(limit);
     } on TimeoutException {
       throw const NetworkError('The server took too long to answer.');
@@ -103,15 +290,75 @@ class ApiClient {
     }
   }
 
-  static Future<http.Response> _collect(http.StreamedResponse streamed, void Function(double) onProgress) async {
+  Future<http.Response> _sendWithOverallDeadline(
+    http.Request request,
+    Completer<void> abort,
+    _RequestDeadline deadline,
+    void Function(double progress)? onProgress,
+  ) async {
+    StreamIterator<List<int>>? body;
+
+    Future<void> cancelRequest() async {
+      await body?.cancel();
+      if (!abort.isCompleted) {
+        abort.complete();
+      }
+    }
+
+    try {
+      final streamed = await _http.send(request).timeout(deadline.remaining());
+      final bytes = <int>[];
+      body = StreamIterator<List<int>>(streamed.stream);
+      while (await body.moveNext().timeout(deadline.remaining())) {
+        final chunk = body.current;
+        bytes.addAll(chunk);
+        final size = streamed.contentLength;
+        if (size != null && size > 0) {
+          onProgress?.call((bytes.length / size).clamp(0.0, 1.0));
+        }
+      }
+      if (deadline.expired) {
+        throw TimeoutException('Request deadline expired.');
+      }
+      onProgress?.call(1);
+      return http.Response.bytes(
+        bytes,
+        streamed.statusCode,
+        headers: streamed.headers,
+        request: streamed.request,
+      );
+    } on TimeoutException {
+      await cancelRequest();
+      throw const NetworkError('The server took too long to answer.');
+    } on http.ClientException catch (error) {
+      if (deadline.expired) {
+        await cancelRequest();
+        throw const NetworkError('The server took too long to answer.');
+      }
+      throw NetworkError(error.message);
+    } finally {
+      await body?.cancel();
+    }
+  }
+
+  static Future<http.Response> _collect(
+    http.StreamedResponse streamed,
+    void Function(double) onProgress,
+  ) async {
     final total = streamed.contentLength;
     final body = <int>[];
     await for (final chunk in streamed.stream) {
       body.addAll(chunk);
-      if (total != null && total > 0) onProgress((body.length / total).clamp(0.0, 1.0));
+      if (total != null && total > 0)
+        onProgress((body.length / total).clamp(0.0, 1.0));
     }
     onProgress(1);
-    return http.Response.bytes(body, streamed.statusCode, headers: streamed.headers, request: streamed.request);
+    return http.Response.bytes(
+      body,
+      streamed.statusCode,
+      headers: streamed.headers,
+      request: streamed.request,
+    );
   }
 
   Object? _unwrap(http.Response response, {bool envelope = true}) {
@@ -121,7 +368,8 @@ class ApiClient {
     try {
       decoded = jsonDecode(utf8.decode(response.bodyBytes));
       message = decoded is Map<String, dynamic> ? decoded['message'] : decoded;
-      if (decoded is Map<String, dynamic> && decoded['code'] is String) code = decoded['code'] as String;
+      if (decoded is Map<String, dynamic> && decoded['code'] is String)
+        code = decoded['code'] as String;
     } on FormatException {
       message = null;
     }

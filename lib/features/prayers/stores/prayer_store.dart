@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
+
+import '../../../shared/audio/recorder.dart';
 import '../../../shared/loadable_store.dart';
 import '../../../shared/scene.dart';
 import '../api/prayer_repository.dart';
@@ -15,24 +18,120 @@ class PrayerStore extends LoadableStore {
   static const maxOpenRequests = 3;
 
   final PrayerRepository _repository;
+  String _accountIdentity = 'signed-out';
+  int _accountRevision = 0;
+  bool _accountDataReady = false;
+  int _historyRequestToken = 0;
+
+  /// Bind local duplicate-submission guards to the currently authenticated account.
+  void setAccountIdentity(String? accountId) {
+    final trimmed = accountId?.trim();
+    final identity = trimmed == null || trimmed.isEmpty
+        ? 'signed-out'
+        : trimmed;
+    if (_accountIdentity == identity) return;
+    _accountIdentity = identity;
+
+    // Remove account-scoped data before Services starts loading the next account.
+    // Keep _prayed because its keys include the account identity.
+    _accountRevision++;
+    _accountDataReady = false;
+    _requests = const [];
+    _mine = const [];
+    _availableNewPrayerIds = {};
+    _history = const [];
+    _categories = const [];
+    _wallTotal = 0;
+    _wallPage = 1;
+    _wallPageSize = 50;
+    _loadingMore = false;
+    _wallLoading = false;
+    _wallRequestToken++;
+    _wallError = null;
+    _historyTotal = 0;
+    _historyPage = 0;
+    _historyPageSize = 20;
+    _loadingMoreHistory = false;
+    _historyErrorIsMore = false;
+    _historyLoading = false;
+    _historyRequestToken++;
+    _historyError = null;
+    _filters = const PrayerWallFilters();
+    _tab = PrayerTab.wall;
+    _openRequestId = null;
+    notifyListeners();
+  }
+
+  @override
+  bool get isLoaded => super.isLoaded && _accountDataReady;
+
+  bool get supportsHistory => _repository.supportsHistory;
+  bool get supportsHistoryActions => _repository.supportsHistoryActions;
+  bool get simulatesMissingRequestAudio =>
+      _repository.simulatesMissingRequestAudio;
 
   List<PrayerRequest> _requests = const [];
   List<MyRequest> _mine = const [];
+  Map<String, Set<String>> _availableNewPrayerIds = {};
   List<HistoryEntry> _history = const [];
-  final Set<String> _prayed = {};
+  List<String> _categories = const [];
+  int _wallTotal = 0;
+  int _wallPage = 1;
+  int _wallPageSize = 50;
+  bool _loadingMore = false;
+  bool _wallLoading = false;
+  int _wallRequestToken = 0;
+  String? _wallError;
+  int _historyTotal = 0;
+  int _historyPage = 0;
+  int _historyPageSize = 20;
+  bool _loadingMoreHistory = false;
+  bool _historyErrorIsMore = false;
+  bool _historyLoading = false;
+  String? _historyError;
+  PrayerWallFilters _filters = const PrayerWallFilters();
+  final Set<(String, String, String)> _prayed = {};
   PrayerTab _tab = PrayerTab.wall;
   String? _openRequestId;
 
   @override
   Future<void> fetch() async {
-    final (requests, mine, history) = await (
-      _repository.fetchOpenRequests(),
-      _repository.fetchMyRequests(),
-      _repository.fetchHistory(),
-    ).wait;
-    _requests = requests;
-    _mine = mine;
-    _history = history;
+    while (true) {
+      final revision = _accountRevision;
+      final historyFuture = _repository.supportsHistory
+          ? _loadHistory(notify: false)
+          : null;
+      try {
+        final (wall, mine) = await (
+          _repository.fetchWall(_filters),
+          _repository.fetchMyRequests(),
+        ).wait;
+        if (historyFuture != null) await historyFuture;
+        if (revision != _accountRevision) continue;
+        _requests = wall.items;
+        _categories = wall.categories;
+        _wallTotal = wall.total;
+        _wallPage = wall.page;
+        _wallPageSize = wall.pageSize;
+        _setMyRequests(mine);
+        _accountDataReady = true;
+        return;
+      } catch (_) {
+        if (revision != _accountRevision) continue;
+        rethrow;
+      }
+    }
+  }
+
+  void _setMyRequests(List<MyRequest> requests) {
+    _mine = requests;
+    _availableNewPrayerIds = {
+      for (final request in requests)
+        request.id: request.voices
+            .take(request.newCount)
+            .map((voice) => voice.personId)
+            .toSet(),
+    };
   }
 
   // Navigation within the Prayers screen. Home's tiles can switch it before navigating.
@@ -60,27 +159,187 @@ class PrayerStore extends LoadableStore {
   // The wall
 
   List<PrayerRequest> get requests => _requests;
+  List<String> get categories => _categories;
+  int get wallTotal => _wallTotal;
+  bool get hasMoreWall => _wallPage * _wallPageSize < _wallTotal;
+  bool get loadingMore => _loadingMore;
+  bool get wallLoading => _wallLoading;
+  String? get wallError => _wallError;
+  PrayerWallFilters get filters => _filters;
+
+  Future<void> updateFilters(PrayerWallFilters filters) async {
+    _filters = filters.copyWith(page: 1);
+    _wallRequestToken++;
+    _loadingMore = false;
+    notifyListeners();
+    await refreshWall();
+  }
+
+  Future<void> search(String value) =>
+      updateFilters(_filters.copyWith(search: value));
+
+  Future<void> refreshWall() async {
+    final revision = _accountRevision;
+    final token = ++_wallRequestToken;
+    _loadingMore = false;
+    _wallLoading = true;
+    _wallError = null;
+    notifyListeners();
+    try {
+      final result = await _repository.fetchWall(_filters.copyWith(page: 1));
+      if (revision != _accountRevision || token != _wallRequestToken) return;
+      _requests = result.items;
+      _categories = result.categories;
+      _wallTotal = result.total;
+      _wallPage = result.page;
+      _wallPageSize = result.pageSize;
+    } catch (_) {
+      if (revision == _accountRevision && token == _wallRequestToken) {
+        _wallError = 'Could not update the Prayer Wall. Check your connection and retry.';
+      }
+    } finally {
+      if (revision == _accountRevision && token == _wallRequestToken) {
+        _wallLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (_loadingMore || _wallLoading || !hasMoreWall) return;
+    final revision = _accountRevision;
+    final token = _wallRequestToken;
+    _loadingMore = true;
+    _wallError = null;
+    notifyListeners();
+    try {
+      final result = await _repository.fetchWall(
+        _filters.copyWith(page: _wallPage + 1),
+      );
+      if (revision != _accountRevision || token != _wallRequestToken) return;
+      _requests = [..._requests, ...result.items];
+      _categories = result.categories;
+      _wallTotal = result.total;
+      _wallPage = result.page;
+      _wallPageSize = result.pageSize;
+    } catch (_) {
+      if (revision == _accountRevision && token == _wallRequestToken)
+        _wallError = 'Could not load more requests. Try again.';
+    } finally {
+      if (revision == _accountRevision && token == _wallRequestToken) {
+        _loadingMore = false;
+        notifyListeners();
+      }
+    }
+  }
 
   /// Requests that still take prayers.
   int get openCount => _requests.where((r) => !r.isFull).length;
 
   /// Requests you could pray for right now.
-  int get prayableCount => _requests.where((r) => !r.isFull && !hasPrayed(r.id)).length;
+  int get prayableCount =>
+      _requests.where((r) => !r.isFull && !hasPrayed(r.id)).length;
 
-  PrayerRequest requestById(String id) => _requests.firstWhere((r) => r.id == id);
+  PrayerRequest requestById(String id) =>
+      _requests.firstWhere((r) => r.id == id);
 
-  bool hasPrayed(String requestId) => _prayed.contains(requestId);
+  PrayerRequest? findRequestById(String id) {
+    for (final request in _requests) {
+      if (request.id == id) return request;
+    }
+    return null;
+  }
+
+  Set<(String, String, String)> _prayerRoundKeys(PrayerRequest request) => {
+    (_accountIdentity, request.id, 'number:${request.round}'),
+    if (request.roundId?.isNotEmpty == true)
+      (_accountIdentity, request.id, 'id:${request.roundId}'),
+  };
+
+  bool hasPrayed(String requestId) {
+    final request = findRequestById(requestId);
+    return request != null &&
+        (_prayerRoundKeys(request).any(_prayed.contains) ||
+            request.prayedToday);
+  }
 
   /// Everyone who prayed, you included once you have, never past the cap.
-  int prayedCount(PrayerRequest request) =>
-      math.min(PrayerRequest.maxPrayers, request.prayedCount + (hasPrayed(request.id) ? 1 : 0));
+  int prayedCount(PrayerRequest request) => math.min(
+    PrayerRequest.maxPrayers,
+    request.prayedCount +
+        (_prayerRoundKeys(request).any(_prayed.contains) && !request.prayedToday
+            ? 1
+            : 0),
+  );
 
-  Future<void> pray(String requestId, Duration length) async {
-    if (hasPrayed(requestId) || requestById(requestId).isFull) return;
-    _prayed.add(requestId);
+  Future<void> pray(
+    String requestId,
+    Duration length, {
+    RecordedClip? clip,
+  }) async {
+    final revision = _accountRevision;
+    final request = requestById(requestId);
+    final roundKeys = _prayerRoundKeys(request);
+    if (hasPrayed(requestId) || request.isFull) return;
+    _prayed.addAll(roundKeys);
     notifyListeners();
-    await _repository.sendPrayer(requestId, length);
+    try {
+      await _repository.sendPrayer(requestId, length, clip: clip);
+      if (revision == _accountRevision) await refreshWall();
+    } catch (_) {
+      _prayed.removeAll(roundKeys);
+      if (revision == _accountRevision) {
+        notifyListeners();
+        await refreshWall();
+      }
+      rethrow;
+    }
   }
+
+  Future<void> setSaved(String requestId, bool saved) async {
+    final revision = _accountRevision;
+    final old = requestById(requestId);
+    _requests = [
+      for (final request in _requests)
+        request.id == requestId ? _copySaved(request, saved) : request,
+    ];
+    notifyListeners();
+    try {
+      await _repository.setSaved(requestId, saved);
+      if (revision == _accountRevision) await refreshWall();
+    } catch (_) {
+      if (revision != _accountRevision) rethrow;
+      _requests = [
+        for (final request in _requests)
+          request.id == requestId ? _copySaved(old, old.saved) : request,
+      ];
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  PrayerRequest _copySaved(PrayerRequest r, bool saved) => PrayerRequest(
+    id: r.id,
+    title: r.title,
+    author: r.author,
+    place: r.place,
+    hoursLeft: r.hoursLeft,
+    prayedCount: r.prayedCount,
+    transcript: r.transcript,
+    voices: r.voices,
+    requestSeconds: r.requestSeconds,
+    kind: r.kind,
+    round: r.round,
+    category: r.category,
+    day: r.day,
+    saved: saved,
+    prayedToday: r.prayedToday,
+    requestAudioUrl: r.requestAudioUrl,
+    isMine: r.isMine,
+    roundId: r.roundId,
+    roundStartedAt: r.roundStartedAt,
+    expiresAt: r.expiresAt,
+  );
 
   // Your requests
 
@@ -98,30 +357,39 @@ class PrayerStore extends LoadableStore {
   int get newPrayerCount => _mine.fold(0, (sum, m) => sum + m.newCount);
   bool get canPost => _mine.length < maxOpenRequests;
 
-  /// The voices you have not heard yet.
-  List<VoicePrayer> newVoices(MyRequest request) => request.voices.take(request.newCount).toList();
+  /// The recordings currently shown as new during this app session.
+  bool isNewVoice(String requestId, int voiceIndex) {
+    final requests = _mine.where((m) => m.id == requestId);
+    if (requests.isEmpty) return false;
+    final request = requests.first;
+    if (voiceIndex < 0 || voiceIndex >= request.voices.length) return false;
+    return _availableNewPrayerIds[requestId]?.contains(
+          request.voices[voiceIndex].personId,
+        ) ??
+        false;
+  }
+
+  List<VoicePrayer> newVoices(MyRequest request) => [
+    for (var i = 0; i < request.voices.length; i++)
+      if (isNewVoice(request.id, i)) request.voices[i],
+  ];
 
   void _updateMine(String id, MyRequest Function(MyRequest) change) {
     _mine = [for (final m in _mine) m.id == id ? change(m) : m];
     notifyListeners();
   }
 
-  /// You played the prayer at [voiceIndex]; if it was new, one fewer is new.
+  /// Playback started for the prayer at [voiceIndex]; clear only that session-local indication.
   void heardPrayer(String requestId, int voiceIndex) {
-    final request = myRequestById(requestId);
-    if (!request.isNew(voiceIndex)) return;
-    _updateMine(requestId, (m) => m.copyWith(newCount: math.max(0, m.newCount - 1)));
-  }
-
-  void heardAll(String requestId) {
-    if (myRequestById(requestId).newCount == 0) return;
-    _updateMine(requestId, (m) => m.copyWith(newCount: 0));
-  }
-
-  void heardAllNew() {
-    if (newPrayerCount == 0) return;
-    _mine = [for (final m in _mine) m.copyWith(newCount: 0)];
-    notifyListeners();
+    final requests = _mine.where((m) => m.id == requestId);
+    if (requests.isEmpty) return;
+    final request = requests.first;
+    if (voiceIndex < 0 || voiceIndex >= request.voices.length) return;
+    final available = _availableNewPrayerIds[requestId];
+    if (available == null ||
+        !available.remove(request.voices[voiceIndex].personId))
+      return;
+    _updateMine(requestId, (m) => m.copyWith(newCount: available.length));
   }
 
   Future<void> postRequest({
@@ -132,7 +400,10 @@ class PrayerStore extends LoadableStore {
     required String place,
     String? text,
     Duration? length,
+    RecordedClip? clip,
+    String? category,
   }) async {
+    final revision = _accountRevision;
     final request = await _repository.postRequest(
       title: title,
       kind: kind,
@@ -141,8 +412,12 @@ class PrayerStore extends LoadableStore {
       place: place,
       text: text,
       length: length,
+      clip: clip,
+      category: category,
     );
+    if (revision != _accountRevision) return;
     _requests = [request, ..._requests];
+    _wallTotal++;
     _mine = [
       ..._mine,
       MyRequest(
@@ -158,6 +433,7 @@ class PrayerStore extends LoadableStore {
         artwork: Scene.lake,
       ),
     ];
+    _availableNewPrayerIds[request.id] = {};
     _tab = PrayerTab.wall;
     _openRequestId = null;
     notifyListeners();
@@ -165,18 +441,225 @@ class PrayerStore extends LoadableStore {
 
   /// "God answered", on an open request or one in your history.
   Future<void> markAnswered(String requestId) async {
+    final revision = _accountRevision;
+    final ownedRequests = _mine.where((m) => m.id == requestId).toList();
+    final owned = ownedRequests.isEmpty ? null : ownedRequests.first;
     await _repository.markAnswered(requestId);
-    if (_mine.any((m) => m.id == requestId)) {
-      _updateMine(requestId, (m) => m.copyWith(answered: true));
-    } else {
-      _updateHistory(requestId, (h) => h.copyWith(answered: true));
+    if (revision != _accountRevision) return;
+    final answeredAt = DateTime.now();
+    if (_requests.any((request) => request.id == requestId)) {
+      _requests = _requests
+          .where((request) => request.id != requestId)
+          .toList();
+      _wallTotal = math.max(0, _wallTotal - 1);
     }
+    if (owned != null) {
+      _mine = _mine.where((m) => m.id != requestId).toList();
+      _availableNewPrayerIds.remove(requestId);
+      if (_openRequestId == requestId) {
+        _openRequestId = null;
+        _tab = PrayerTab.mine;
+      }
+    }
+
+    final historyIndex = _history.indexWhere((h) => h.id == requestId);
+    if (historyIndex >= 0) {
+      final entry = _history[historyIndex];
+      final rounds = [
+        for (final round in entry.rounds)
+          if (round.roundNumber == entry.round)
+            round.copyWith(
+              answeredAt: answeredAt,
+              status: PrayerRoundStatus.answered,
+            )
+          else
+            round,
+      ];
+      _history = [
+        for (var i = 0; i < _history.length; i++)
+          if (i == historyIndex)
+            entry.copyWith(
+              answered: true,
+              hasActiveRound: false,
+              rounds: rounds,
+            )
+          else
+            _history[i],
+      ];
+    } else if (owned != null) {
+      _history = [..._history, _answeredHistoryEntry(owned, answeredAt)];
+    }
+    notifyListeners();
+  }
+
+  HistoryEntry _answeredHistoryEntry(MyRequest request, DateTime answeredAt) {
+    final startedAt =
+        request.roundStartedAt ??
+        answeredAt.subtract(
+          Duration(hours: PrayerRequest.openHours - request.hoursLeft),
+        );
+    final expiresAt =
+        request.expiresAt ??
+        startedAt.add(const Duration(hours: PrayerRequest.openHours));
+    final round = HistoryRound(
+      id: request.roundId ?? '${request.id}-round-${request.round}',
+      roundNumber: request.round,
+      startedAt: startedAt,
+      expiresAt: expiresAt,
+      prayerCount: request.prayedCount,
+      answeredAt: answeredAt,
+      status: PrayerRoundStatus.answered,
+      prayers: request.voices,
+    );
+    return HistoryEntry(
+      id: request.id,
+      title: request.title,
+      answered: true,
+      round: request.round,
+      people: request.prayedCount,
+      since: DateFormat('MMM d').format(startedAt.toLocal()),
+      lastPosted: DateFormat('MMM d').format(startedAt.toLocal()),
+      prayerIds: request.voices.map((voice) => voice.personId).toSet().toList(),
+      rounds: [round],
+      category: request.category,
+      kind: request.kind,
+      text: request.text,
+      anonymous: request.anonymous,
+    );
   }
 
   // History
 
-  List<HistoryEntry> get history => _history;
+  List<HistoryEntry> get history =>
+      _history.map(_historyEntryForDisplay).whereType<HistoryEntry>().toList();
+  bool get historyLoading => _historyLoading;
+  bool get loadingMoreHistory => _loadingMoreHistory;
+  bool get hasMoreHistory => _historyPage * _historyPageSize < _historyTotal;
+  bool get historyErrorIsMore => _historyErrorIsMore;
+  String? get historyError => _historyError;
   HistoryEntry historyById(String id) => _history.firstWhere((h) => h.id == id);
+
+  Future<void> refreshHistory() => _loadHistory();
+
+  Future<void> loadMoreHistory() => _loadHistory(append: true);
+
+  Future<void> _loadHistory({bool notify = true, bool append = false}) async {
+    if (!_repository.supportsHistory) return;
+    if (_historyLoading || (append && !hasMoreHistory)) return;
+    final revision = _accountRevision;
+    final token = ++_historyRequestToken;
+    final page = append ? _historyPage + 1 : 1;
+    _historyLoading = true;
+    _loadingMoreHistory = append;
+    _historyError = null;
+    _historyErrorIsMore = false;
+    if (notify) notifyListeners();
+    try {
+      final loadedItems = <HistoryEntry>[];
+      var requestPage = page;
+      late PrayerHistoryPage result;
+      do {
+        result = await _repository.fetchHistoryPage(
+          page: requestPage,
+          pageSize: _historyPageSize,
+        );
+        if (revision != _accountRevision || token != _historyRequestToken) {
+          return;
+        }
+        loadedItems.addAll(result.items);
+        if (loadedItems.any(_hasCompletedHistoryRound) ||
+            result.page * result.pageSize >= result.total) {
+          break;
+        }
+        requestPage = result.page + 1;
+      } while (true);
+
+      if (revision != _accountRevision || token != _historyRequestToken) {
+        return;
+      }
+
+      final updatedHistory = append ? [..._history] : <HistoryEntry>[];
+      for (final item in loadedItems) {
+        final index = updatedHistory.indexWhere((entry) => entry.id == item.id);
+        if (index < 0) {
+          updatedHistory.add(item);
+        } else {
+          updatedHistory[index] = _mergeHistoryEntries(
+            updatedHistory[index],
+            item,
+          );
+        }
+      }
+      _history = updatedHistory;
+      _historyTotal = result.total;
+      _historyPage = result.page;
+      _historyPageSize = result.pageSize;
+    } catch (_) {
+      if (revision != _accountRevision || token != _historyRequestToken) {
+        return;
+      }
+      _historyError =
+          'Could not load prayer history. Check your connection and retry.';
+      _historyErrorIsMore = append;
+    } finally {
+      if (revision == _accountRevision && token == _historyRequestToken) {
+        _historyLoading = false;
+        _loadingMoreHistory = false;
+        if (notify) notifyListeners();
+      }
+    }
+  }
+
+  bool _hasCompletedHistoryRound(HistoryEntry entry) =>
+      entry.rounds.isEmpty ||
+      entry.rounds.any((round) => round.status != PrayerRoundStatus.active);
+
+  HistoryEntry? _historyEntryForDisplay(HistoryEntry entry) {
+    if (entry.rounds.isEmpty) return entry.hasActiveRound ? null : entry;
+    final completedRounds =
+        entry.rounds
+            .where((round) => round.status != PrayerRoundStatus.active)
+            .toList()
+          ..sort((a, b) => a.roundNumber.compareTo(b.roundNumber));
+    if (completedRounds.isEmpty) return null;
+    final latest = completedRounds.last;
+    return entry.copyWith(
+      answered: latest.status == PrayerRoundStatus.answered,
+      round: latest.roundNumber,
+      rounds: completedRounds,
+      hasActiveRound: entry.rounds.any(
+        (round) => round.status == PrayerRoundStatus.active,
+      ),
+      postedToday: false,
+      lastPosted: DateFormat('MMM d').format(latest.startedAt.toLocal()),
+    );
+  }
+
+  HistoryEntry _mergeHistoryEntries(
+    HistoryEntry existing,
+    HistoryEntry incoming,
+  ) {
+    final byRoundNumber = <int, HistoryRound>{
+      for (final oldRound in existing.rounds) oldRound.roundNumber: oldRound,
+      for (final newRound in incoming.rounds) newRound.roundNumber: newRound,
+    };
+    final rounds = byRoundNumber.values.toList()
+      ..sort((a, b) => a.roundNumber.compareTo(b.roundNumber));
+    final latest = rounds.isEmpty ? null : rounds.last;
+    return incoming.copyWith(
+      round: latest?.roundNumber ?? math.max(existing.round, incoming.round),
+      answered:
+          latest?.status == PrayerRoundStatus.answered ||
+          (latest == null && incoming.answered),
+      rounds: rounds,
+      hasActiveRound:
+          rounds.any((round) => round.status == PrayerRoundStatus.active) ||
+          (rounds.isEmpty &&
+              (existing.hasActiveRound || incoming.hasActiveRound)),
+      people: math.max(existing.people, incoming.people),
+      prayerIds: {...existing.prayerIds, ...incoming.prayerIds}.toList(),
+    );
+  }
 
   void _updateHistory(String id, HistoryEntry Function(HistoryEntry) change) {
     _history = [for (final h in _history) h.id == id ? change(h) : h];
@@ -186,24 +669,60 @@ class PrayerStore extends LoadableStore {
   /// Reposts a past request for another 24 hours as its next round.
   Future<void> prayAgain(
     String historyId, {
-    required String title,
     required String authorName,
     required String place,
-    Duration? update,
   }) async {
+    final revision = _accountRevision;
     final entry = historyById(historyId);
     final request = await _repository.prayAgain(
       historyId,
-      title: title,
       round: entry.round + 1,
       authorName: authorName,
       place: place,
-      update: update,
     );
-    _requests = [request, ..._requests];
+    if (revision != _accountRevision) return;
+    _requests = [
+      request,
+      ..._requests.where((existing) => existing.id != request.id),
+    ];
+    if (request.id == historyId) {
+      try {
+        final mine = await _repository.fetchMyRequests();
+        if (revision != _accountRevision) return;
+        _setMyRequests(mine);
+      } catch (_) {
+        // The round creation already succeeded; keep that success visible even if refresh fails.
+      }
+    }
+    final startedAt = request.roundStartedAt;
+    final expiresAt = request.expiresAt;
+    final newRound =
+        request.roundId == null || startedAt == null || expiresAt == null
+        ? null
+        : HistoryRound(
+            id: request.roundId!,
+            roundNumber: request.round,
+            startedAt: startedAt,
+            expiresAt: expiresAt,
+            prayerCount: request.prayedCount,
+            answeredAt: null,
+            status: PrayerRoundStatus.active,
+            prayers: request.voices,
+          );
     _updateHistory(
       historyId,
-      (h) => h.copyWith(title: title, round: request.round, postedToday: true, lastPosted: 'Today'),
+      (h) => h.copyWith(
+        round: request.round,
+        postedToday: true,
+        lastPosted: 'Today',
+        rounds: newRound == null
+            ? h.rounds
+            : [
+                for (final round in h.rounds)
+                  if (round.id != newRound.id) round,
+                newRound,
+              ],
+      ),
     );
   }
 
@@ -212,10 +731,21 @@ class PrayerStore extends LoadableStore {
   /// Everyone who prayed for one of your requests (open or past), in all its rounds.
   GiftTarget giftTarget(String requestId) {
     for (final m in _mine) {
-      if (m.id == requestId) return GiftTarget(id: m.id, title: m.title, people: m.prayedCount, rounds: 1);
+      if (m.id == requestId)
+        return GiftTarget(
+          id: m.id,
+          title: m.title,
+          people: m.prayedCount,
+          rounds: 1,
+        );
     }
     final h = historyById(requestId);
-    return GiftTarget(id: h.id, title: h.title, people: h.people, rounds: h.round);
+    return GiftTarget(
+      id: h.id,
+      title: h.title,
+      people: h.people,
+      rounds: h.round,
+    );
   }
 
   void markGifted(String requestId) {

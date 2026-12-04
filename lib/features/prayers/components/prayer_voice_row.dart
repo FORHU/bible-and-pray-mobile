@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/voice.dart';
@@ -8,15 +9,44 @@ import '../../../shared/people.dart';
 import '../models/prayer_request.dart';
 
 /// What the player shows while [voice] plays: "Prayer from Maria Santos", then the request title.
-PlaybackItem prayerPlayback(VoicePrayer voice, {required String key, required String requestTitle}) {
-  final person = personById(voice.personId);
+PlaybackItem prayerPlayback(
+  VoicePrayer voice, {
+  required String key,
+  required String requestTitle,
+  void Function()? onStarted,
+}) {
+  final person = _mockPerson(voice.personId);
+  final name = voice.name ?? person?.name ?? 'Prayer partner';
+  final audioUrl = _usablePrayerAudioUrl(voice.audioUrl);
   return PlaybackItem(
     key: key,
-    label: 'Prayer from ${person.name}',
+    label: 'Prayer from $name',
     subtitle: requestTitle,
     text: voice.transcript,
-    voice: mockPeople.indexOf(person),
+    voice: person == null ? 0 : mockPeople.indexOf(person),
+    url: audioUrl,
+    requiresAuthentication: audioUrl != null,
+    onStarted: onStarted,
   );
+}
+
+String? _usablePrayerAudioUrl(String? value) {
+  final url = value?.trim();
+  if (url == null || url.isEmpty) return null;
+  final uri = Uri.tryParse(url);
+  if (uri == null ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty) {
+    return null;
+  }
+  return url;
+}
+
+Person? _mockPerson(String id) {
+  for (final person in mockPeople) {
+    if (person.id == id) return person;
+  }
+  return null;
 }
 
 /// One voice prayer in a list: play button, who, where and how long, and a waveform that turns
@@ -32,7 +62,7 @@ class PrayerVoiceRow extends StatelessWidget {
     this.textWidth = 110,
     this.compact = false,
     this.trailing = const [],
-    this.onPlayed,
+    this.onStarted,
   });
 
   final VoicePrayer voice;
@@ -44,23 +74,84 @@ class PrayerVoiceRow extends StatelessWidget {
   final bool compact;
   final List<Widget> trailing;
 
-  /// Called when you start it, e.g. to mark it heard.
-  final VoidCallback? onPlayed;
+  /// Called only after the playback engine confirms that the voice has started.
+  final VoidCallback? onStarted;
 
   @override
   Widget build(BuildContext context) {
-    final person = personById(voice.personId);
+    final person = _mockPerson(voice.personId);
+    final name = voice.name ?? person?.name ?? 'Prayer partner';
+    final audioUrl = _usablePrayerAudioUrl(voice.audioUrl);
+    if (audioUrl == null && !services.prayers.simulatesMissingRequestAudio) {
+      return Container(
+        key: Key('prayer-audio-unavailable-$playKey'),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(6, 6, 10, 6)
+            : const EdgeInsets.fromLTRB(8, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: compact ? AppColors.bg : AppColors.card,
+          borderRadius: BorderRadius.circular(compact ? 16 : 18),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.mic_off_outlined,
+              size: 20,
+              color: AppColors.muted,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Prayer from $name',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const Text(
+                    'Prayer recording unavailable or expired',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final location = voice.city ?? person?.city ?? 'Location not shared';
+    final loading = services.player.isLoading(playKey);
+    final failed = services.player.hasError(playKey);
     return VoiceRow(
-      title: person.name,
-      subtitle: '${person.city} · ${formatClock(voice.seconds)}',
+      title: name,
+      subtitle: failed
+          ? 'Could not play - tap to retry'
+          : loading
+          ? 'Loading recording...'
+          : '$location · ${formatClock(voice.seconds)}',
       textWidth: textWidth,
       compact: compact,
-      playLabel: 'Play prayer from ${person.name}',
+      playLabel: failed ? 'Retry prayer from $name' : 'Play prayer from $name',
       onPlay: () {
-        onPlayed?.call();
-        services.player.play(prayerPlayback(voice, key: playKey, requestTitle: requestTitle));
+        services.player.play(
+          prayerPlayback(
+            voice,
+            key: playKey,
+            requestTitle: requestTitle,
+            onStarted: onStarted,
+          ),
+        );
       },
-      wave: WaveMini(seed: waveSeed, bars: bars, active: services.player.isPlaying(playKey)),
+      wave: WaveMini(
+        seed: waveSeed,
+        bars: bars,
+        active: services.player.isPlaying(playKey),
+      ),
       trailing: trailing,
     );
   }

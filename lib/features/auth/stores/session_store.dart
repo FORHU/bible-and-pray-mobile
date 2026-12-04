@@ -56,11 +56,15 @@ class CurrentUser {
   }
 
   /// First letters of the first two words: "Joel Diaz" → "JD".
-  static String initialsOf(String name) =>
-      name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+  static String initialsOf(String name) => name
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .take(2)
+      .map((w) => w[0].toUpperCase())
+      .join();
 }
 
-/// The example reader the social buttons sign in as.
+/// The example reader used by the mock-mode social sign-in shortcut.
 const mockCurrentUser = CurrentUser(
   name: 'Joel D.',
   initials: 'JD',
@@ -71,10 +75,14 @@ const mockCurrentUser = CurrentUser(
 
 enum SessionStatus { restoring, signedOut, signedIn }
 
-/// Who is signed in, and their tokens. Real accounts come from [AuthRepository]; the example
-/// account (social buttons) has no tokens and never touches the API.
+/// Who is signed in, and their tokens. Real accounts come from [AuthRepository]; the mock-mode
+/// example account has no tokens and never touches the API.
 class SessionStore extends ChangeNotifier implements TokenAccess {
-  SessionStore({required this._auth, required TokenStore tokens, this.exampleIsStaff = false}) : _store = tokens;
+  SessionStore({
+    required this._auth,
+    required TokenStore tokens,
+    this.exampleIsStaff = false,
+  }) : _store = tokens;
 
   final AuthRepository _auth;
   final TokenStore _store;
@@ -153,8 +161,17 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
     } catch (_) {}
   }
 
-  Future<void> signUp({required String email, required String password, String? name}) =>
-      _begin(_auth.signUp(email: email.trim(), password: password, displayName: name?.trim()));
+  Future<void> signUp({
+    required String email,
+    required String password,
+    String? name,
+  }) => _begin(
+    _auth.signUp(
+      email: email.trim(),
+      password: password,
+      displayName: name?.trim(),
+    ),
+  );
 
   Future<void> signIn({required String email, required String password}) =>
       _begin(_auth.signIn(email: email.trim(), password: password));
@@ -179,16 +196,28 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
 
   /// Updates the signed-in account's profile. Only non-null fields change. Throws if there is no
   /// real account signed in (the example reader has nothing to save to).
-  Future<void> updateProfile({String? displayName, String? city, String? country, String? church}) async {
-    if (_account == null) throw const Unauthorized('Sign in to edit your profile.');
-    _account = await _auth.updateProfile(displayName: displayName, city: city, country: country, church: church);
+  Future<void> updateProfile({
+    String? displayName,
+    String? city,
+    String? country,
+    String? church,
+  }) async {
+    if (_account == null)
+      throw const Unauthorized('Sign in to edit your profile.');
+    _account = await _auth.updateProfile(
+      displayName: displayName,
+      city: city,
+      country: country,
+      church: church,
+    );
     notifyListeners();
   }
 
   /// One refresh at a time: refresh tokens are single-use, so a second call in parallel would
   /// present a revoked token. Callers that arrive mid-refresh share its result.
   @override
-  Future<bool> refreshTokens() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<bool> refreshTokens() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<bool> _refresh() async {
     final current = _tokens;

@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('creating an account on the welcome screen opens Home', (tester) async {
+  testWidgets('creating an account on the welcome screen opens Home', (
+    tester,
+  ) async {
     await startApp(tester, signedIn: false);
     expect(find.text('Read the Word together'), findsOneWidget);
 
@@ -17,8 +19,14 @@ void main() {
 
     expect(find.text('RM'), findsWidgets);
     expect(find.text('Today’s journey'), findsOneWidget);
-    expect(find.text('Jehovah is my shepherd; I shall not want.'), findsOneWidget);
-    expect(find.text('Psalms 23:1 · Read by Kim Ji-hoon · Seoul'), findsOneWidget);
+    expect(
+      find.text('Jehovah is my shepherd; I shall not want.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Psalms 23:1 · Read by Kim Ji-hoon · Seoul'),
+      findsOneWidget,
+    );
     expect(find.text('Faithful Reader'), findsOneWidget);
     expect(find.text('11 of 66'), findsOneWidget);
     expect(find.text('14 books'), findsOneWidget);
@@ -29,24 +37,56 @@ void main() {
     expect(find.text('Onnuri Church, Seoul'), findsOneWidget);
   });
 
-  testWidgets('the social buttons sign in as the example account', (tester) async {
+  testWidgets('social buttons use the example account in mock mode', (
+    tester,
+  ) async {
     await startApp(tester, signedIn: false);
+    expect(services.isMockMode, isTrue);
     await tester.tap(find.bySemanticsLabel('Continue with Google'));
     await settle(tester);
     expect(find.text('Today’s journey'), findsOneWidget);
     expect(services.session.isExample, isTrue);
   });
 
-  testWidgets('"Voice a verse" on Home opens the first book you have not voiced yet', (tester) async {
-    await startApp(tester);
-    expect(find.text('Start with Genesis: pick any open verse.'), findsNothing);
-    expect(find.textContaining('Genesis is next for you'), findsOneWidget);
+  testWidgets('social sign-in is unavailable in live mode without signing in', (
+    tester,
+  ) async {
+    await startApp(tester, signedIn: false, using: Services.live());
 
-    await tapText(tester, 'Voice a verse');
-
-    expect(find.text('Genesis 1'), findsOneWidget);
-    expect(find.text('Next in line. Tap to voice it.'), findsOneWidget);
+    for (final label in [
+      'Continue with Apple',
+      'Continue with Google',
+      'Continue with Facebook',
+    ]) {
+      await tester.tap(find.bySemanticsLabel(label));
+      await settle(tester);
+      expect(
+        find.text(
+          'Social sign-in is not available yet. Use your email and password.',
+        ),
+        findsOneWidget,
+      );
+      expect(services.session.signedIn, isFalse);
+      expect(services.session.isExample, isFalse);
+    }
   });
+
+  testWidgets(
+    '"Voice a verse" on Home opens the first book you have not voiced yet',
+    (tester) async {
+      await startApp(tester);
+      expect(
+        find.text('Start with Genesis: pick any open verse.'),
+        findsNothing,
+      );
+      expect(find.textContaining('Genesis is next for you'), findsOneWidget);
+
+      await tapText(tester, 'Voice a verse');
+
+      expect(find.text('Genesis 1'), findsOneWidget);
+      expect(find.text('Next in line. Tap to voice it.'), findsOneWidget);
+    },
+  );
 
   testWidgets('the bottom bar switches between the four tabs', (tester) async {
     await startApp(tester);
@@ -64,13 +104,19 @@ void main() {
     expect(find.text('Today’s journey'), findsOneWidget);
   });
 
-  testWidgets('photo pills show their whole label when there is room', (tester) async {
+  testWidgets('photo pills show their whole label when there is room', (
+    tester,
+  ) async {
     await startApp(tester);
-    final label = tester.renderObject<RenderParagraph>(find.text('Verse of the day'));
+    final label = tester.renderObject<RenderParagraph>(
+      find.text('Verse of the day'),
+    );
     expect(label.didExceedMaxLines, isFalse);
   });
 
-  testWidgets('the "Prayers for you" tile on Home opens For me', (tester) async {
+  testWidgets('the "Prayers for you" tile on Home opens For me', (
+    tester,
+  ) async {
     await startApp(tester);
     await tapText(tester, 'Prayers for you');
     expect(find.text('Your prayer requests'), findsOneWidget);

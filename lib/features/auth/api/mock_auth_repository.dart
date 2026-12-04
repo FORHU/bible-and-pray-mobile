@@ -25,10 +25,20 @@ class MockAuthRepository implements AuthRepository {
   ApiException? failNext;
 
   /// Registers an account and returns a live token pair for it, as if it had just signed in.
-  TokenPair seed({required String email, required String password, String? displayName, List<String> roles = const []}) {
+  TokenPair seed({
+    required String email,
+    required String password,
+    String? displayName,
+    List<String> roles = const [],
+  }) {
     final key = email.trim().toLowerCase();
     _passwords[key] = password;
-    _accounts[key] = Account(id: 'user-${_accounts.length + 1}', email: key, displayName: displayName, roles: roles);
+    _accounts[key] = Account(
+      id: 'user-${_accounts.length + 1}',
+      email: key,
+      displayName: displayName,
+      roles: roles,
+    );
     return _issue(key);
   }
 
@@ -43,39 +53,67 @@ class MockAuthRepository implements AuthRepository {
 
   TokenPair _issue(String email) {
     _issued++;
-    final tokens = TokenPair(access: 'access-$_issued', refresh: 'refresh-$_issued');
+    final tokens = TokenPair(
+      access: 'access-$_issued',
+      refresh: 'refresh-$_issued',
+    );
     _refreshOwners[tokens.refresh] = email;
     _current = _accounts[email];
     return tokens;
   }
 
   @override
-  Future<AuthResult> signUp({required String email, required String password, String? displayName}) async {
+  Future<AuthResult> signUp({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
     await _wait();
     final key = email.trim().toLowerCase();
-    if (_accounts.containsKey(key)) throw const Conflict('Email is already registered.');
+    if (_accounts.containsKey(key))
+      throw const Conflict('Email is already registered.');
     final name = displayName?.trim();
-    final tokens = seed(email: key, password: password, displayName: (name == null || name.isEmpty) ? null : name);
+    final tokens = seed(
+      email: key,
+      password: password,
+      displayName: (name == null || name.isEmpty) ? null : name,
+    );
     return AuthResult(account: _withoutRoles(_accounts[key]!), tokens: tokens);
   }
 
   @override
-  Future<AuthResult> signIn({required String email, required String password}) async {
+  Future<AuthResult> signIn({
+    required String email,
+    required String password,
+  }) async {
     await _wait();
     final key = email.trim().toLowerCase();
-    if (_passwords[key] != password) throw const Unauthorized('Invalid email or password.');
-    return AuthResult(account: _withoutRoles(_accounts[key]!), tokens: _issue(key));
+    if (_passwords[key] != password)
+      throw const Unauthorized('Invalid email or password.');
+    return AuthResult(
+      account: _withoutRoles(_accounts[key]!),
+      tokens: _issue(key),
+    );
   }
 
   /// Like the API, sign-up and sign-in answer without roles; only me() has them.
-  static Account _withoutRoles(Account a) => Account(id: a.id, email: a.email, displayName: a.displayName);
+  static Account _withoutRoles(Account a) => Account(
+    id: a.id,
+    email: a.email,
+    displayName: a.displayName,
+    city: a.city,
+    country: a.country,
+    churchId: a.churchId,
+    churchName: a.churchName,
+  );
 
   @override
   Future<TokenPair> refresh(String refreshToken) async {
     refreshCalls++;
     await _wait();
     final email = _refreshOwners.remove(refreshToken);
-    if (email == null) throw const Unauthorized('Invalid or expired refresh token.');
+    if (email == null)
+      throw const Unauthorized('Invalid or expired refresh token.');
     return _issue(email);
   }
 
@@ -94,16 +132,25 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Account> updateProfile({String? displayName, String? city, String? country, String? church}) async {
+  Future<Account> updateProfile({
+    String? displayName,
+    String? city,
+    String? country,
+    String? church,
+  }) async {
     await _wait();
     final current = _current ?? (throw const Unauthorized('Unauthorized'));
-    if (displayName == null && city == null && country == null && church == null) {
+    if (displayName == null &&
+        city == null &&
+        country == null &&
+        church == null) {
       throw const BadRequest('"value" must have at least 1 key');
     }
     final updated = Account(
       id: current.id,
       email: current.email,
       displayName: displayName ?? current.displayName,
+      roles: current.roles,
       city: city ?? current.city,
       country: country ?? current.country,
       churchId: church != null ? 'church-${current.id}' : current.churchId,

@@ -24,12 +24,51 @@ class RequestBody extends StatelessWidget {
       return WrittenRequest(text: request.transcript, big: big);
     }
     final key = 'req-${request.id}';
+    final hasAudio = request.requestAudioUrl?.isNotEmpty ?? false;
+    if (!hasAudio && !services.prayers.simulatesMissingRequestAudio) {
+      return Container(
+        key: Key('request-audio-unavailable-${request.id}'),
+        padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: AppColors.bg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.mic_off_outlined, size: 20, color: AppColors.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Their request',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+                  ),
+                  Text(
+                    'Request recording unavailable or expired',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final loading = services.player.isLoading(key);
+    final failed = services.player.hasError(key);
     return VoiceRow(
       title: 'Their request',
-      subtitle: 'Voice · ${formatClock(request.requestSeconds)}',
+      subtitle: failed
+          ? 'Could not play - tap to retry'
+          : loading
+          ? 'Loading recording...'
+          : 'Voice · ${formatClock(request.requestSeconds)}',
       textWidth: 92,
       compact: !big,
-      playLabel: 'Play their request',
+      playLabel: failed ? 'Retry their request recording' : 'Play their request',
       onPlay: () => services.player.play(
         PlaybackItem(
           key: key,
@@ -37,6 +76,8 @@ class RequestBody extends StatelessWidget {
           subtitle: '${request.author} · ${request.place}',
           text: request.transcript,
           voice: 5,
+          url: request.requestAudioUrl,
+          requiresAuthentication: request.requestAudioUrl != null,
         ),
       ),
       wave: WaveMini(seed: request.title.length, bars: big ? 20 : 14, active: services.player.isPlaying(key)),

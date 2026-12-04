@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
@@ -34,15 +35,19 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
   late final _recorder = RecorderController(maxSeconds: NewRequestSheet.maxSeconds, recorder: services.newRecorder());
   final _title = TextEditingController();
   final _text = TextEditingController();
+  final _category = TextEditingController();
   RequestKind _kind = RequestKind.voice;
   bool _anonymous = true;
   bool _posted = false;
+  bool _posting = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _title.addListener(() => setState(() {}));
     _text.addListener(() => setState(() {}));
+    _category.addListener(() => setState(() {}));
   }
 
   @override
@@ -50,11 +55,13 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
     _recorder.dispose();
     _title.dispose();
     _text.dispose();
+    _category.dispose();
     super.dispose();
   }
 
   bool get _canPost =>
       _title.text.trim().isNotEmpty &&
+      _category.text.trim().isNotEmpty &&
       switch (_kind) {
         RequestKind.voice => _recorder.phase == RecorderPhase.done && _recorder.clip != null,
         RequestKind.text => _text.text.trim().isNotEmpty,
@@ -66,17 +73,34 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
   }
 
   Future<void> _post() async {
+    setState(() {
+      _posting = true;
+      _error = null;
+    });
     final user = services.session.user;
-    await services.prayers.postRequest(
-      title: _title.text.trim(),
-      kind: _kind,
-      text: _kind == RequestKind.text ? _text.text.trim() : null,
-      length: _kind == RequestKind.voice ? _recorder.clip!.length : null,
-      anonymous: _anonymous,
-      authorName: user.name,
-      place: user.place,
-    );
-    if (mounted) setState(() => _posted = true);
+    try {
+      await services.prayers.postRequest(
+        title: _title.text.trim(),
+        kind: _kind,
+        text: _kind == RequestKind.text ? _text.text.trim() : null,
+        length: _kind == RequestKind.voice ? _recorder.clip!.length : null,
+        clip: _kind == RequestKind.voice ? _recorder.clip : null,
+        category: _category.text.trim(),
+        anonymous: _anonymous,
+        authorName: user.name,
+        place: user.place,
+      );
+      if (mounted) setState(() => _posted = true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.code == 'open_request_limit'
+          ? 'You already have three requests open.'
+          : error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not post your request. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _posting = false);
+    }
   }
 
   @override
@@ -87,8 +111,7 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
           SuccessView(
             title: 'Request posted',
             body:
-                'People can now pray for you, up to 100 voice prayers in the next 24 hours. You will hear each '
-                'one under “For me”.',
+                'People can pray for you for the next 24 hours. Today’s prayer recordings appear under “For me”.',
           ),
         ],
       );
@@ -99,9 +122,34 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
         children: [
           const SheetHeader(kicker: 'Ask for prayer', title: 'What can we pray for?'),
           _Field(
+            fieldKey: const Key('new-request-title'),
             controller: _title,
             hint: 'Short title, e.g. Healing for my mother',
             maxLength: NewRequestSheet.maxTitleLength,
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: gapped([
+              _Field(
+                fieldKey: const Key('new-request-category'),
+                controller: _category,
+                hint: 'Category',
+                maxLength: 60,
+              ),
+              if (services.prayers.categories.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final category in services.prayers.categories)
+                      _CategoryOption(
+                        category,
+                        selected: _category.text.trim() == category,
+                        onTap: () => _category.text = category,
+                      ),
+                  ],
+                ),
+            ], 8),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,6 +172,7 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Field(
+                  fieldKey: const Key('new-request-body'),
                   controller: _text,
                   hint: 'Write what you would like people to pray for. Strangers will answer with their voice.',
                   maxLength: NewRequestSheet.maxTextLength,
@@ -144,15 +193,41 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
             onChanged: (v) => setState(() => _anonymous = v),
           ),
           const Text(
-            'Your request stays open for 24 hours and takes up to 100 voice prayers. After that the voices are '
-            'deleted, and the text stays in your History.',
+            'Your request stays open for 24 hours and takes up to 100 voice prayers. When the day ends, both '
+            'request and prayer recordings are deleted; request details and prayer names are retained.',
             style: AppText.small,
           ),
-          AppButton(label: 'Post request', expand: true, onPressed: _canPost ? _post : null),
+          if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
+          AppButton(label: _posting ? 'Posting…' : 'Post request', expand: true, onPressed: _canPost && !_posting ? _post : null),
         ],
       ),
     );
   }
+}
+
+class _CategoryOption extends StatelessWidget {
+  const _CategoryOption(this.label, {required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected ? AppColors.espresso : AppColors.card,
+    shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.espresso : AppColors.line)),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          label,
+          style: TextStyle(color: selected ? AppColors.card : AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Shown instead of the form when three of your requests are already open.
@@ -200,8 +275,15 @@ class RequestLimitSheet extends StatelessWidget {
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.controller, required this.hint, required this.maxLength, this.lines = 1});
+  const _Field({
+    this.fieldKey,
+    required this.controller,
+    required this.hint,
+    required this.maxLength,
+    this.lines = 1,
+  });
 
+  final Key? fieldKey;
   final TextEditingController controller;
   final String hint;
   final int maxLength;
@@ -214,6 +296,7 @@ class _Field extends StatelessWidget {
       borderSide: BorderSide(color: AppColors.line),
     );
     return TextField(
+      key: fieldKey,
       controller: controller,
       maxLength: maxLength,
       minLines: lines,

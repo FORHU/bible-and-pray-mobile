@@ -9,8 +9,9 @@ This is the Flutter app (iOS, Android and web) built from the BibleNPrayer V3 pr
 (scripture from wldeh/bible-api in eight languages, Arabic right to left, community voice-overs
 recorded with the microphone and streamed, reports and the moderators' queue, and the chapters you
 mark as read) and **offline books** (bought through
-the API's payment flow, downloaded, readable without internet). **Prayers and points are still
-example data.**
+the API's payment flow, downloaded, readable without internet). The **Prayer Wall** also uses the
+API for requests, search and filters, saved requests, daily prayer recordings, and new text or voice
+requests. Points remain example data.
 
 ## Run it
 
@@ -55,9 +56,9 @@ Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` packag
 | Verse sheet | Hear the verse's voice-over (with its reader and review status) and report it once (five reasons, a note with Other), or record an open verse: record, listen back, record again, upload. Refusals are explained (taken first, one per book) |
 | Purchase sheet | The server's price, a test payment (sandbox), the server's confirmation; owned books download again free |
 | Admin queue | Moderators only: voice-overs with six or more reports, reasons and notes; start review, keep, or remove (the verse reopens) |
-| Prayers · Wall | Requests by voice or text, who prayed out of 100 (playable), pray with a 20-second recording; full requests stay listenable |
-| Prayers · For me | Your open requests (up to 3), new prayers first; each has its own page with every voice, God answered and a love gift |
-| Prayers · History | Past requests with status, rounds and everyone who prayed; Pray again (once a day), love gift |
+| Prayers · Wall | Search and filter requests; save them; listen to request audio and today's prayer recordings; submit one 20-second prayer per request each day; full requests stay listenable |
+| Prayers · For me | Your open requests (up to 3), with today's prayer recordings |
+| Prayers · History | Completed and answered rounds; mark a round answered and pray again |
 | Points | Buy packs (demo, nothing charged), your offline books, activity |
 
 Scripture is English (ASV) by default, plus Arabic, Chichewa, Czech, Ewe, German, Serbian and
@@ -77,9 +78,9 @@ lib/
 ```
 
 - **Repositories** (`BibleRepository`, `LibraryRepository`, `PrayerRepository`,
-  `PointsRepository`) are interfaces. `ApiBibleRepository` and `ApiLibraryRepository` talk to the
-  API; the `Mock…` implementations serve example data with a 250 ms delay and keep the API's rules
-  (one voice per verse, one per book, one report each, flagged at six), so flow tests mean something.
+  `PointsRepository`) are interfaces. `ApiBibleRepository`, `ApiLibraryRepository` and
+  `ApiPrayerRepository` talk to the API; mock implementations serve example data with a 250 ms
+  delay, so flow tests mean something.
 - **Reading and voicing are different things.** A book's percentage is the chapters you marked
   read (the button after each chapter) of its chapters, per translation, saved on the API. The
   voice-over numbers (round, verses voiced, books you voiced) are about the shared audio Bible.
@@ -103,17 +104,26 @@ lib/
   16 kHz mono WAV, about 1 MB for the 30-second limit). Tests and the example use the simulated ones.
 - **Photos** are drawn: `LandscapePainter` is a port of the prototype's scene generator.
 
-### Moving to the real API
+### Live services
 
-`lib/app/services.dart` is the only place that picks implementations. Auth, the Bible and the
-library are on the API; for prayers and points:
+`lib/app/services.dart` is the only place that picks implementations. Auth, the Bible, the library
+and the Prayer Wall use the API in `Services.live()`. `Services.mock()` keeps prayer and points
+example data for previews and tests; points have no live repository yet.
 
-1. Write `ApiPrayerRepository implements PrayerRepository` (and so on) on the shared `ApiClient`,
-   as `ApiBibleRepository` does.
-2. Pass it to `Services.live()` instead of the mock.
+The API's scripture routes (`/v1/bible/versions`, `/books`, `/chapters`) answer with bare JSON;
+read them with `client.get(path, envelope: false)`. Everything else is `{message}`.
 
-Note that the API's scripture routes (`/v1/bible/versions`, `/books`, `/chapters`) answer with bare
-JSON; read them with `client.get(path, envelope: false)`. Everything else is `{message}`.
+### Prayer History API contract
+
+The live API exposes authenticated, paginated `GET /v1/prayers/history?page&pageSize` for owned
+requests and their rounds, plus operations to mark a round answered and start another round. The
+mobile History tab displays completed and answered rounds; active rounds remain under For me.
+Expired audio is not playable, while request and response metadata remains available for History.
+Mock history remains available in `Services.mock()`.
+
+The Prayer Wall's `new` prayer count is a temporary, session-local approximation based on recordings
+returned by the API. It clears an individual indication only after playback starts and is not
+persisted as read/unread state.
 
 ## Before launch
 
@@ -124,8 +134,9 @@ JSON; read them with `client.get(path, envelope: false)`. Everything else is `{m
   purchase. The API's payment gateway is shaped for it (a receipt is sent as `proof` when
   confirming), but only the development sandbox exists so far.
 - Voice-over audio is stored on the API server's disk; production needs object storage.
-- Voice prayers are deleted after 24 hours and each request takes at most 100; only the request
-  text, its status and the names of the people who prayed are kept.
+- Request and prayer recordings are deleted when their 24-hour request day expires, and each
+  request takes at most 100 prayers. The request text, status and names of the people who prayed
+  are retained.
 - Still open: the daily limit for Pray again, who staffs the moderation queue, which existing
   voice-upload and streaming systems to reuse, whether books are sold for money or for points, and
   a source for Korean, Tagalog and Japanese texts.

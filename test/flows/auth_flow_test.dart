@@ -1,6 +1,7 @@
 import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
+import 'package:biblenprayer/features/auth/sheets/edit_profile_sheet.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
 import 'package:biblenprayer/features/auth/sheets/account_sheet.dart';
 import 'package:flutter/widgets.dart';
@@ -140,7 +141,13 @@ void main() {
 
     await tapKey(tester, 'top-bar-avatar');
     await tapKey(tester, 'account-edit-profile');
-    expect(find.text('Edit profile'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EditProfileSheet),
+        matching: find.text('Edit profile'),
+      ),
+      findsOneWidget,
+    );
 
     await enterField(tester, 'profile-city', 'Davao');
     await enterField(tester, 'profile-country', 'Philippines');

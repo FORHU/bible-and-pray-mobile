@@ -25,31 +25,49 @@ void main() {
 
     test('is restoring until the API answers', () async {
       repo = MockAuthRepository(latency: const Duration(milliseconds: 20));
-      session = SessionStore(auth: repo, tokens: store..saved = repo.seed(email: 'ruth@example.com', password: 'p'));
+      session = SessionStore(
+        auth: repo,
+        tokens: store
+          ..saved = repo.seed(email: 'ruth@example.com', password: 'p'),
+      );
       final done = session.restore();
       expect(session.status, SessionStatus.restoring);
       await done;
       expect(session.status, SessionStatus.signedIn);
     });
 
-    test('with saved tokens, refreshes, loads the account and signs in', () async {
-      final saved = repo.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
-      store.saved = saved;
+    test(
+      'with saved tokens, refreshes, loads the account and signs in',
+      () async {
+        final saved = repo.seed(
+          email: 'ruth@example.com',
+          password: 'password1',
+          displayName: 'Ruth Martin',
+        );
+        store.saved = saved;
 
-      await session.restore();
+        await session.restore();
 
-      expect(session.status, SessionStatus.signedIn);
-      expect(session.account?.email, 'ruth@example.com');
-      expect(store.saved?.refresh, isNot(saved.refresh), reason: 'the rotated pair is saved');
-      expect(session.accessToken, store.saved?.access);
-    });
+        expect(session.status, SessionStatus.signedIn);
+        expect(session.account?.email, 'ruth@example.com');
+        expect(
+          store.saved?.refresh,
+          isNot(saved.refresh),
+          reason: 'the rotated pair is saved',
+        );
+        expect(session.accessToken, store.saved?.access);
+      },
+    );
 
-    test('with a revoked refresh token, signs out and forgets the tokens', () async {
-      store.saved = const TokenPair(access: 'a', refresh: 'revoked');
-      await session.restore();
-      expect(session.status, SessionStatus.signedOut);
-      expect(store.saved, isNull);
-    });
+    test(
+      'with a revoked refresh token, signs out and forgets the tokens',
+      () async {
+        store.saved = const TokenPair(access: 'a', refresh: 'revoked');
+        await session.restore();
+        expect(session.status, SessionStatus.signedOut);
+        expect(store.saved, isNull);
+      },
+    );
 
     test('when the API is unreachable, signs out but keeps the tokens for next launch', () async {
       final saved = repo.seed(email: 'ruth@example.com', password: 'password1');
@@ -65,9 +83,17 @@ void main() {
 
   group('offline launch', () {
     test('with a remembered account, signs in from the device and keeps the tokens', () async {
-      final saved = repo.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+      final saved = repo.seed(
+        email: 'ruth@example.com',
+        password: 'password1',
+        displayName: 'Ruth Martin',
+      );
       store.saved = saved;
-      store.savedAccount = const Account(id: 'user-1', email: 'ruth@example.com', displayName: 'Ruth Martin');
+      store.savedAccount = const Account(
+        id: 'user-1',
+        email: 'ruth@example.com',
+        displayName: 'Ruth Martin',
+      );
       repo.failNext = const NetworkError('down');
 
       await session.restore();
@@ -75,11 +101,19 @@ void main() {
       expect(session.status, SessionStatus.signedIn);
       expect(session.isOffline, isTrue);
       expect(session.user.name, 'Ruth Martin');
-      expect(store.saved?.refresh, saved.refresh, reason: 'the tokens wait for the connection');
+      expect(
+        store.saved?.refresh,
+        saved.refresh,
+        reason: 'the tokens wait for the connection',
+      );
     });
 
     test('signing in remembers the account; signing out forgets it', () async {
-      repo.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin');
+      repo.seed(
+        email: 'ruth@example.com',
+        password: 'password1',
+        displayName: 'Ruth Martin',
+      );
 
       await session.signIn(email: 'ruth@example.com', password: 'password1');
       expect(store.savedAccount?.email, 'ruth@example.com');
@@ -90,14 +124,48 @@ void main() {
     });
 
     test('an account round-trips through storage with its roles', () {
-      const account = Account(id: 'u1', email: 'mod@example.com', displayName: 'Mo', roles: ['moderator']);
+      const account = Account(
+        id: 'u1',
+        email: 'mod@example.com',
+        displayName: 'Mo',
+        city: 'Davao',
+        country: 'Philippines',
+        churchId: 'c1',
+        churchName: 'Davao Victory Church',
+        roles: ['moderator'],
+      );
       final back = Account.fromJson(account.toJson());
-      expect([back.id, back.email, back.displayName, back.roles], ['u1', 'mod@example.com', 'Mo', ['moderator']]);
+      expect(
+        [
+          back.id,
+          back.email,
+          back.displayName,
+          back.city,
+          back.country,
+          back.churchId,
+          back.churchName,
+          back.roles,
+        ],
+        [
+          'u1',
+          'mod@example.com',
+          'Mo',
+          'Davao',
+          'Philippines',
+          'c1',
+          'Davao Victory Church',
+          ['moderator'],
+        ],
+      );
     });
   });
 
   test('signUp signs in, saves the tokens and names the user', () async {
-    await session.signUp(email: ' ruth@example.com ', password: 'password1', name: 'Ruth Martin');
+    await session.signUp(
+      email: ' ruth@example.com ',
+      password: 'password1',
+      name: 'Ruth Martin',
+    );
 
     expect(session.status, SessionStatus.signedIn);
     expect(store.saved, isNotNull);
@@ -106,15 +174,24 @@ void main() {
     expect(session.isExample, isFalse);
   });
 
-  test('signUp with a taken email throws Conflict and stays signed out', () async {
-    repo.seed(email: 'ruth@example.com', password: 'password1');
-    await expectLater(session.signUp(email: 'ruth@example.com', password: 'password1'), throwsA(isA<Conflict>()));
-    expect(session.status, SessionStatus.signedOut);
-  });
+  test(
+    'signUp with a taken email throws Conflict and stays signed out',
+    () async {
+      repo.seed(email: 'ruth@example.com', password: 'password1');
+      await expectLater(
+        session.signUp(email: 'ruth@example.com', password: 'password1'),
+        throwsA(isA<Conflict>()),
+      );
+      expect(session.status, SessionStatus.signedOut);
+    },
+  );
 
   test('signIn with the wrong password throws Unauthorized', () async {
     repo.seed(email: 'ruth@example.com', password: 'password1');
-    await expectLater(session.signIn(email: 'ruth@example.com', password: 'nope'), throwsA(isA<Unauthorized>()));
+    await expectLater(
+      session.signIn(email: 'ruth@example.com', password: 'nope'),
+      throwsA(isA<Unauthorized>()),
+    );
     expect(session.signedIn, isFalse);
   });
 
@@ -141,16 +218,19 @@ void main() {
     expect(store.saved, isNull);
   });
 
-  test('the example account signs in without the API and signs out without it', () async {
-    session.signInAsExample();
-    expect(session.status, SessionStatus.signedIn);
-    expect(session.isExample, isTrue);
-    expect(session.user.name, mockCurrentUser.name);
+  test(
+    'the example account signs in without the API and signs out without it',
+    () async {
+      session.signInAsExample();
+      expect(session.status, SessionStatus.signedIn);
+      expect(session.isExample, isTrue);
+      expect(session.user.name, mockCurrentUser.name);
 
-    await session.signOut();
-    expect(repo.signOutCalls, 0);
-    expect(session.signedIn, isFalse);
-  });
+      await session.signOut();
+      expect(repo.signOutCalls, 0);
+      expect(session.signedIn, isFalse);
+    },
+  );
 
   test('simultaneous refreshes share one API call', () async {
     repo = MockAuthRepository(latency: const Duration(milliseconds: 20));
@@ -158,7 +238,10 @@ void main() {
     repo.seed(email: 'ruth@example.com', password: 'password1');
     await session.signIn(email: 'ruth@example.com', password: 'password1');
 
-    final results = await Future.wait([session.refreshTokens(), session.refreshTokens()]);
+    final results = await Future.wait([
+      session.refreshTokens(),
+      session.refreshTokens(),
+    ]);
 
     expect(results, [true, true]);
     expect(repo.refreshCalls, 1);
@@ -176,7 +259,11 @@ void main() {
 
   group('staff', () {
     test('roles come from /me: a moderator signing in is staff', () async {
-      repo.seed(email: 'mod@example.com', password: 'password1', roles: const ['moderator']);
+      repo.seed(
+        email: 'mod@example.com',
+        password: 'password1',
+        roles: const ['moderator'],
+      );
 
       await session.signIn(email: 'mod@example.com', password: 'password1');
 
@@ -190,7 +277,11 @@ void main() {
     });
 
     test('a restored session knows its roles', () async {
-      store.saved = repo.seed(email: 'admin@example.com', password: 'p', roles: const ['admin']);
+      store.saved = repo.seed(
+        email: 'admin@example.com',
+        password: 'p',
+        roles: const ['admin'],
+      );
       await session.restore();
       expect(session.isStaff, isTrue);
     });
@@ -199,20 +290,30 @@ void main() {
       session.signInAsExample();
       expect(session.isStaff, isFalse);
 
-      final demo = SessionStore(auth: repo, tokens: store, exampleIsStaff: true)..signInAsExample();
+      final demo = SessionStore(auth: repo, tokens: store, exampleIsStaff: true)
+        ..signInAsExample();
       expect(demo.isStaff, isTrue);
     });
 
     test('Account reads roles from the API', () {
-      final account = Account.fromJson({'id': 'u1', 'email': 'a@example.com', 'roles': ['admin']});
+      final account = Account.fromJson({
+        'id': 'u1',
+        'email': 'a@example.com',
+        'roles': ['admin'],
+      });
       expect(account.roles, ['admin']);
-      expect(Account.fromJson({'id': 'u1', 'email': 'a@example.com'}).roles, isEmpty);
+      expect(
+        Account.fromJson({'id': 'u1', 'email': 'a@example.com'}).roles,
+        isEmpty,
+      );
     });
   });
 
   group('CurrentUser.forAccount', () {
     test('uses the display name', () {
-      final user = CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', displayName: 'Joel Diaz Cruz'));
+      final user = CurrentUser.forAccount(
+        const Account(id: '1', email: 'j@x.com', displayName: 'Joel Diaz Cruz'),
+      );
       expect(user.id, '1');
       expect(user.email, 'j@x.com');
       expect(user.name, 'Joel Diaz Cruz');
@@ -220,13 +321,17 @@ void main() {
     });
 
     test('falls back to the start of the email', () {
-      final user = CurrentUser.forAccount(const Account(id: '1', email: 'joel@x.com', displayName: '  '));
+      final user = CurrentUser.forAccount(
+        const Account(id: '1', email: 'joel@x.com', displayName: '  '),
+      );
       expect(user.name, 'joel');
       expect(user.initials, 'J');
     });
 
     test('city, country and church are empty until the account sets them, not the example’s', () {
-      final user = CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com'));
+      final user = CurrentUser.forAccount(
+        const Account(id: '1', email: 'j@x.com'),
+      );
       expect(user.city, '');
       expect(user.country, '');
       expect(user.church, '');
@@ -236,7 +341,14 @@ void main() {
 
     test('maps city, country and the church object, keeping its id', () {
       final user = CurrentUser.forAccount(
-        const Account(id: '1', email: 'j@x.com', city: 'Davao', country: 'Philippines', churchId: 'c1', churchName: 'Davao Victory Church'),
+        const Account(
+          id: '1',
+          email: 'j@x.com',
+          city: 'Davao',
+          country: 'Philippines',
+          churchId: 'c1',
+          churchName: 'Davao Victory Church',
+        ),
       );
       expect(user.city, 'Davao');
       expect(user.country, 'Philippines');
@@ -246,31 +358,54 @@ void main() {
     });
 
     test('place falls back to whichever of city or country is set', () {
-      expect(CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', city: 'Davao')).place, 'Davao');
-      expect(CurrentUser.forAccount(const Account(id: '1', email: 'j@x.com', country: 'Philippines')).place, 'Philippines');
+      expect(
+        CurrentUser.forAccount(
+          const Account(id: '1', email: 'j@x.com', city: 'Davao'),
+        ).place,
+        'Davao',
+      );
+      expect(
+        CurrentUser.forAccount(
+          const Account(id: '1', email: 'j@x.com', country: 'Philippines'),
+        ).place,
+        'Philippines',
+      );
     });
   });
 
   group('updateProfile', () {
-    test('sends the fields and updates the session’s account and user', () async {
-      repo.seed(email: 'ruth@example.com', password: 'password1');
-      await session.signIn(email: 'ruth@example.com', password: 'password1');
+    test(
+      'sends the fields and updates the session’s account and user',
+      () async {
+        repo.seed(email: 'ruth@example.com', password: 'password1');
+        await session.signIn(email: 'ruth@example.com', password: 'password1');
 
-      await session.updateProfile(city: 'Davao', country: 'Philippines', church: 'Davao Victory Church');
+        await session.updateProfile(
+          city: 'Davao',
+          country: 'Philippines',
+          church: 'Davao Victory Church',
+        );
 
-      expect(session.user.city, 'Davao');
-      expect(session.user.country, 'Philippines');
-      expect(session.user.church, 'Davao Victory Church');
-      expect(session.account?.city, 'Davao');
-    });
+        expect(session.user.city, 'Davao');
+        expect(session.user.country, 'Philippines');
+        expect(session.user.church, 'Davao Victory Church');
+        expect(session.account?.city, 'Davao');
+      },
+    );
 
     test('throws when no real account is signed in', () async {
       session.signInAsExample();
-      await expectLater(session.updateProfile(city: 'Davao'), throwsA(isA<Unauthorized>()));
+      await expectLater(
+        session.updateProfile(city: 'Davao'),
+        throwsA(isA<Unauthorized>()),
+      );
     });
 
     test('throws when signed out entirely', () async {
-      await expectLater(session.updateProfile(city: 'Davao'), throwsA(isA<Unauthorized>()));
+      await expectLater(
+        session.updateProfile(city: 'Davao'),
+        throwsA(isA<Unauthorized>()),
+      );
     });
 
     test('a validation error from the API passes through', () async {

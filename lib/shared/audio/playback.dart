@@ -10,6 +10,8 @@ class PlaybackItem {
     this.voice = 0,
     this.url,
     this.localPath,
+    this.requiresAuthentication = false,
+    this.onStarted,
   });
 
   /// Identifies the row on screen that should light up while this plays.
@@ -28,12 +30,16 @@ class PlaybackItem {
 
   /// A recording on this device (your take before upload): a file path, or a `blob:` URL on the web.
   final String? localPath;
+
+  /// Whether URL audio must be fetched with the signed-in API session.
+  final bool requiresAuthentication;
+  final void Function()? onStarted;
 }
 
 /// Plays audio. Swap [SimulatedPlaybackEngine] for a real player once recordings are streamed.
 abstract interface class PlaybackEngine {
   /// Plays [item]; completes when it ends or when [stop] is called.
-  Future<void> play(PlaybackItem item);
+  Future<void> play(PlaybackItem item, {void Function()? onStarted});
 
   void stop();
 }
@@ -54,8 +60,9 @@ class SimulatedPlaybackEngine implements PlaybackEngine {
   Duration durationOf(PlaybackItem item) => minimum + perCharacter * item.text.length;
 
   @override
-  Future<void> play(PlaybackItem item) {
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) {
     stop();
+    onStarted?.call();
     final done = _done = Completer<void>();
     _timer = Timer(durationOf(item), () {
       if (!done.isCompleted) done.complete();

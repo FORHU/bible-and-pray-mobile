@@ -16,21 +16,36 @@ import 'request_body.dart';
 
 /// One of your requests on its own page: everyone who prayed, Play all, and God answered (then a
 /// love gift).
-class MyRequestPage extends StatelessWidget {
+class MyRequestPage extends StatefulWidget {
   const MyRequestPage({super.key, required this.request});
 
   final MyRequest request;
 
   @override
+  State<MyRequestPage> createState() => _MyRequestPageState();
+}
+
+class _MyRequestPageState extends State<MyRequestPage> {
+  bool _answering = false;
+
+  Future<void> _markAnswered(String requestId) async {
+    if (_answering) return;
+    setState(() => _answering = true);
+    try {
+      await services.prayers.markAnswered(requestId);
+      services.toasts.show('Praise God! You can now send a love gift.');
+    } catch (_) {
+      services.toasts.show('Could not update this request. Try again.');
+    } finally {
+      if (mounted) setState(() => _answering = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final prayers = services.prayers;
-    final m = request;
+    final m = widget.request;
     final voices = m.voices;
-
-    Future<void> answered() async {
-      await prayers.markAnswered(m.id);
-      services.toasts.show('Praise God! You can now send a love gift.');
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,33 +123,41 @@ class MyRequestPage extends StatelessWidget {
                     ? null
                     : () {
                         final queue = myPrayerQueue(m, onlyNew: false);
-                        prayers.heardAll(m.id);
                         services.player.playQueue(queue);
                       },
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: m.answered
-                  ? AppButton(
-                      label: m.gifted ? 'Gift sent' : 'Love gift',
-                      icon: LucideIcons.gift,
-                      variant: AppButtonVariant.white,
-                      expand: true,
-                      onPressed: m.gifted ? null : () => showLoveGiftSheet(context, m.id),
-                    )
-                  : AppButton(
-                      label: 'God answered',
-                      variant: AppButtonVariant.white,
-                      expand: true,
-                      onPressed: answered,
-                    ),
-            ),
+            if (prayers.supportsHistoryActions) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: m.answered
+                    ? AppButton(
+                        label: m.gifted ? 'Gift sent' : 'Love gift',
+                        icon: LucideIcons.gift,
+                        variant: AppButtonVariant.white,
+                        expand: true,
+                        onPressed: m.gifted ? null : () => showLoveGiftSheet(context, m.id),
+                      )
+                    : AppButton(
+                        key: Key('mark-answered-mine-${m.id}'),
+                        label: _answering ? 'Marking' : 'God answered',
+                        variant: AppButtonVariant.white,
+                        expand: true,
+                        trailing: _answering
+                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                            : null,
+                        onPressed: _answering ? null : () => _markAnswered(m.id),
+                      ),
+              ),
+            ],
           ],
         ),
         KeepNote(
-          'The voices are kept for ${m.hoursLeft} more hours, then deleted to save storage. Your request text '
-          'and the names of everyone who prayed stay in History, so you can pray again or thank them later.',
+          prayers.supportsHistoryActions
+              ? 'The voices are kept for ${m.hoursLeft} more hours, then deleted to save storage. Your request text '
+                    'and the names of everyone who prayed stay in History, so you can pray again or thank them later.'
+              : 'The voices are kept for ${m.hoursLeft} more hours, then deleted. The request status and names of '
+                    'people who prayed are retained.',
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,8 +171,8 @@ class MyRequestPage extends StatelessWidget {
                 waveSeed: i + 3,
                 bars: 18,
                 textWidth: 116,
-                trailing: [if (m.isNew(i)) const CountBadge('new')],
-                onPlayed: () => prayers.heardPrayer(m.id, i),
+                trailing: [if (prayers.isNewVoice(m.id, i)) const CountBadge('new')],
+                onStarted: () => prayers.heardPrayer(m.id, i),
               ),
             if (m.prayedCount > voices.length)
               FinePrint('+ ${formatCount(m.prayedCount - voices.length)} more prayers'),

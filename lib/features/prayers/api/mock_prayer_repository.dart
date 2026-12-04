@@ -1,5 +1,6 @@
 import '../../../shared/people.dart';
 import '../../../shared/scene.dart';
+import '../../../shared/audio/recorder.dart';
 import '../models/prayer_request.dart';
 import 'prayer_repository.dart';
 
@@ -14,6 +15,17 @@ class MockPrayerRepository implements PrayerRepository {
   /// How many of the three example requests of yours are open (fewer lets you post a new one).
   final int myRequestCount;
   int _nextId = 0;
+  final Set<String> _saved = {};
+  final Set<String> _prayed = {};
+
+  @override
+  bool get supportsHistory => true;
+
+  @override
+  bool get supportsHistoryActions => true;
+
+  @override
+  bool get simulatesMissingRequestAudio => true;
 
   Future<T> _respond<T>(T Function() value) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
@@ -28,6 +40,40 @@ class MockPrayerRepository implements PrayerRepository {
     'Lord, nothing is impossible for you. We ask for a full recovery and for joy in this home again. Amen.',
   ];
 
+  static const _historyEntries = [
+    HistoryEntry(
+      id: 'h1',
+      title: 'Pray for Billy to get married',
+      answered: false,
+      round: 3,
+      people: 214,
+      since: 'Mar 2',
+      lastPosted: 'Nov 30',
+      prayerIds: ['p1', 'p4', 'p6', 'p2'],
+    ),
+    HistoryEntry(
+      id: 'h2',
+      title: 'Lose weight this year',
+      answered: true,
+      round: 1,
+      people: 38,
+      since: 'Sep 14',
+      lastPosted: 'Sep 15',
+      prayerIds: ['p0', 'p3', 'p7', 'p5'],
+    ),
+    HistoryEntry(
+      id: 'h3',
+      title: 'A new job for my husband',
+      answered: true,
+      round: 2,
+      people: 52,
+      since: 'Jun 8',
+      lastPosted: 'Jun 10',
+      prayerIds: ['p5', 'p2', 'p1', 'p6'],
+      gifted: true,
+    ),
+  ];
+
   static PrayerRequest _request(
     String id,
     String title,
@@ -38,6 +84,7 @@ class MockPrayerRepository implements PrayerRepository {
     String said,
     List<int> prayers, {
     RequestKind kind = RequestKind.voice,
+    String? category,
   }) => PrayerRequest(
     id: id,
     title: title,
@@ -56,6 +103,7 @@ class MockPrayerRepository implements PrayerRepository {
         ),
     ],
     requestSeconds: 12 + title.length % 15,
+    category: category,
   );
 
   static MyRequest _mine(
@@ -101,6 +149,7 @@ class MockPrayerRepository implements PrayerRepository {
         23,
         'Please pray for my daughter Ana. She has had a high fever for five days and the doctors are running tests. I am scared.',
         [0, 1, 2, 3, 4, 5, 6],
+        category: 'Health',
       ),
       _request(
         'r2',
@@ -112,6 +161,7 @@ class MockPrayerRepository implements PrayerRepository {
         'I have a job interview this Friday. My family depends on it. Pray for calm and wisdom.',
         [2, 4, 6],
         kind: RequestKind.text,
+        category: 'Work',
       ),
       _request(
         'r3',
@@ -122,6 +172,7 @@ class MockPrayerRepository implements PrayerRepository {
         100,
         'My father has heart surgery tomorrow morning. Please pray for the surgeons and for his recovery.',
         [1, 3, 5, 7, 0, 2],
+        category: 'Health',
       ),
       _request(
         'r4',
@@ -132,6 +183,7 @@ class MockPrayerRepository implements PrayerRepository {
         67,
         'I took the bar exam and results come next week. Pray for peace whatever the outcome.',
         [0, 5],
+        category: 'Work',
       ),
       _request(
         'r5',
@@ -143,8 +195,66 @@ class MockPrayerRepository implements PrayerRepository {
         'My brother and I have not spoken in three years. Pray that God softens both our hearts.',
         [6, 2],
         kind: RequestKind.text,
+        category: 'Family',
       ),
     ],
+  );
+
+  @override
+  Future<PrayerWallPage> fetchWall(PrayerWallFilters filters) async {
+    final all = (await fetchOpenRequests()).map(_withState).toList();
+    var items = all.where((request) {
+      final q = filters.search.trim().toLowerCase();
+      final matchesSearch = q.isEmpty ||
+          '${request.title} ${request.author} ${request.place} ${request.transcript} ${request.category ?? ''}'
+              .toLowerCase()
+              .contains(q);
+      final matchesCategory = filters.category == null || request.category == filters.category;
+      final matchesSaved = !filters.savedOnly || _saved.contains(request.id);
+      final matchesPrayed = !filters.notPrayedToday || !_prayed.contains(request.id);
+      final matchesMinimum = filters.minimumPrayerCount == null ||
+          request.prayedCount >= filters.minimumPrayerCount!;
+      final matchesMaximum = filters.maximumPrayerCount == null ||
+          request.prayedCount <= filters.maximumPrayerCount!;
+      return matchesSearch &&
+          matchesCategory &&
+          matchesSaved &&
+          matchesPrayed &&
+          matchesMinimum &&
+          matchesMaximum;
+    }).toList();
+    if (filters.sort == PrayerWallSort.endingSoon) {
+      items.sort((a, b) => a.hoursLeft.compareTo(b.hoursLeft));
+    }
+    const pageSize = 50;
+    final start = (filters.page - 1) * pageSize;
+    return PrayerWallPage(
+      items: items.skip(start).take(pageSize).toList(),
+      categories: items.map((request) => request.category).whereType<String>().toSet().toList()..sort(),
+      total: items.length,
+      page: filters.page,
+      pageSize: pageSize,
+    );
+  }
+
+  PrayerRequest _withState(PrayerRequest request) => PrayerRequest(
+    id: request.id,
+    title: request.title,
+    author: request.author,
+    place: request.place,
+    hoursLeft: request.hoursLeft,
+    prayedCount: request.prayedCount + (_prayed.contains(request.id) ? 1 : 0),
+    transcript: request.transcript,
+    voices: request.voices,
+    requestSeconds: request.requestSeconds,
+    kind: request.kind,
+    round: request.round,
+    category: request.category,
+    day: request.day,
+    saved: _saved.contains(request.id),
+    prayedToday: _prayed.contains(request.id),
+    requestAudioUrl: request.requestAudioUrl,
+    isMine: request.isMine,
   );
 
   @override
@@ -190,44 +300,30 @@ class MockPrayerRepository implements PrayerRepository {
   );
 
   @override
-  Future<List<HistoryEntry>> fetchHistory() => _respond(
-    () => const [
-      HistoryEntry(
-        id: 'h1',
-        title: 'Pray for Billy to get married',
-        answered: false,
-        round: 3,
-        people: 214,
-        since: 'Mar 2',
-        lastPosted: 'Nov 30',
-        prayerIds: ['p1', 'p4', 'p6', 'p2'],
-      ),
-      HistoryEntry(
-        id: 'h2',
-        title: 'Lose weight this year',
-        answered: true,
-        round: 1,
-        people: 38,
-        since: 'Sep 14',
-        lastPosted: 'Sep 15',
-        prayerIds: ['p0', 'p3', 'p7', 'p5'],
-      ),
-      HistoryEntry(
-        id: 'h3',
-        title: 'A new job for my husband',
-        answered: true,
-        round: 2,
-        people: 52,
-        since: 'Jun 8',
-        lastPosted: 'Jun 10',
-        prayerIds: ['p5', 'p2', 'p1', 'p6'],
-        gifted: true,
-      ),
-    ],
-  );
+  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20}) => _respond(() {
+    final start = (page - 1) * pageSize;
+    return PrayerHistoryPage(
+      items: _historyEntries.skip(start).take(pageSize).toList(),
+      total: _historyEntries.length,
+      page: page,
+      pageSize: pageSize,
+    );
+  });
 
   @override
-  Future<void> sendPrayer(String requestId, Duration length) => _respond(() {});
+  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip}) => _respond(() {
+    _prayed.add(requestId);
+  });
+
+  @override
+  Future<bool> setSaved(String requestId, bool saved) => _respond(() {
+    if (saved) {
+      _saved.add(requestId);
+    } else {
+      _saved.remove(requestId);
+    }
+    return saved;
+  });
 
   @override
   Future<PrayerRequest> postRequest({
@@ -238,6 +334,8 @@ class MockPrayerRepository implements PrayerRepository {
     required String place,
     String? text,
     Duration? length,
+    RecordedClip? clip,
+    String? category,
   }) => _respond(
     () => PrayerRequest(
       id: 'new${_nextId++}',
@@ -250,6 +348,8 @@ class MockPrayerRepository implements PrayerRepository {
       kind: kind,
       voices: const [],
       requestSeconds: length?.inSeconds ?? 0,
+      category: category,
+      isMine: true,
     ),
   );
 
@@ -259,13 +359,12 @@ class MockPrayerRepository implements PrayerRepository {
   @override
   Future<PrayerRequest> prayAgain(
     String historyId, {
-    required String title,
     required int round,
     required String authorName,
     required String place,
-    Duration? update,
-  }) => _respond(
-    () => PrayerRequest(
+  }) => _respond(() {
+    final title = _historyEntries.firstWhere((entry) => entry.id == historyId).title;
+    return PrayerRequest(
       id: 'again${_nextId++}',
       title: title,
       author: authorName,
@@ -275,7 +374,7 @@ class MockPrayerRepository implements PrayerRepository {
       transcript: title,
       round: round,
       voices: const [],
-      requestSeconds: update?.inSeconds ?? 12 + title.length % 15,
-    ),
-  );
+      requestSeconds: 12 + title.length % 15,
+    );
+  });
 }

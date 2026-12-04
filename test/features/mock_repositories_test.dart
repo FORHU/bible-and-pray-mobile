@@ -142,7 +142,7 @@ void main() {
     });
 
     test('history keeps 3 past requests', () async {
-      final history = await prayers.fetchHistory();
+      final history = (await prayers.fetchHistoryPage(page: 1)).items;
       expect(history.map((h) => h.title), [
         'Pray for Billy to get married',
         'Lose weight this year',

@@ -27,7 +27,16 @@ class NowPlayingBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const _Equalizer(),
+              if (player.isLoading(now.item.key))
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.card),
+                )
+              else if (player.hasError(now.item.key))
+                const Icon(Icons.error_outline_rounded, size: 22, color: AppColors.card)
+              else
+                const _Equalizer(),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -41,7 +50,11 @@ class NowPlayingBar extends StatelessWidget {
                       style: const TextStyle(color: AppColors.card, fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      '${now.item.subtitle}$position',
+                      player.hasError(now.item.key)
+                          ? 'Could not play. Tap the recording to retry.'
+                          : player.isLoading(now.item.key)
+                          ? 'Loading recording...'
+                          : '${now.item.subtitle}$position',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 12),

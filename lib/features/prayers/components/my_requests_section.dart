@@ -17,10 +17,15 @@ import 'prayer_voice_row.dart';
 
 /// The voices of [request] to play: only the new ones, or all that are loaded.
 List<PlaybackItem> myPrayerQueue(MyRequest request, {required bool onlyNew}) {
-  final voices = onlyNew ? services.prayers.newVoices(request) : request.voices;
   return [
-    for (var i = 0; i < voices.length; i++)
-      prayerPlayback(voices[i], key: 'mine-${request.id}-$i', requestTitle: request.title),
+    for (final indexedVoice in request.voices.asMap().entries)
+      if (!onlyNew || services.prayers.isNewVoice(request.id, indexedVoice.key))
+        prayerPlayback(
+          indexedVoice.value,
+          key: 'mine-${request.id}-${indexedVoice.key}',
+          requestTitle: request.title,
+          onStarted: () => services.prayers.heardPrayer(request.id, indexedVoice.key),
+        ),
   ];
 }
 
@@ -39,7 +44,6 @@ class MyRequestsSection extends StatelessWidget {
 
     void playNew() {
       final queue = [for (final m in mine) ...myPrayerQueue(m, onlyNew: true)];
-      prayers.heardAllNew();
       services.player.playQueue(queue);
     }
 
@@ -60,8 +64,7 @@ class MyRequestsSection extends StatelessWidget {
         KeepNote(
           'You can have up to ${PrayerStore.maxOpenRequests} requests open at once'
           '${atLimit ? '. You are at the limit, so a new request can be posted when one ends' : ''}. '
-          'When a request’s 24 hours end, its voices are deleted and it moves to History with the names of '
-          'everyone who prayed.',
+          '${prayers.supportsHistoryActions ? 'When a request’s 24 hours end, its voices are deleted and it moves to History with the names of everyone who prayed.' : 'When a request’s 24 hours end, its recordings are deleted and its status and prayer names are retained.'}',
         ),
       ], 24),
     );
@@ -80,7 +83,6 @@ class _MyRequestCard extends StatelessWidget {
     void open() => prayers.openMyRequest(request.id);
     void play() {
       final queue = myPrayerQueue(request, onlyNew: hasNew);
-      prayers.heardAll(request.id);
       services.player.playQueue(queue);
     }
 
@@ -139,7 +141,7 @@ class _MyRequestCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      FaceStack(people: [for (final v in request.voices.take(4)) personById(v.personId)]),
+                      FaceStack(people: [for (final v in request.voices.take(4)) _personFor(v)]),
                       if (request.voices.isNotEmpty) const SizedBox(width: 10),
                       CapChip('${request.prayedCount} / ${PrayerRequest.maxPrayers} prayed', full: request.isFull),
                       if (hasNew) ...[const SizedBox(width: 8), CountBadge('${request.newCount} new')],
@@ -173,4 +175,17 @@ class _MyRequestCard extends StatelessWidget {
       ),
     );
   }
+}
+
+Person _personFor(VoicePrayer voice) {
+  for (final person in mockPeople) {
+    if (person.id == voice.personId) return person;
+  }
+  return Person(
+    id: voice.personId,
+    name: voice.name ?? 'Prayer partner',
+    city: voice.city ?? '',
+    church: '',
+    color: AppColors.warm,
+  );
 }

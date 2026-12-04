@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/player_store.dart';
 import 'package:fake_async/fake_async.dart';
@@ -12,6 +14,33 @@ PlayerStore _player() =>
     PlayerStore(SimulatedPlaybackEngine(perCharacter: Duration.zero, minimum: const Duration(seconds: 1)));
 
 void main() {
+  test('shows loading until playback starts, then clears after playback ends', () async {
+    final engine = _DeferredStartEngine();
+    final player = PlayerStore(engine);
+    final play = player.play(_items('load', 1).single);
+
+    expect(player.isLoading('load0'), isTrue);
+    engine.started();
+    expect(player.isLoading('load0'), isFalse);
+    engine.completion.complete();
+    await play;
+    expect(player.current, isNull);
+  });
+
+  test('keeps a playback error visible and allows a retry', () async {
+    final player = PlayerStore(_FailingPlaybackEngine());
+
+    await player.play(_items('error', 1).single);
+
+    expect(player.current?.item.key, 'error0');
+    expect(player.hasError('error0'), isTrue);
+    expect(player.isLoading('error0'), isFalse);
+    expect(player.isPlaying('error0'), isFalse);
+    player.stop();
+    expect(player.current, isNull);
+    expect(player.hasError('error0'), isFalse);
+  });
+
   test('plays a queue one item at a time, then clears', () {
     fakeAsync((async) {
       final player = _player();
@@ -79,4 +108,30 @@ void main() {
     );
     expect(engine.durationOf(long), greaterThan(engine.durationOf(short)));
   });
+}
+
+class _DeferredStartEngine implements PlaybackEngine {
+  final completion = Completer<void>();
+  void Function()? _onStarted;
+
+  void started() => _onStarted?.call();
+
+  @override
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) {
+    _onStarted = onStarted;
+    return completion.future;
+  }
+
+  @override
+  void stop() {}
+}
+
+class _FailingPlaybackEngine implements PlaybackEngine {
+  @override
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) async {
+    throw StateError('Audio unavailable');
+  }
+
+  @override
+  void stop() {}
 }

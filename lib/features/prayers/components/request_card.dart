@@ -30,6 +30,12 @@ class RequestCard extends StatelessWidget {
     final n = prayers.prayedCount(request);
     final shown = request.voices.take(shownVoices).toList();
     void open() => showRequestSheet(context, request.id);
+    String dayLabel() {
+      final day = request.day;
+      if (day == null) return 'Today';
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return '${months[day.month - 1]} ${day.day}';
+    }
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -40,29 +46,49 @@ class RequestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: gapped([
-          InkWell(
-            onTap: open,
-            borderRadius: BorderRadius.circular(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(request.title, style: AppText.h3.copyWith(fontSize: 17)),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${request.author} · ${request.place}${request.round > 1 ? ' · round ${request.round}' : ''}',
-                        style: AppText.small,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${dayLabel()} · ${request.category ?? 'Prayer'}', style: AppText.small.copyWith(color: AppColors.warmText, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 5),
+                    InkWell(
+                      onTap: open,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(request.title, style: AppText.h3.copyWith(fontSize: 17)),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${request.author} · ${request.place}${request.round > 1 ? ' · round ${request.round}' : ''}',
+                            style: AppText.small,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                CountdownRing(hoursLeft: request.hoursLeft, totalHours: PrayerRequest.openHours),
-              ],
-            ),
+              ),
+              IconButton(
+                tooltip: request.saved ? 'Remove from saved' : 'Save request',
+                onPressed: () async {
+                  try {
+                    await prayers.setSaved(request.id, !request.saved);
+                  } catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update saved requests. Try again.')));
+                    }
+                  }
+                },
+                icon: Icon(request.saved ? LucideIcons.star : LucideIcons.star, color: request.saved ? AppColors.star : AppColors.muted, size: 20),
+              ),
+              const SizedBox(width: 4),
+              CountdownRing(hoursLeft: request.hoursLeft, totalHours: PrayerRequest.openHours),
+            ],
           ),
           RequestBody(request: request),
           Row(
