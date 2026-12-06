@@ -133,7 +133,7 @@ persisted as read/unread state.
 - Points and offline books sold in the app must go through App Store / Google Play in-app
   purchase. The API's payment gateway is shaped for it (a receipt is sent as `proof` when
   confirming), but only the development sandbox exists so far.
-- Voice-over audio is stored on the API server's disk; production needs object storage.
+- The API can store verse voice-overs in a private S3 bucket. Configure the bucket and region on the API server.
 - Request and prayer recordings are deleted when their 24-hour request day expires, and each
   request takes at most 100 prayers. The request text, status and names of the people who prayed
   are retained.

@@ -329,7 +329,7 @@ class MockPrayerRepository implements PrayerRepository {
   });
 
   @override
-  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip}) => _respond(() {
+  Future<void> sendPrayer(String requestId, Duration length, {String? roundId, RecordedClip? clip}) => _respond(() {
     _prayed.add(requestId);
   });
 

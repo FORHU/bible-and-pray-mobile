@@ -34,7 +34,8 @@ void main() {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
 
-      await tapKey(tester, 'language-Deutsch');
+      await tapKey(tester, 'bible-language-dropdown');
+      await tapText(tester, 'Deutsch');
 
       expect(find.text('Deutsch · TKW · Round 1'), findsOneWidget);
       expect(find.text('1. Mose'), findsOneWidget);
@@ -47,7 +48,8 @@ void main() {
     testWidgets('Arabic reads right to left: verses, the verse sheet and the verse of the day', (tester) async {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
-      await tapKey(tester, 'language-العربية');
+      await tapKey(tester, 'bible-language-dropdown');
+      await tapText(tester, 'العربية');
       expect(find.text('العربية · KEHM · Round 1'), findsOneWidget);
 
       await tapKey(tester, 'book-genesis');
@@ -65,7 +67,8 @@ void main() {
     testWidgets('the verse of the day follows the chosen translation’s direction', (tester) async {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
-      await tapKey(tester, 'language-العربية');
+      await tapKey(tester, 'bible-language-dropdown');
+      await tapText(tester, 'العربية');
       await tapKey(tester, 'nav-home');
 
       final verse = find.byWidgetPredicate(

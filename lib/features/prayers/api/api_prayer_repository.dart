@@ -57,7 +57,7 @@ class ApiPrayerRepository implements PrayerRepository {
 
     while (total == null || ownedRequests.length < total) {
       final response = _map(
-        await _client.get('/v1/prayers/mine?page=$page&pageSize=$pageSize', auth: true),
+        await _client.get('/v1/prayers/mine?activeOnly=true&page=$page&pageSize=$pageSize', auth: true),
       );
       final rawItems = response['items'];
       final rawTotal = response['total'];
@@ -117,9 +117,9 @@ class ApiPrayerRepository implements PrayerRepository {
   }
 
   @override
-  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip}) async {
+  Future<void> sendPrayer(String requestId, Duration length, {String? roundId, RecordedClip? clip}) async {
     final audio = await _audio(clip);
-    await _client.postBytes('/v1/prayers/requests/$requestId/prayers', audio, contentType: clip!.mimeType, auth: true);
+    await _client.postBytes('/v1/prayers/requests/$requestId/prayers?roundId=$roundId', audio, contentType: clip!.mimeType, auth: true);
   }
 
   @override
@@ -184,7 +184,7 @@ class ApiPrayerRepository implements PrayerRepository {
       await _client.post(
         '/v1/prayers/requests/$historyId/rounds',
         auth: true,
-        body: {'roundNumber': round},
+        body: const {},
       ),
     );
     final request = _prayer(response);
@@ -253,6 +253,7 @@ class ApiPrayerRepository implements PrayerRepository {
   MyRequest _myRequest(Map<String, dynamic> json) {
     final request = _prayer(json);
     return MyRequest(
+      originalRequest: request,
       id: request.id,
       kind: request.kind,
       title: request.title,
@@ -335,7 +336,8 @@ class ApiPrayerRepository implements PrayerRepository {
         transcript: '',
         name: _string(responder['name']).isEmpty ? null : _string(responder['name']),
         city: _string(responder['location']).isEmpty ? null : _string(responder['location']),
-        audioUrl: canPlay ? _url(prayer['audioUrl']) : null,
+        audioExpiresAt: DateTime.tryParse(_string(prayer['audioExpiresAt'])),
+        audioUrl: (prayer['audioAvailable'] == true || canPlay) ? _url(prayer['audioUrl']) : null,
       );
     }).toList();
     return HistoryRound(

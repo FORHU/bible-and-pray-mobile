@@ -101,6 +101,23 @@ class ApiClient {
     limit: const Duration(seconds: 60),
   );
 
+  Future<void> uploadPresigned(Uri url, Map<String, String> fields, List<int> bytes) async {
+    final request = http.MultipartRequest('POST', url)
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: 'recording'));
+    try {
+      final response = await _http.send(request).timeout(const Duration(seconds: 60));
+      await response.stream.drain<void>().timeout(const Duration(seconds: 60));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw const ServerError('The recording upload failed. Please try again.');
+      }
+    } on TimeoutException {
+      throw const NetworkError('The recording upload timed out.');
+    } on http.ClientException {
+      throw const NetworkError('Could not connect to recording storage.');
+    }
+  }
+
   /// GETs a large response, reporting how much has arrived (0 to 1) when the size is known.
   Future<Object?> download(
     String path, {

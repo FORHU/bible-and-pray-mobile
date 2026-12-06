@@ -13,6 +13,7 @@ class VoicePrayer {
     this.city,
     this.audioUrl,
     this.audioAsset,
+    this.audioExpiresAt,
   });
 
   final String personId;
@@ -20,6 +21,7 @@ class VoicePrayer {
   final String? name;
   final String? city;
   final String? audioUrl;
+  final DateTime? audioExpiresAt;
 
   /// A clip bundled with the app, for example data that should actually be audible. Relative to the
   /// `assets/` folder. Only example prayers set it; prayers from the API carry an [audioUrl].
@@ -108,6 +110,7 @@ class MyRequest {
     required this.hoursLeft,
     required this.voices,
     required this.artwork,
+    this.originalRequest,
     this.text,
     this.category,
     this.round = 1,
@@ -125,6 +128,7 @@ class MyRequest {
 
   /// The written request, for text requests.
   final String? text;
+  final PrayerRequest? originalRequest;
   final String? category;
   final int round;
   final String? roundId;
@@ -154,6 +158,7 @@ class MyRequest {
     title: title,
     anonymous: anonymous,
     text: text,
+    originalRequest: originalRequest,
     prayedCount: prayedCount,
     newCount: newCount ?? this.newCount,
     hoursLeft: hoursLeft,

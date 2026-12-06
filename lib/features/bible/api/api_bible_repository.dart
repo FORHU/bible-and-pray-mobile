@@ -35,12 +35,12 @@ class ApiBibleRepository implements BibleRepository {
 
   @override
   Future<List<Edition>> fetchEditions() async {
-    final versions = _list(await _client.get('/v1/bible/versions', envelope: false));
-    final progress = await Future.wait([for (final v in versions) _progress(v['id'] as String)]);
-    return [
-      for (var i = 0; i < versions.length; i++)
-        Edition.fromJson(versions[i], voicedVerses: progress[i]['voicedVerses'] as int, totalVerses: progress[i]['totalVerses'] as int?),
-    ];
+    final versions = _list(await _client.get('/v1/bible/versions?includeProgress=true', envelope: false));
+    return Future.wait(versions.map((version) async {
+      // Older servers return just translation metadata.
+      final counts = version.containsKey('voicedVerses') ? version : await _progress(version['id'] as String);
+      return Edition.fromJson(version, voicedVerses: counts['voicedVerses'] as int, totalVerses: counts['totalVerses'] as int?);
+    }));
   }
 
   Future<Map<String, dynamic>> _progress(String version) async => _map(await _client.get('${_bible(version)}/progress'));
@@ -107,12 +107,17 @@ class ApiBibleRepository implements BibleRepository {
     final read = clip.read;
     if (read == null) throw const BadRequest('This take is simulated, so there is no audio to upload.', 'invalid_audio');
     final bytes = await read();
-    final body = await _client.postBytes(
-      '${_chapter(version, verse.bookId, verse.chapter)}/verses/${verse.number}/voice-over',
-      bytes,
-      contentType: clip.mimeType,
-      auth: true,
-    );
+    final path = '${_chapter(version, verse.bookId, verse.chapter)}/verses/${verse.number}/voice-over';
+    final plan = _map(await _client.post('$path/prepare', auth: true));
+    final Object? body;
+    if (plan['method'] == 's3-post') {
+      await _client.uploadPresigned(Uri.parse(plan['url'] as String), Map<String, String>.from(plan['fields'] as Map), bytes);
+      body = await _client.post('$path/complete', body: {'uploadId': plan['uploadId']}, auth: true);
+    } else if (plan['method'] == 'api') {
+      body = await _client.postBytes(path, bytes, contentType: clip.mimeType, auth: true);
+    } else {
+      throw const ServerError('The server returned an unknown recording upload method.');
+    }
     return Reading.fromJson(_map(body), resolve: _client.resolve);
   }
 

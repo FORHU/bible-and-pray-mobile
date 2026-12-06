@@ -77,8 +77,10 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
           gap: 8,
           children: [
             Text(entry.title, style: AppText.h3),
-            const Text(
-              'Your original request will be shared again. Previous rounds and the people who prayed stay in History.',
+            Text(
+              entry.kind == RequestKind.voice
+                  ? 'Your recording has expired. This round shares your request title as text.'
+                  : 'Your original request will be shared again. Previous rounds and the people who prayed stay in History.',
               style: AppText.small,
             ),
           ],

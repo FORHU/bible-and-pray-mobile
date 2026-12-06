@@ -48,6 +48,7 @@ class BibleStore extends LoadableStore {
   final ReadChaptersStore reading;
 
   List<Edition> _editions = const [];
+  List<String> _languages = const [];
   String _version = defaultVersion;
   final _books = <String, List<Book>>{};
   bool _booksLoading = false;
@@ -66,6 +67,7 @@ class BibleStore extends LoadableStore {
     await reading.restore();
     final saved = await _preferences.readVersion();
     _editions = await _repository.fetchEditions();
+    _languages = List.unmodifiable(_editions.map((edition) => edition.language).toSet());
     _version = _pick(saved);
     final staff = _isStaff();
     // Future.wait rethrows the first failure as it is, so the screen can tell offline from broken.
@@ -118,10 +120,7 @@ class BibleStore extends LoadableStore {
   String get language => edition.language;
 
   /// Each language once, in the API's order.
-  List<String> get languages => [
-    for (final e in _editions)
-      if (_editions.indexWhere((x) => x.language == e.language) == _editions.indexOf(e)) e.language,
-  ];
+  List<String> get languages => _languages;
 
   List<Edition> editionsIn(String language) => [for (final e in _editions) if (e.language == language) e];
 
@@ -173,21 +172,20 @@ class BibleStore extends LoadableStore {
   /// The chosen translation's books, each with the chapters you read and your voiced verse in it.
   List<Book> get books {
     final list = _books[_version] ?? const <Book>[];
-    return [
-      for (final b in list)
-        b.copyWith(
-          chaptersRead: reading.chaptersIn(_version, b.id).where((c) => c <= b.chapters).length,
-          myVerse: switch (_liveIn(b.id)) {
-            final mine? => '${isolateDirection(b.name)} ${mine.chapter}:${mine.verse}',
-            null => null,
-          },
-        ),
-    ];
+    return [for (final book in list) _withReadingProgress(book)];
   }
 
+  Book _withReadingProgress(Book b) => b.copyWith(
+    chaptersRead: reading.chaptersIn(_version, b.id).where((c) => c <= b.chapters).length,
+    myVerse: switch (_liveIn(b.id)) {
+      final mine? => '${isolateDirection(b.name)} ${mine.chapter}:${mine.verse}',
+      null => null,
+    },
+  );
+
   Book? bookById(String id) {
-    for (final b in books) {
-      if (b.id == id) return b;
+    for (final b in _books[_version] ?? const <Book>[]) {
+      if (b.id == id) return _withReadingProgress(b);
     }
     return null;
   }
@@ -216,8 +214,8 @@ class BibleStore extends LoadableStore {
 
   /// The first book, in Bible order, you have not voiced a verse in yet.
   Book? get nextBookToRead {
-    for (final b in books) {
-      if (canRead(b.id)) return b;
+    for (final b in _books[_version] ?? const <Book>[]) {
+      if (canRead(b.id)) return _withReadingProgress(b);
     }
     return null;
   }
