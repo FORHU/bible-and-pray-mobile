@@ -13,10 +13,13 @@ import 'recording_file.dart';
 /// -50 dBFS is silence.
 double levelFromDbfs(double dbfs) => ((dbfs + 50) / 50).clamp(0.0, 1.0);
 
-enum AudioSourceKind { url, file }
+enum AudioSourceKind { url, file, asset }
 
-/// How to play [item]: from a URL (a voice-over, or a take on the web) or a file (a take on a
-/// phone). Null when it has no audio and is simulated.
+/// How to play [item]: from a URL (a voice-over, or a take on the web), a file (a take on a phone)
+/// or a bundled asset (an audible example). Null when it has no audio at all and is simulated.
+///
+/// The order matters. A real recording wins, so adding an asset to example data cannot change what
+/// already plays; the asset is a last resort, reached only by items that would otherwise be silent.
 (AudioSourceKind, String)? audioSourceOf(
   PlaybackItem item, {
   required bool web,
@@ -24,9 +27,13 @@ enum AudioSourceKind { url, file }
   final url = item.url;
   if (url != null) return (AudioSourceKind.url, url);
   final path = item.localPath;
-  if (path == null || path.isEmpty) return null;
-  if (web || path.startsWith('blob:')) return (AudioSourceKind.url, path);
-  return (AudioSourceKind.file, path);
+  if (path != null && path.isNotEmpty) {
+    if (web || path.startsWith('blob:')) return (AudioSourceKind.url, path);
+    return (AudioSourceKind.file, path);
+  }
+  final asset = item.assetPath;
+  if (asset != null && asset.isNotEmpty) return (AudioSourceKind.asset, asset);
+  return null;
 }
 
 /// Authenticated audio is fetched through [ApiClient] because audioplayers' [UrlSource] does not
@@ -77,6 +84,9 @@ class DevicePlaybackEngine implements PlaybackEngine {
           apiClient: apiClient,
         ),
         (AudioSourceKind.file, final path) => DeviceFileSource(path),
+        // audioplayers resolves this against its own 'assets/' prefix, so the stored path leaves
+        // that folder out: 'audio/sample-prayer.wav' is the asset 'assets/audio/sample-prayer.wav'.
+        (AudioSourceKind.asset, final path) => AssetSource(path),
       };
       await _player.play(playerSource);
       onStarted?.call();

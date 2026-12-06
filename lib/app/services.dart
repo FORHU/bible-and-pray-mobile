@@ -28,6 +28,20 @@ import '../shared/components/toast.dart';
 import 'api/api_client.dart';
 import 'api/api_config.dart';
 
+/// Build-time switch for the hybrid browser demo:
+/// `flutter run -d chrome --dart-define=BIBLE_N_PRAYER_DEMO=true`.
+///
+/// Deliberately not [Services.mock]: accounts, the Bible and the library stay on the real API and
+/// `isMockMode` stays false, so the example/staff sign-in shortcut on the welcome screen stays
+/// hidden and the Bible keeps serving real scripture. Prayer is the one substitution, because the
+/// backend has no /v1/prayers routes yet and every Prayer call would answer 404.
+const bool kHybridDemo = bool.fromEnvironment('BIBLE_N_PRAYER_DEMO');
+
+/// Which Prayer implementation a mode uses. A plain function so the choice can be asserted on its
+/// own, without building the platform-backed stores that [Services] wires around it.
+PrayerRepository selectPrayerRepository({required bool demo, required ApiClient client}) =>
+    demo ? MockPrayerRepository() : ApiPrayerRepository(client);
+
 /// The composition root: the one place that decides which implementations the app uses.
 ///
 /// To move a feature onto the real API, write `ApiXRepository implements XRepository` on the shared
@@ -121,11 +135,19 @@ class Services {
 
   /// The app as shipped: accounts, the Bible, offline books and Prayer Wall use [ApiConfig.baseUrl].
   /// Points remain example data.
-  factory Services.live() {
+  factory Services.live() => Services._api(demo: false);
+
+  /// The hybrid browser demo: real accounts, Bible and library, with Prayer on example data.
+  /// Identical to [Services.live] in every other respect, real signup, login and session handling
+  /// included. Chosen by [kHybridDemo] in main().
+  factory Services.demo() => Services._api(demo: true);
+
+  /// The API-backed app. [demo] swaps only the Prayer repository; see [selectPrayerRepository].
+  factory Services._api({required bool demo}) {
     final client = ApiClient(http.Client(), baseUrl: ApiConfig.baseUrl);
-    late final Services live;
+    late final Services instance;
     final playback = DevicePlaybackEngine(apiClient: client);
-    live = Services(
+    instance = Services(
       authRepository: ApiAuthRepository(client),
       tokenStore: SecureTokenStore(),
       bibleRepository: ApiBibleRepository(client),
@@ -133,13 +155,13 @@ class Services {
       offlineLibrary: createDeviceOfflineLibrary(),
       biblePreferences: DeviceBiblePreferences(),
       readChaptersJournal: DeviceReadChaptersJournal(),
-      prayerRepository: ApiPrayerRepository(client),
+      prayerRepository: selectPrayerRepository(demo: demo, client: client),
       pointsRepository: MockPointsRepository(),
       playback: playback,
       newRecorder: MicRecorder.new,
     );
-    client.tokens = live.session;
-    return live;
+    client.tokens = instance.session;
+    return instance;
   }
 
   final SessionStore session;

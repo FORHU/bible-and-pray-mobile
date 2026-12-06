@@ -6,13 +6,14 @@ import '../../features/auth/views/welcome_view.dart';
 import '../../features/bible/views/book_view.dart';
 import '../../features/bible/views/books_view.dart';
 import '../../features/bible/views/chapter_view.dart';
+import '../../features/circles/views/circles_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/points/views/points_view.dart';
 import '../../features/prayers/views/prayers_view.dart';
 import '../shell/app_shell.dart';
 import '../views/loading_view.dart';
 
-/// `/loading` while a saved session is checked, `/welcome` until signed in; then the four tabs
+/// `/loading` while a saved session is checked, `/welcome` until signed in; then the five tabs
 /// inside the shell. A book opens at `/bible/genesis` and a chapter at `/bible/genesis/1`, over the
 /// Bible tab so the bottom bar stays. `?version=de-tkw` opens a downloaded copy while offline.
 GoRouter buildRouter(SessionStore session) {
@@ -68,6 +69,10 @@ GoRouter buildRouter(SessionStore session) {
           GoRoute(
             path: '/prayers',
             pageBuilder: (context, state) => const NoTransitionPage(child: PrayersView()),
+          ),
+          GoRoute(
+            path: '/circles',
+            pageBuilder: (context, state) => const NoTransitionPage(child: CirclesView()),
           ),
           GoRoute(
             path: '/points',

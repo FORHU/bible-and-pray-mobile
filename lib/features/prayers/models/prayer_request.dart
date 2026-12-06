@@ -12,6 +12,7 @@ class VoicePrayer {
     this.name,
     this.city,
     this.audioUrl,
+    this.audioAsset,
   });
 
   final String personId;
@@ -20,7 +21,12 @@ class VoicePrayer {
   final String? city;
   final String? audioUrl;
 
-  /// What the prayer says (the simulated audio reads this).
+  /// A clip bundled with the app, for example data that should actually be audible. Relative to the
+  /// `assets/` folder. Only example prayers set it; prayers from the API carry an [audioUrl].
+  final String? audioAsset;
+
+  /// What the prayer says. With no [audioUrl] or [audioAsset] the simulated engine reads this to
+  /// decide how long to "play"; where there is audio, it is the caption for what you hear.
   final String transcript;
 }
 

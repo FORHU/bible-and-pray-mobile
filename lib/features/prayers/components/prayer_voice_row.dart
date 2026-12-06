@@ -25,6 +25,9 @@ PlaybackItem prayerPlayback(
     text: voice.transcript,
     voice: person == null ? 0 : mockPeople.indexOf(person),
     url: audioUrl,
+    // Example prayers have no URL; the bundled clip is what makes one of them audible. A real
+    // recording still wins in audioSourceOf, so this cannot shadow audio from the API.
+    assetPath: voice.audioAsset,
     requiresAuthentication: audioUrl != null,
     onStarted: onStarted,
   );
@@ -82,7 +85,10 @@ class PrayerVoiceRow extends StatelessWidget {
     final person = _mockPerson(voice.personId);
     final name = voice.name ?? person?.name ?? 'Prayer partner';
     final audioUrl = _usablePrayerAudioUrl(voice.audioUrl);
-    if (audioUrl == null && !services.prayers.simulatesMissingRequestAudio) {
+    // Playable means a URL or a bundled clip. Without either, a repository that does not simulate
+    // missing audio says so plainly rather than offering a play button that would do nothing.
+    final playable = audioUrl != null || voice.audioAsset != null;
+    if (!playable && !services.prayers.simulatesMissingRequestAudio) {
       return Container(
         key: Key('prayer-audio-unavailable-$playKey'),
         padding: compact

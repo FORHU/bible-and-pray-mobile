@@ -294,4 +294,15 @@ void main() {
     expect(votd.verse.reference, 'Psalms 23:1');
     expect(votd.reading!.readerName, 'Reader 1');
   });
+
+  test('the church race reports nothing rather than invented standings', () async {
+    // There is no church-race route on the backend. This used to answer with
+    // MockBibleData.churchRace, so Home drew example congregations and verse counts as though the
+    // server had sent them. Empty means unavailable, and ChurchRacePanel then leaves itself out.
+    serve({});
+
+    expect(await repo.fetchChurchRace(), isEmpty);
+    // And it invents no request either: nothing was asked of the API.
+    expect(sent, isEmpty);
+  });
 }

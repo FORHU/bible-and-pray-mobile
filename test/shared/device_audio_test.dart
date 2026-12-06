@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:biblenprayer/app/api/api_client.dart';
 import 'package:biblenprayer/app/api/api_exception.dart';
+import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/shared/audio/device_audio.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -239,6 +241,136 @@ void main() {
       await bodyController.close();
     });
   });
+
+  group('bundled asset audio', () {
+    const sample = PlaybackItem(
+      key: 'k',
+      label: 'Prayer from Maria Santos',
+      subtitle: 'Healing',
+      text: 'Heavenly Father',
+      assetPath: 'audio/sample-prayer.wav',
+    );
+
+    test('an example with a bundled clip plays from the asset, on a phone and on the web', () {
+      expect(audioSourceOf(sample, web: false), (AudioSourceKind.asset, 'audio/sample-prayer.wav'));
+      expect(audioSourceOf(sample, web: true), (AudioSourceKind.asset, 'audio/sample-prayer.wav'));
+    });
+
+    test('a real recording still wins over a bundled clip', () {
+      // The asset is a last resort. Adding one to example data must not shadow API or device audio.
+      const streamed = PlaybackItem(
+        key: 'k',
+        label: 'l',
+        subtitle: '',
+        text: 't',
+        url: 'https://api.example/api/v1/prayers/responses/1/audio',
+        assetPath: 'audio/sample-prayer.wav',
+      );
+      expect(audioSourceOf(streamed, web: true), (
+        AudioSourceKind.url,
+        'https://api.example/api/v1/prayers/responses/1/audio',
+      ));
+
+      const take = PlaybackItem(
+        key: 'k',
+        label: 'l',
+        subtitle: '',
+        text: 't',
+        localPath: '/data/tmp/verse.wav',
+        assetPath: 'audio/sample-prayer.wav',
+      );
+      expect(audioSourceOf(take, web: false), (AudioSourceKind.file, '/data/tmp/verse.wav'));
+    });
+
+    test('an empty asset path is simulated rather than played', () {
+      const empty = PlaybackItem(key: 'k', label: 'l', subtitle: '', text: 't', assetPath: '');
+      expect(audioSourceOf(empty, web: false), isNull);
+    });
+
+    test('the sample prayer is a real WAV file, bundled and declared in pubspec.yaml', () {
+      const path = MockPrayerRepository.samplePrayerAsset;
+      // audioplayers resolves an AssetSource against its own 'assets/' prefix, so the stored path
+      // leaves that folder out and the bundled file sits at assets/<path>.
+      expect(AssetSource(path).path, path);
+
+      final file = File('assets/$path');
+      expect(file.existsSync(), isTrue, reason: 'assets/$path is not in the repository');
+      final head = file.readAsBytesSync().sublist(0, 12);
+      expect(utf8.decode(head.sublist(0, 4)), 'RIFF', reason: 'not a RIFF container');
+      expect(utf8.decode(head.sublist(8, 12)), 'WAVE', reason: 'not WAVE audio');
+      expect(file.lengthSync(), greaterThan(44), reason: 'a header with no audio in it');
+
+      expect(File('pubspec.yaml').readAsStringSync(), contains('assets/$path'));
+    });
+
+    test('example prayers keep both paths: one is audible, the rest stay simulated', () async {
+      final wall = await MockPrayerRepository(
+        latency: Duration.zero,
+      ).fetchWall(const PrayerWallFilters());
+      final voices = [for (final request in wall.items) ...request.voices];
+
+      expect(voices, isNotEmpty);
+      expect(
+        voices.where((v) => v.audioAsset != null),
+        isNotEmpty,
+        reason: 'no example prayer would be audible',
+      );
+      expect(
+        voices.where((v) => v.audioAsset == null),
+        isNotEmpty,
+        reason: 'the simulated path is meant to stay in use',
+      );
+      // Every clip points at the one bundled file, and its caption is what the clip says.
+      for (final voice in voices.where((v) => v.audioAsset != null)) {
+        expect(voice.audioAsset, MockPrayerRepository.samplePrayerAsset);
+        expect(voice.transcript, MockPrayerRepository.samplePrayerTranscript);
+      }
+    });
+  });
+
+  group('the device engine', () {
+    // testWidgets, not test: DevicePlaybackEngine opens an audioplayers channel that only a widget
+    // test's binding absorbs. Nothing in this test reaches the player, which is the point.
+    testWidgets('an item with no audio plays on the simulated fallback, and stop ends it', (
+      tester,
+    ) async {
+      final fallback = _CountingEngine();
+      final engine = DevicePlaybackEngine(fallback: fallback);
+      const silent = PlaybackItem(key: 'k', label: 'l', subtitle: '', text: 't');
+
+      var started = false;
+      final playing = engine.play(silent, onStarted: () => started = true);
+
+      expect(fallback.played.single.key, 'k');
+      expect(started, isTrue);
+
+      engine.stop();
+      await playing; // completes rather than leaving the queue hanging
+      expect(fallback.stopped, greaterThanOrEqualTo(1));
+    });
+  });
+}
+
+/// A stand-in fallback engine that records what it was asked to do.
+class _CountingEngine implements PlaybackEngine {
+  final played = <PlaybackItem>[];
+  int stopped = 0;
+  Completer<void>? _done;
+
+  @override
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) {
+    played.add(item);
+    onStarted?.call();
+    return (_done = Completer<void>()).future;
+  }
+
+  @override
+  void stop() {
+    stopped++;
+    final done = _done;
+    _done = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
 }
 
 class _TestTokens implements TokenAccess {

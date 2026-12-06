@@ -115,6 +115,10 @@ class ChurchRacePanel extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final race = services.bible.churchRace;
+    // Empty means the API has no church race to give (see ApiBibleRepository.fetchChurchRace).
+    // Leave the panel out rather than draw a titled, empty board that reads like a loading bug.
+    // Mock mode still supplies standings, so the race keeps appearing there.
+    if (race.isEmpty) return const SizedBox.shrink();
     return Panel(
       children: [
         const SectionHeader('Church race', trailing: Text('This month', style: AppText.small)),

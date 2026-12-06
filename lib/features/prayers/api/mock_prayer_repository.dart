@@ -32,6 +32,22 @@ class MockPrayerRepository implements PrayerRepository {
     return value();
   }
 
+  /// The one example prayer you can actually hear: a short clip synthesised for this project and
+  /// bundled as `assets/audio/sample-prayer.wav`. Without it every example prayer is transcript-only
+  /// and plays on SimulatedPlaybackEngine, which moves the waveform but makes no sound. Given to the
+  /// first voice of each request, so there is always one audible prayer to demonstrate; the rest stay
+  /// simulated, which keeps that path in use. The path is relative to audioplayers' `assets/` prefix.
+  static const samplePrayerAsset = 'audio/sample-prayer.wav';
+
+  /// The words in [samplePrayerAsset], so the caption matches what is heard.
+  static const samplePrayerTranscript =
+      'Heavenly Father, thank You for the gift of this day. Please guide our steps, give us '
+      'patience, and help us care for one another. May Your peace be with everyone who needs '
+      'comfort today. Amen.';
+
+  /// How long [samplePrayerAsset] runs, so the duration on screen matches the clip.
+  static const samplePrayerSeconds = 17;
+
   static const _prayerTexts = [
     'Lord Jesus, I lift up this little one to you. Touch her body and give her parents your peace tonight. Amen.',
     'Father, you are the great physician. Bring healing and strength, and let this family feel how loved they are. In Jesus name.',
@@ -98,8 +114,9 @@ class MockPrayerRepository implements PrayerRepository {
       for (var k = 0; k < prayers.length; k++)
         VoicePrayer(
           personId: mockPeople[prayers[k]].id,
-          seconds: 15 + k * 2,
-          transcript: _prayerTexts[(k + prayers[k]) % _prayerTexts.length],
+          seconds: k == 0 ? samplePrayerSeconds : 15 + k * 2,
+          transcript: k == 0 ? samplePrayerTranscript : _prayerTexts[(k + prayers[k]) % _prayerTexts.length],
+          audioAsset: k == 0 ? samplePrayerAsset : null,
         ),
     ],
     requestSeconds: 12 + title.length % 15,
@@ -131,8 +148,9 @@ class MockPrayerRepository implements PrayerRepository {
       for (var i = 0; i < people.length && i < count && i < 8; i++)
         VoicePrayer(
           personId: mockPeople[people[i]].id,
-          seconds: 14 + (i * 3) % 7,
-          transcript: _prayerTexts[(i + title.length) % _prayerTexts.length],
+          seconds: i == 0 ? samplePrayerSeconds : 14 + (i * 3) % 7,
+          transcript: i == 0 ? samplePrayerTranscript : _prayerTexts[(i + title.length) % _prayerTexts.length],
+          audioAsset: i == 0 ? samplePrayerAsset : null,
         ),
     ],
   );

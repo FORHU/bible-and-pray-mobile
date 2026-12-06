@@ -10,6 +10,7 @@ class PlaybackItem {
     this.voice = 0,
     this.url,
     this.localPath,
+    this.assetPath,
     this.requiresAuthentication = false,
     this.onStarted,
   });
@@ -30,6 +31,11 @@ class PlaybackItem {
 
   /// A recording on this device (your take before upload): a file path, or a `blob:` URL on the web.
   final String? localPath;
+
+  /// A clip bundled with the app, relative to the `assets/` folder, e.g. `audio/sample-prayer.wav`.
+  /// Lets example data be genuinely audible without pretending to have come from the API. Plays the
+  /// same way on the web and on a phone, which an asset path passed off as a URL would not.
+  final String? assetPath;
 
   /// Whether URL audio must be fetched with the signed-in API session.
   final bool requiresAuthentication;
