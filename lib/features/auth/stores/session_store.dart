@@ -202,8 +202,9 @@ class SessionStore extends ChangeNotifier implements TokenAccess {
     String? country,
     String? church,
   }) async {
-    if (_account == null)
+    if (_account == null) {
       throw const Unauthorized('Sign in to edit your profile.');
+    }
     _account = await _auth.updateProfile(
       displayName: displayName,
       city: city,

@@ -262,8 +262,9 @@ class PrayerStore extends LoadableStore {
       _wallPage = result.page;
       _wallPageSize = result.pageSize;
     } catch (_) {
-      if (revision == _accountRevision && token == _wallRequestToken)
+      if (revision == _accountRevision && token == _wallRequestToken) {
         _wallError = 'Could not load more requests. Try again.';
+      }
     } finally {
       if (revision == _accountRevision && token == _wallRequestToken) {
         _loadingMore = false;
@@ -426,8 +427,9 @@ class PrayerStore extends LoadableStore {
     if (voiceIndex < 0 || voiceIndex >= request.voices.length) return;
     final available = _availableNewPrayerIds[requestId];
     if (available == null ||
-        !available.remove(request.voices[voiceIndex].personId))
+        !available.remove(request.voices[voiceIndex].personId)) {
       return;
+    }
     _heardVoices.add((requestId, request.voices[voiceIndex].personId));
     _updateMine(requestId, (m) => m.copyWith(newCount: available.length));
   }
@@ -782,13 +784,14 @@ class PrayerStore extends LoadableStore {
   /// Everyone who prayed for one of your requests (open or past), in all its rounds.
   GiftTarget giftTarget(String requestId) {
     for (final m in _mine) {
-      if (m.id == requestId)
+      if (m.id == requestId) {
         return GiftTarget(
           id: m.id,
           title: m.title,
           people: m.prayedCount,
           rounds: 1,
         );
+      }
     }
     final h = historyById(requestId);
     return GiftTarget(

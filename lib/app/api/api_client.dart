@@ -296,8 +296,9 @@ class ApiClient {
     }
     try {
       final streamed = await _http.send(request).timeout(limit);
-      if (onProgress == null)
+      if (onProgress == null) {
         return await http.Response.fromStream(streamed).timeout(limit);
+      }
       return await _collect(streamed, onProgress).timeout(limit);
     } on TimeoutException {
       throw const NetworkError('The server took too long to answer.');
@@ -366,8 +367,9 @@ class ApiClient {
     final body = <int>[];
     await for (final chunk in streamed.stream) {
       body.addAll(chunk);
-      if (total != null && total > 0)
+      if (total != null && total > 0) {
         onProgress((body.length / total).clamp(0.0, 1.0));
+      }
     }
     onProgress(1);
     return http.Response.bytes(
@@ -385,8 +387,9 @@ class ApiClient {
     try {
       decoded = jsonDecode(utf8.decode(response.bodyBytes));
       message = decoded is Map<String, dynamic> ? decoded['message'] : decoded;
-      if (decoded is Map<String, dynamic> && decoded['code'] is String)
+      if (decoded is Map<String, dynamic> && decoded['code'] is String) {
         code = decoded['code'] as String;
+      }
     } on FormatException {
       message = null;
     }
