@@ -42,11 +42,12 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
       );
       if (mounted) setState(() => _posted = true);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error =
               'Could not post this round. Check your connection and try again.',
         );
+      }
     } finally {
       if (mounted) setState(() => _posting = false);
     }

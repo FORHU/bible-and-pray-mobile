@@ -157,7 +157,7 @@ class ApiPrayerRepository implements PrayerRepository {
       RequestKind.voice => await _client.postBytes(
         '/v1/prayers/requests/voice?${Uri(queryParameters: {
           'title': title,
-          if (category != null) 'category': category,
+          'category': ?category,
           'anonymous': '$anonymous',
         }).query}',
         await _audio(clip),

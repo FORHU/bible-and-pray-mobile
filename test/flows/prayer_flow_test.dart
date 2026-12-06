@@ -11,9 +11,8 @@ import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' as ui show ExpansionTile;
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
@@ -232,7 +231,7 @@ void main() {
     expect(find.text('Prayer history'), findsOneWidget);
     expect(find.text('Healing for my 6-year-old daughter'), findsOneWidget);
     final round = find.byKey(const Key('history-round-m1-1'));
-    expect(tester.widget<ui.ExpansionTile>(round).initiallyExpanded, isTrue);
+    expect(tester.widget<ExpansionTile>(round).initiallyExpanded, isTrue);
     final loveGift = find.text('Love gift').first;
     await tester.ensureVisible(loveGift);
     await tester.pump();

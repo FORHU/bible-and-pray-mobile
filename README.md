@@ -125,6 +125,24 @@ The Prayer Wall's `new` prayer count is a temporary, session-local approximation
 returned by the API. It clears an individual indication only after playback starts and is not
 persisted as read/unread state.
 
+## Android internal testing
+
+GitHub Actions runs Flutter analysis and tests on pull requests and pushes to `staging` and `main`.
+Once the workflows are on `main`, open **Actions → Deploy to Play internal testing → Run workflow** and choose `main`.
+The build produces a signed AAB for `com.forhu.biblenprayer`, assigns a new version code, and verifies the package and upload certificate. The publish job checks the artifact checksum and uploads the same bundle to the internal track.
+
+Configure these GitHub environment settings for this app:
+
+| Environment | Kind | Name | Value |
+| --- | --- | --- | --- |
+| `android-signing` | Secret | `ANDROID_KEYSTORE_BASE64` | Base64 encoding of the binary upload keystore |
+| `android-signing` | Secrets | `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD` | The passwords and alias from your local `android/key.properties` |
+| `android-signing` | Variable | `ANDROID_UPLOAD_CERT_SHA256` | Upload certificate SHA-256 fingerprint in uppercase hex without colons |
+| `android-signing` | Variable | `API_BASE_URL` | Optional full HTTPS URL ending in `/api`. Until set, the Android build uses the emulator endpoint. |
+| `play-internal` | Secret | `PLAY_SERVICE_ACCOUNT_JSON` | Google Play publisher service account JSON with internal release access for this package |
+
+For a new Play app, complete its initial setup and first bundle upload in Play Console before using automated publishing.
+
 ## Before launch
 
 - Each language needs a translation we may use, with clean verses. Eight pass; most other

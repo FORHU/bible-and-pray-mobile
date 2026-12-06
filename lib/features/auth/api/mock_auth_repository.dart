@@ -70,8 +70,9 @@ class MockAuthRepository implements AuthRepository {
   }) async {
     await _wait();
     final key = email.trim().toLowerCase();
-    if (_accounts.containsKey(key))
+    if (_accounts.containsKey(key)) {
       throw const Conflict('Email is already registered.');
+    }
     final name = displayName?.trim();
     final tokens = seed(
       email: key,
@@ -88,8 +89,9 @@ class MockAuthRepository implements AuthRepository {
   }) async {
     await _wait();
     final key = email.trim().toLowerCase();
-    if (_passwords[key] != password)
+    if (_passwords[key] != password) {
       throw const Unauthorized('Invalid email or password.');
+    }
     return AuthResult(
       account: _withoutRoles(_accounts[key]!),
       tokens: _issue(key),
@@ -112,8 +114,9 @@ class MockAuthRepository implements AuthRepository {
     refreshCalls++;
     await _wait();
     final email = _refreshOwners.remove(refreshToken);
-    if (email == null)
+    if (email == null) {
       throw const Unauthorized('Invalid or expired refresh token.');
+    }
     return _issue(email);
   }
 
