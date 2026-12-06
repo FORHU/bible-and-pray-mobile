@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
@@ -6,9 +8,10 @@ import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
+import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -23,6 +26,18 @@ Services _withTwoOpenRequests() => Services(
   prayerRepository: MockPrayerRepository(latency: Duration.zero, myRequestCount: 2),
   pointsRepository: MockPointsRepository(latency: Duration.zero),
   playback: SimulatedPlaybackEngine(),
+  newRecorder: SimulatedRecorder.new,
+);
+
+Services _withPrayerRepository(MockPrayerRepository prayers, {PlaybackEngine? playback}) => Services(
+  authRepository: MockAuthRepository(),
+  tokenStore: MemoryTokenStore(),
+  bibleRepository: MockBibleRepository(latency: Duration.zero),
+  libraryRepository: MockLibraryRepository(latency: Duration.zero),
+  offlineLibrary: MemoryOfflineLibrary(),
+  prayerRepository: prayers,
+  pointsRepository: MockPointsRepository(latency: Duration.zero),
+  playback: playback ?? SimulatedPlaybackEngine(),
   newRecorder: SimulatedRecorder.new,
 );
 
@@ -44,6 +59,28 @@ void main() {
     await tapText(tester, 'Done');
     expect(find.text('You prayed'), findsOneWidget);
     expect(find.text('24 / 100'), findsOneWidget);
+  });
+
+  testWidgets('prayer submission disables repeat taps while the request is in flight', (tester) async {
+    final repository = _InFlightPrayerRepository();
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'Healing for my 6-year-old daughter');
+    await recordFor(tester, const Duration(seconds: 5));
+
+    await tapText(tester, 'Send my prayer');
+    await tester.pump();
+    final sending = find.textContaining('Sending');
+    expect(sending, findsOneWidget);
+    await tester.ensureVisible(sending);
+    await tester.pump();
+    await tester.tap(sending);
+    await tester.pump();
+    expect(repository.submissionCount, 1);
+
+    repository.submission.complete();
+    await settle(tester);
+    expect(find.text('Prayer sent'), findsOneWidget);
   });
 
   testWidgets('written requests show their text on the wall', (tester) async {
@@ -86,9 +123,15 @@ void main() {
 
     await tapText(tester, 'Ask for prayer');
     expect(find.text('What can we pray for?'), findsOneWidget);
-    await tester.enterText(find.byType(EditableText).first, 'Healing for my mother');
+    await enterField(tester, 'new-request-title', 'Healing for my mother');
+    await enterField(tester, 'new-request-category', 'Health');
+    await tester.pump(const Duration(milliseconds: 300));
     await tapText(tester, 'Text');
-    await tester.enterText(find.byType(EditableText).last, 'She has surgery on Monday.');
+    await enterField(
+      tester,
+      'new-request-body',
+      'She has surgery on Monday.',
+    );
     await tester.pump();
     expect(find.text('26 / 400'), findsOneWidget);
 
@@ -120,8 +163,57 @@ void main() {
 
     await tapText(tester, 'Play 4 new prayers');
 
-    expect(services.prayers.newPrayerCount, 0);
+    expect(services.prayers.newPrayerCount, 3);
     expect(find.textContaining('Prayer from'), findsWidgets);
+    services.player.stop();
+  });
+
+  testWidgets('failed playback preserves the available prayer indication', (tester) async {
+    await startApp(
+      tester,
+      using: _withPrayerRepository(
+        MockPrayerRepository(latency: Duration.zero),
+        playback: _FailingPlaybackEngine(),
+      ),
+    );
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+
+    await tapText(tester, 'Play 4 new prayers');
+    await settle(tester);
+
+    expect(services.prayers.newPrayerCount, 4);
+    expect(find.text('Play 4 new prayers'), findsOneWidget);
+    services.player.stop();
+  });
+
+  testWidgets('opening a request does not clear available prayer indications', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+    expect(services.prayers.newPrayerCount, 4);
+
+    await tapText(tester, 'Healing for my 6-year-old daughter');
+
+    expect(services.prayers.newPrayerCount, 4);
+  });
+
+  testWidgets('successful playback start clears only the prayer that started', (tester) async {
+    await startApp(
+      tester,
+      using: _withPrayerRepository(
+        MockPrayerRepository(latency: Duration.zero),
+        playback: _StartedPlaybackEngine(),
+      ),
+    );
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+
+    await tapText(tester, 'Play 4 new prayers');
+    await tester.pump();
+
+    expect(services.prayers.newPrayerCount, 3);
+    expect(find.text('Play 3 new prayers'), findsOneWidget);
     services.player.stop();
   });
 
@@ -136,8 +228,16 @@ void main() {
 
     await tapText(tester, 'God answered');
     expect(find.text('Praise God! You can now send a love gift.'), findsOneWidget);
+    expect(find.text('2 of 3 open requests'), findsOneWidget);
+    expect(find.text('Healing for my 6-year-old daughter'), findsNothing);
 
-    await tapText(tester, 'Love gift');
+    await tapText(tester, 'History');
+    final loveGift = find.text('Love gift').last;
+    await tester.ensureVisible(loveGift);
+    await tester.pump();
+    await tester.tap(loveGift);
+    await settle(tester);
+    await settle(tester);
     expect(find.text('Thank the 23 people who prayed'), findsOneWidget);
     expect(find.text('13 points'), findsOneWidget);
 
@@ -146,7 +246,64 @@ void main() {
     expect(services.points.balance, 940);
 
     await tapText(tester, 'Done');
-    expect(find.text('Gift sent'), findsOneWidget);
+    expect(services.prayers.historyById('m1').gifted, isTrue);
+    expect(find.text('Gift sent'), findsWidgets);
+  });
+
+  testWidgets('For me reports when Mark as Answered fails', (tester) async {
+    final repository = _AnsweredFailureRepository();
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+    await tapText(tester, 'Healing for my 6-year-old daughter');
+    await tapText(tester, 'God answered');
+
+    expect(find.text('Could not update this request. Try again.'), findsOneWidget);
+    expect(services.prayers.myRequestById('m1').answered, isFalse);
+    expect(services.prayers.myRequests.map((request) => request.id), contains('m1'));
+    expect(services.prayers.canPost, isFalse);
+    await tapText(tester, 'God answered');
+    expect(repository.markAnsweredCount, 2);
+  });
+
+  testWidgets('History disables Mark as Answered while the request is pending', (tester) async {
+    final repository = _InFlightAnsweredRepository();
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+
+    final button = find.byKey(const Key('mark-answered-history-history-pending'));
+    await tester.tap(button);
+    await tester.pump();
+    expect(find.text('Marking'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pump();
+    expect(repository.markAnsweredCount, 1);
+
+    repository.markAnsweredCompleter.complete();
+    await settle(tester);
+    expect(find.text('Praise God! You can now send a love gift.'), findsOneWidget);
+  });
+
+  testWidgets('My Request disables Mark as Answered while the request is pending', (tester) async {
+    final repository = _InFlightAnsweredRepository();
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+    await tapText(tester, 'Healing for my 6-year-old daughter');
+
+    final button = find.byKey(const Key('mark-answered-mine-m1'));
+    await tester.tap(button);
+    await tester.pump();
+    expect(find.text('Marking'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pump();
+    expect(repository.markAnsweredCount, 1);
+
+    repository.markAnsweredCompleter.complete();
+    await settle(tester);
+    expect(find.text('Praise God! You can now send a love gift.'), findsOneWidget);
+    expect(find.text('Marking'), findsNothing);
   });
 
   testWidgets('Pray again reposts a past request as its next round', (tester) async {
@@ -171,6 +328,53 @@ void main() {
     expect(find.text('You · Davao, Philippines · round 4'), findsOneWidget);
   });
 
+  testWidgets('History shows retry and then an empty state', (tester) async {
+    final repository = _HistoryRetryRepository()..fail = true;
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+
+    expect(find.textContaining('Could not load prayer history'), findsOneWidget);
+    repository.fail = false;
+    await tapText(tester, 'Retry');
+    expect(find.text('No past requests yet'), findsOneWidget);
+  });
+
+  testWidgets('History loads the next API page on demand', (tester) async {
+    await startApp(tester, using: _withPrayerRepository(_PagedFlowHistoryRepository()));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+
+    expect(find.text('First history request'), findsOneWidget);
+    expect(find.text('Second history request'), findsNothing);
+    await tapText(tester, 'Load more history');
+    expect(find.text('Second history request'), findsOneWidget);
+    expect(find.text('Load more history'), findsNothing);
+  });
+
+  testWidgets('expired History rounds show names without playable audio controls', (tester) async {
+    await startApp(tester, using: _withPrayerRepository(_ExpiredHistoryRepository()));
+    expect(services.prayers.history, hasLength(1));
+    expect(services.prayers.history.single.rounds, hasLength(1));
+    expect(
+      services.prayers.history.single.rounds.single.status,
+      PrayerRoundStatus.expired,
+    );
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+    expect(find.text('Pray for our family'), findsOneWidget);
+    final round = find.byKey(const Key('history-round-history-expired-1'));
+    expect(round, findsOneWidget);
+    await tester.ensureVisible(round);
+    await tester.pump();
+    await tester.tap(round);
+    await settle(tester);
+
+    expect(find.text('Mia'), findsOneWidget);
+    expect(find.textContaining('Recording expired'), findsOneWidget);
+    expect(find.text('Play prayer from Mia'), findsNothing);
+  });
+
   testWidgets('a love gift for an answered past request thanks everyone who prayed', (tester) async {
     await startApp(tester);
     await tapKey(tester, 'nav-prayers');
@@ -186,4 +390,189 @@ void main() {
     expect(find.text('26 points'), findsOneWidget);
     expect(find.text('Send 1000 points'), findsOneWidget);
   });
+}
+
+
+class _HistoryRetryRepository extends MockPrayerRepository {
+  _HistoryRetryRepository() : super(latency: Duration.zero);
+
+  bool fail = false;
+
+  @override
+  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20}) async {
+    if (fail) throw StateError('History request failed');
+    return PrayerHistoryPage(items: const [], total: 0, page: page, pageSize: pageSize);
+  }
+}
+
+class _InFlightPrayerRepository extends MockPrayerRepository {
+  _InFlightPrayerRepository() : super(latency: Duration.zero);
+
+  final submission = Completer<void>();
+  int submissionCount = 0;
+
+  @override
+  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip}) {
+    submissionCount++;
+    return submission.future;
+  }
+}
+
+class _InFlightAnsweredRepository extends MockPrayerRepository {
+  _InFlightAnsweredRepository() : super(latency: Duration.zero);
+
+  final markAnsweredCompleter = Completer<void>();
+  int markAnsweredCount = 0;
+
+  @override
+  Future<void> markAnswered(String requestId) {
+    markAnsweredCount++;
+    return markAnsweredCompleter.future;
+  }
+
+  @override
+  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20}) async =>
+      PrayerHistoryPage(
+        items: const [
+          HistoryEntry(
+            id: 'history-pending',
+            title: 'Pending history request',
+            answered: false,
+            round: 1,
+            people: 0,
+            since: 'Dec 3',
+            lastPosted: 'Dec 3',
+            prayerIds: [],
+          ),
+        ],
+        total: 1,
+        page: page,
+        pageSize: pageSize,
+      );
+}
+
+class _AnsweredFailureRepository extends MockPrayerRepository {
+  _AnsweredFailureRepository() : super(latency: Duration.zero);
+
+  int markAnsweredCount = 0;
+
+  @override
+  Future<void> markAnswered(String requestId) async {
+    markAnsweredCount++;
+    throw StateError('Could not mark request answered');
+  }
+}
+
+class _FailingPlaybackEngine implements PlaybackEngine {
+  @override
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) async {
+    throw StateError('Audio unavailable');
+  }
+
+  @override
+  void stop() {}
+}
+
+class _StartedPlaybackEngine implements PlaybackEngine {
+  Completer<void>? _activePlayback;
+
+  @override
+  Future<void> play(PlaybackItem item, {void Function()? onStarted}) {
+    onStarted?.call();
+    final completion = Completer<void>();
+    _activePlayback = completion;
+    return completion.future;
+  }
+
+  @override
+  void stop() {
+    final activePlayback = _activePlayback;
+    _activePlayback = null;
+    if (activePlayback != null && !activePlayback.isCompleted) {
+      activePlayback.complete();
+    }
+  }
+}
+
+class _PagedFlowHistoryRepository extends MockPrayerRepository {
+  _PagedFlowHistoryRepository() : super(latency: Duration.zero);
+
+  static const _entries = [
+    HistoryEntry(
+      id: 'flow-history-1',
+      title: 'First history request',
+      answered: false,
+      round: 1,
+      people: 2,
+      since: 'Dec 1',
+      lastPosted: 'Dec 2',
+      prayerIds: [],
+    ),
+    HistoryEntry(
+      id: 'flow-history-2',
+      title: 'Second history request',
+      answered: false,
+      round: 1,
+      people: 3,
+      since: 'Dec 2',
+      lastPosted: 'Dec 3',
+      prayerIds: [],
+    ),
+  ];
+
+  @override
+  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20}) async =>
+      PrayerHistoryPage(
+        items: [_entries[page - 1]],
+        total: _entries.length,
+        page: page,
+        pageSize: 1,
+      );
+}
+
+class _ExpiredHistoryRepository extends MockPrayerRepository {
+  _ExpiredHistoryRepository() : super(latency: Duration.zero);
+
+  @override
+  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20}) async {
+    final now = DateTime.now();
+    return PrayerHistoryPage(
+      items: [
+        HistoryEntry(
+          id: 'history-expired',
+          title: 'Pray for our family',
+          answered: false,
+          round: 1,
+          people: 1,
+          since: 'Dec 2',
+          lastPosted: 'Dec 2',
+          prayerIds: const ['responder-1'],
+          rounds: [
+            HistoryRound(
+              id: 'round-expired',
+              roundNumber: 1,
+              startedAt: now.subtract(const Duration(days: 2)),
+              expiresAt: now.subtract(const Duration(days: 1)),
+              prayerCount: 1,
+              answeredAt: null,
+              status: PrayerRoundStatus.expired,
+              prayers: const [
+                VoicePrayer(
+                  personId: 'response-1',
+                  name: 'Mia',
+                  city: 'Cebu',
+                  seconds: 9,
+                  transcript: '',
+                  audioUrl: 'https://example.test/expired-audio',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+      total: 1,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
 }

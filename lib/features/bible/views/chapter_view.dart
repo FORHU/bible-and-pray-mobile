@@ -182,6 +182,7 @@ PlaybackItem verseItem(Verse verse, Reading reading) {
     text: verse.text,
     voice: reader.voice,
     url: reading.audioUrl,
+    requiresAuthentication: false,
   );
 }
 

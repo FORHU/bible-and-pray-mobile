@@ -65,6 +65,23 @@ void main() {
     expect(result, 'ok');
   });
 
+  test('PATCHes JSON bodies', () async {
+    late http.Request seen;
+    final client = ApiClient(
+      MockClient((request) async {
+        seen = request;
+        return reply(200, {'message': 'ok'});
+      }),
+      baseUrl: 'http://api.test/api',
+    );
+
+    final result = await client.patch('/v1/things/1', body: {'a': 1});
+
+    expect(seen.method, 'PATCH');
+    expect(jsonDecode(seen.body), {'a': 1});
+    expect(result, 'ok');
+  });
+
   test('maps error statuses to exceptions carrying the server message', () async {
     Future<Object?> call(int status) => ApiClient(
       MockClient((_) async => reply(status, {'message': 'nope $status'})),

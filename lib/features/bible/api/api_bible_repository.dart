@@ -8,7 +8,6 @@ import '../models/reading.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_repository.dart';
-import 'mock_bible_data.dart';
 
 export 'bible_repository.dart';
 
@@ -156,7 +155,12 @@ class ApiBibleRepository implements BibleRepository {
   static Set<int> _chapters(Map<String, dynamic> book) => {for (final c in book['chapters'] as List<dynamic>) c as int};
 
   @override
-  Future<List<ChurchStanding>> fetchChurchRace() async => MockBibleData.churchRace;
+  /// The backend has no church-race endpoint yet, so there is nothing real to report. This used
+  /// to answer with MockBibleData.churchRace, which put invented congregations and verse counts
+  /// on Home as though the server had sent them. An empty list means unavailable, and
+  /// ChurchRacePanel then leaves itself out rather than drawing an empty board. The example
+  /// standings stay in MockBibleData for MockBibleRepository, so mock mode still shows the race.
+  Future<List<ChurchStanding>> fetchChurchRace() async => const [];
 
   @override
   Future<ReportQueue> fetchReportQueue() async {

@@ -69,6 +69,12 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # One short sample prayer, so Prayer playback is audible in the browser demo. Example prayers
+  # otherwise carry only a transcript and a duration, which the simulated engine reads for timing.
+  # Generated locally with the built-in Windows voice; see assets/audio/README.md.
+  assets:
+    - assets/audio/sample-prayer.wav
+
   # Bundled so the app works offline and tests never reach for the network.
   # Both families are SIL Open Font License 1.1 (see assets/fonts/OFL-*.txt).
   fonts:

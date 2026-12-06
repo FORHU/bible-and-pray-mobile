@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
@@ -34,6 +35,8 @@ class RequestSheet extends StatefulWidget {
 class _RequestSheetState extends State<RequestSheet> {
   late final _recorder = RecorderController(maxSeconds: RequestSheet.maxSeconds, recorder: services.newRecorder());
   bool _sent = false;
+  bool _sending = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -42,8 +45,33 @@ class _RequestSheetState extends State<RequestSheet> {
   }
 
   Future<void> _send() async {
-    await services.prayers.pray(widget.requestId, _recorder.clip!.length);
-    if (mounted) setState(() => _sent = true);
+    if (_sending || _sent) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await services.prayers.pray(
+        widget.requestId,
+        _recorder.clip!.length,
+        clip: _recorder.clip,
+      );
+      if (mounted) setState(() => _sent = true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = switch (error.code) {
+          'already_prayed_today' => 'You have already prayed for this request today.',
+          'prayer_limit_reached' => 'This request reached 100 prayers. You can still listen.',
+          'request_expired' => 'This request has ended.',
+          _ => error.message,
+        };
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not send your prayer. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -56,15 +84,24 @@ class _RequestSheetState extends State<RequestSheet> {
             children: [
               SuccessView(
                 title: 'Prayer sent',
-                body:
-                    'Your voice is now in their inbox for 24 hours. Your name stays with their request, so if '
-                    'they send a love gift later, you get a share.',
+                body: 'Your voice is available to them until this request day ends, then the recording is deleted.',
               ),
             ],
           );
         }
         final prayers = services.prayers;
-        final request = prayers.requestById(widget.requestId);
+        final request = prayers.findRequestById(widget.requestId);
+        if (request == null) {
+          return const SheetBody(
+            children: [
+              SheetHeader(kicker: 'Prayer Wall', title: 'This request has ended'),
+              Text(
+                'The 24-hour prayer day is over. Its recordings are no longer available.',
+                style: AppText.muted,
+              ),
+            ],
+          );
+        }
         final full = request.isFull;
         final n = prayers.prayedCount(request);
         final voices = request.voices.take(RequestSheet.shownVoices).toList();
@@ -92,7 +129,7 @@ class _RequestSheetState extends State<RequestSheet> {
             ),
             if (full)
               const SizedBox.shrink()
-            else if (prayers.hasPrayed(request.id))
+            else if (prayers.hasPrayed(request.id) && !_sending)
               const SuccessView(
                 title: 'You prayed',
                 body: 'Your 20-second prayer was delivered. They will hear your voice.',
@@ -102,15 +139,19 @@ class _RequestSheetState extends State<RequestSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: gapped([
                   const Text('Pray for them', style: AppText.h2),
+                  if (_error != null)
+                    Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
                   RecorderPanel(
                     controller: _recorder,
                     label: 'Speak a short prayer',
                     playbackText: 'Lord, please be with them today. Amen.',
                   ),
                   AppButton(
-                    label: 'Send my prayer',
+                    label: _sending ? 'Sending…' : 'Send my prayer',
                     expand: true,
-                    onPressed: _recorder.phase == RecorderPhase.done && _recorder.clip != null ? _send : null,
+                    onPressed: !_sending && _recorder.phase == RecorderPhase.done && _recorder.clip != null
+                        ? _send
+                        : null,
                   ),
                 ], 12),
               ),

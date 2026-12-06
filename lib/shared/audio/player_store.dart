@@ -16,13 +16,17 @@ class PlayerStore extends ChangeNotifier {
 
   final PlaybackEngine _engine;
   NowPlaying? _current;
+  String? _loadingKey;
+  String? _errorKey;
 
   /// Bumped on every new queue or stop, so a replaced queue stops advancing.
   int _token = 0;
 
   NowPlaying? get current => _current;
 
-  bool isPlaying(String key) => _current?.item.key == key;
+  bool isPlaying(String key) => _current?.item.key == key && _loadingKey != key && _errorKey != key;
+  bool isLoading(String key) => _loadingKey == key;
+  bool hasError(String key) => _errorKey == key;
 
   Future<void> play(PlaybackItem item) => playQueue([item]);
 
@@ -30,14 +34,33 @@ class PlayerStore extends ChangeNotifier {
   Future<void> playQueue(List<PlaybackItem> items) async {
     final token = ++_token;
     _engine.stop();
+    _errorKey = null;
     for (var i = 0; i < items.length; i++) {
       if (token != _token) return;
-      _current = NowPlaying(item: items[i], index: i, count: items.length);
+      final item = items[i];
+      _current = NowPlaying(item: item, index: i, count: items.length);
+      _loadingKey = item.key;
       notifyListeners();
-      await _engine.play(items[i]);
+      try {
+        await _engine.play(item, onStarted: () {
+          if (token != _token || _loadingKey != item.key) return;
+          _loadingKey = null;
+          item.onStarted?.call();
+          notifyListeners();
+        });
+      } catch (_) {
+        if (token == _token) {
+          _loadingKey = null;
+          _errorKey = item.key;
+          notifyListeners();
+        }
+        return;
+      }
     }
     if (token == _token) {
       _current = null;
+      _loadingKey = null;
+      _errorKey = null;
       notifyListeners();
     }
   }
@@ -45,8 +68,10 @@ class PlayerStore extends ChangeNotifier {
   void stop() {
     _token++;
     _engine.stop();
-    if (_current != null) {
+    if (_current != null || _loadingKey != null || _errorKey != null) {
       _current = null;
+      _loadingKey = null;
+      _errorKey = null;
       notifyListeners();
     }
   }

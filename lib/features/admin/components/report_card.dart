@@ -31,6 +31,7 @@ class ReportCard extends StatelessWidget {
         text: 'This is a stand-in for the reported recording of ${item.reference}.',
         voice: _reader.voice,
         url: item.audioUrl,
+        requiresAuthentication: false,
       ),
     );
   }

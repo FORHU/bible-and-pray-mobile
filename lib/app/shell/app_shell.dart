@@ -8,13 +8,27 @@ import '../services.dart';
 import '../theme/app_colors.dart';
 import 'now_playing_bar.dart';
 
-/// The frame around the four tabs: the page, the now-playing bar floating above the bottom bar,
+/// The frame around the five tabs: the page, the now-playing bar floating above the bottom bar,
 /// and the bottom bar itself.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.location, required this.child});
 
   final String location;
   final Widget child;
+
+  /// The bottom bar, in order. Home, Bible and Prayers first, then Circles beside Prayers, with
+  /// Points last, as in the V3 prototype's own tab bar. Public so the order can be asserted
+  /// without reaching into the widget tree.
+  static const tabs = [
+    ('/home', 'Home', LucideIcons.house),
+    ('/bible', 'Bible', LucideIcons.bookOpen),
+    ('/prayers', 'Prayers', LucideIcons.heart),
+    ('/circles', 'Circles', LucideIcons.users),
+    ('/points', 'Points', LucideIcons.circleDollarSign),
+  ];
+
+  static List<String> get tabOrder => [for (final (_, label, _) in tabs) label];
+  static List<String> get tabPaths => [for (final (path, _, _) in tabs) path];
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -48,13 +62,6 @@ class _TabBar extends StatelessWidget {
 
   final String location;
 
-  static const _tabs = [
-    ('/home', 'Home', LucideIcons.house),
-    ('/bible', 'Bible', LucideIcons.bookOpen),
-    ('/prayers', 'Prayers', LucideIcons.heart),
-    ('/points', 'Points', LucideIcons.circleDollarSign),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
@@ -68,7 +75,7 @@ class _TabBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
           child: Row(
             children: [
-              for (final (path, label, icon) in _tabs)
+              for (final (path, label, icon) in AppShell.tabs)
                 Expanded(
                   child: _TabButton(
                     label: label,
