@@ -60,7 +60,7 @@ class RequestBody extends StatelessWidget {
     final loading = services.player.isLoading(key);
     final failed = services.player.hasError(key);
     return VoiceRow(
-      title: 'Their request',
+      title: request.isMine ? 'Your request' : 'Their request',
       subtitle: failed
           ? 'Could not play - tap to retry'
           : loading

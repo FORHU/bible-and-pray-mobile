@@ -37,7 +37,11 @@ class HistorySection extends StatelessWidget {
     }
 
     final prayers = services.prayers;
-    final history = prayers.history;
+    final entries = prayers.history;
+    final history = [
+      ...entries.where((entry) => entry.id == prayers.answeredRequestId),
+      ...entries.where((entry) => entry.id != prayers.answeredRequestId),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
@@ -63,7 +67,7 @@ class HistorySection extends StatelessWidget {
             ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: gapped([for (final h in history) _HistoryCard(entry: h)], 10),
+            children: gapped([for (final h in history) _HistoryCard(key: ValueKey(h.id), entry: h)], 10),
           ),
           if (prayers.hasMoreHistory || prayers.loadingMoreHistory)
             AppButton(
@@ -146,7 +150,7 @@ class _HistoryLoadError extends StatelessWidget {
 }
 
 class _HistoryCard extends StatefulWidget {
-  const _HistoryCard({required this.entry});
+  const _HistoryCard({super.key, required this.entry});
 
   final HistoryEntry entry;
 
@@ -303,18 +307,19 @@ class _HistoryRoundTile extends StatelessWidget {
       PrayerRoundStatus.answered => 'God answered',
       PrayerRoundStatus.expired => 'Expired',
     };
-    final prayers = round.prayers.take(8).toList();
+    final prayers = round.prayers;
     return Material(
       color: AppColors.card,
       child: ExpansionTile(
         key: Key('history-round-${request.id}-${round.roundNumber}'),
+        initiallyExpanded: request.id == services.prayers.answeredRequestId && round.roundNumber == request.round,
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 12),
         title: Text('Round ${round.roundNumber}', style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text('$status · ${formatCount(round.prayerCount)} prayers'),
         children: [
           for (var i = 0; i < prayers.length; i++)
-            if (round.canPlayAudio && prayers[i].audioUrl != null)
+            if ((prayers[i].audioExpiresAt?.isAfter(DateTime.now()) ?? round.canPlayAudio) && prayers[i].audioUrl != null)
               PrayerVoiceRow(
                 voice: prayers[i],
                 playKey: 'history-${request.id}-${round.id}-$i',

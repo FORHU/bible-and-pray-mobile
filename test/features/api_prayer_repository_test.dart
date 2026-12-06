@@ -98,6 +98,7 @@ void main() {
 
     final mine = await repository.fetchMyRequests();
 
+    expect(calls.every((call) => call.url.queryParameters['activeOnly'] == 'true'), isTrue);
     expect(calls.map((call) => call.url.path), ['/v1/prayers/mine', '/v1/prayers/mine']);
     expect(calls.map((call) => call.url.queryParameters['page']), ['1', '2']);
     expect(calls.every((call) => call.url.queryParameters['pageSize'] == '50'), isTrue);
@@ -173,7 +174,7 @@ void main() {
     expect(calls.first.url.path, '/v1/prayers/requests/request-1/answered');
     expect(calls.last.method, 'POST');
     expect(calls.last.url.path, '/v1/prayers/requests/request-1/rounds');
-    expect(jsonDecode(calls.last.body), {'roundNumber': 4});
+    expect(jsonDecode(calls.last.body), isEmpty);
     expect(next.title, 'Help with work');
     expect(next.round, 4);
     expect(next.roundId, 'round-4');
@@ -284,10 +285,11 @@ void main() {
       read: () async => Uint8List.fromList([1, 2, 3, 4]),
     );
 
-    await repository.sendPrayer('request-1', clip.length, clip: clip);
+    await repository.sendPrayer('request-1', clip.length, roundId: 'round-1', clip: clip);
 
     expect(sent.method, 'POST');
     expect(sent.url.path, '/v1/prayers/requests/request-1/prayers');
+    expect(sent.url.queryParameters['roundId'], 'round-1');
     expect(sent.headers['content-type'], 'audio/wav');
     expect(sent.bodyBytes, [1, 2, 3, 4]);
   });

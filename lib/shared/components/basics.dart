@@ -436,16 +436,17 @@ class CircleIconButton extends StatelessWidget {
 
 /// The round espresso play button on voice rows.
 class PlayButton extends StatelessWidget {
-  const PlayButton({super.key, required this.onPressed, required this.semanticLabel, this.size = 40});
+  const PlayButton({super.key, required this.onPressed, required this.semanticLabel, this.size = 40, this.showStop = false});
 
   final VoidCallback onPressed;
   final String semanticLabel;
   final double size;
+  final bool showStop;
 
   @override
   Widget build(BuildContext context) {
     return CircleIconButton(
-      icon: Icons.play_arrow_rounded,
+      icon: showStop ? Icons.stop_rounded : Icons.play_arrow_rounded,
       size: size,
       iconSize: size * .55,
       onPressed: onPressed,

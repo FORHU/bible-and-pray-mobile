@@ -16,6 +16,18 @@ void main() {
   });
 
   group('the wall', () {
+    test('opening For me refreshes only the current requests', () async {
+      final repository = _AccountScopedPrayerRepository()..account = 'initial';
+      final prayers = PrayerStore(repository, refreshOnTabChange: true);
+      await prayers.load();
+      repository.account = 'updated';
+      prayers.showTab(PrayerTab.mine);
+      await Future<void>.delayed(Duration.zero);
+      expect(prayers.myRequests.single.id, 'mine-updated');
+      expect(prayers.requests.single.id, 'wall-initial');
+      expect(prayers.history.single.id, 'history-initial');
+    });
+
     test(
       'account changes clear cached Prayer data before the next load',
       () async {
@@ -314,6 +326,21 @@ void main() {
       expect(store.myRequests.map((m) => m.id), ['m3', 'm1', 'm2']);
       expect(store.newPrayerCount, 4);
       expect(store.canPost, isFalse);
+    });
+
+    test('an incoming reply appears while the requester stays on the detail screen', () async {
+      final repository = _IncomingReplyRepository();
+      final requester = PrayerStore(repository);
+      await requester.load();
+      requester.openMyRequest('request');
+      repository.hasReply = true;
+      await requester.checkForReplies();
+      expect(requester.openRequestId, 'request');
+      expect(requester.myRequestById('request').voices.single.name, 'Test Partner');
+      requester.heardPrayer('request', 0);
+      await requester.checkForReplies();
+      expect(requester.newPrayerCount, 0);
+      expect(requester.myRequestById('request').prayedCount, 1);
     });
 
     test('hearing a specific new prayer lowers the count only once', () {
@@ -635,6 +662,7 @@ class _RoundAwarePrayerRepository extends MockPrayerRepository {
   Future<void> sendPrayer(
     String requestId,
     Duration length, {
+    String? roundId,
     RecordedClip? clip,
   }) async {
     if (failNextSubmission) {
@@ -693,6 +721,19 @@ class _OwnedWallRepository extends MockPrayerRepository {
   Future<void> markAnswered(String requestId) async {
     if (failMarkAnswered) throw StateError('Could not mark request answered');
   }
+}
+
+class _IncomingReplyRepository extends MockPrayerRepository {
+  _IncomingReplyRepository() : super(latency: Duration.zero);
+  bool hasReply = false;
+
+  @override
+  Future<List<MyRequest>> fetchMyRequests() async => [
+    MyRequest(id: 'request', kind: RequestKind.text, title: 'Request', anonymous: false,
+      prayedCount: hasReply ? 1 : 0, newCount: hasReply ? 1 : 0, hoursLeft: 20,
+      voices: [if (hasReply) const VoicePrayer(personId: 'reply', seconds: 3, transcript: '', name: 'Test Partner')],
+      artwork: Scene.lake),
+  ];
 }
 
 class _RetryableHistoryRepository extends MockPrayerRepository {

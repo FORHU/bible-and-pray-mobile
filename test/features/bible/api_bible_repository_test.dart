@@ -97,6 +97,18 @@ void main() {
     ]);
   });
 
+  test('one catalogue request supplies progress for every edition', () async {
+    serve({
+      'GET /v1/bible/versions': (req) {
+        expect(req.url.queryParameters['includeProgress'], 'true');
+        return [for (final row in versions) {...row, 'voicedVerses': 7, 'totalVerses': 31102}];
+      },
+    });
+    final editions = await repo.fetchEditions();
+    expect(editions.map((e) => e.voicedVerses), [7, 7]);
+    expect(sent, hasLength(1));
+  });
+
   test('books carry their translation names and voiced counts', () async {
     serve({
       'GET /v1/bible/de-tkw/books': (_) => [
@@ -152,7 +164,8 @@ void main() {
   });
 
   test('uploads the recording bytes as audio to the verse', () async {
-    serve({'POST /v1/bible/en-asv/books/genesis/chapters/1/verses/12/voice-over': (_) => voiceOver(12, mine: true)});
+    const path = '/v1/bible/en-asv/books/genesis/chapters/1/verses/12/voice-over';
+    serve({'POST $path/prepare': (_) => {'method': 'api'}, 'POST $path': (_) => voiceOver(12, mine: true)});
     const verse = Verse(book: 'Genesis', bookId: 'genesis', chapter: 1, number: 12, text: '…');
 
     final reading = await repo.uploadReading(
@@ -162,13 +175,38 @@ void main() {
     );
 
     expect(reading.mine, isTrue);
-    expect(sent.single.headers['content-type'], 'audio/wav');
-    expect(sent.single.bodyBytes, [82, 73, 70, 70]);
+    expect(sent.last.headers['content-type'], 'audio/wav');
+    expect(sent.last.bodyBytes, [82, 73, 70, 70]);
+  });
+
+  test('posts the signed form directly to S3 and confirms with the authenticated API', () async {
+    const path = '/v1/bible/en-asv/books/genesis/chapters/1/verses/12/voice-over';
+    serve({
+      'POST $path/prepare': (_) => {'method': 's3-post', 'url': 'https://bucket.test/', 'fields': {'policy': 'signed'}, 'uploadId': 'take'},
+      'POST /': (req) {
+        expect(req.url.host, 'bucket.test');
+        expect(req.headers['authorization'], isNull);
+        expect(req.body, contains('signed'));
+        expect(req.body, contains('RIFF'));
+        return http.Response('', 204);
+      },
+      'POST $path/complete': (req) {
+        expect(req.headers['authorization'], 'Bearer access-1');
+        expect(jsonDecode(req.body), {'uploadId': 'take'});
+        return voiceOver(12, mine: true);
+      },
+    });
+    final result = await repo.uploadReading(
+      version: 'en-asv', verse: const Verse(book: 'Genesis', bookId: 'genesis', chapter: 1, number: 12, text: ''),
+      clip: RecordedClip(length: const Duration(seconds: 4), read: () async => Uint8List.fromList('RIFF'.codeUnits)),
+    );
+    expect(result.mine, isTrue);
+    expect(sent.length, 3);
   });
 
   test('passes on why an upload was refused', () async {
     serve({
-      'POST /v1/bible/en-asv/books/genesis/chapters/1/verses/1/voice-over': (_) => http.Response(
+      'POST /v1/bible/en-asv/books/genesis/chapters/1/verses/1/voice-over/prepare': (_) => http.Response(
         jsonEncode({'message': 'This verse already has a voice-over contributed by another user.', 'code': 'verse_taken'}),
         409,
       ),

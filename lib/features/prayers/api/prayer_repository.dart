@@ -88,7 +88,7 @@ abstract interface class PrayerRepository {
   Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20});
 
   /// Sends your recorded prayer to the person who asked.
-  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip});
+  Future<void> sendPrayer(String requestId, Duration length, {String? roundId, RecordedClip? clip});
 
   Future<bool> setSaved(String requestId, bool saved);
 
