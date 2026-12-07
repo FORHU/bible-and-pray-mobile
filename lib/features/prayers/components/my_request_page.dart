@@ -33,7 +33,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
     setState(() => _answering = true);
     try {
       await services.prayers.markAnswered(requestId);
-      services.toasts.show('Praise God! You can now send a love gift.');
+      services.toasts.show('Request marked answered. Your replies are in History.');
     } catch (_) {
       services.toasts.show('Could not update this request. Try again.');
     } finally {
@@ -110,6 +110,8 @@ class _MyRequestPageState extends State<MyRequestPage> {
             ],
           ),
         ),
+        if (m.kind == RequestKind.voice && m.originalRequest != null)
+          RequestBody(request: m.originalRequest!, big: true),
         if (m.kind == RequestKind.text && m.text != null)
           WrittenRequest(text: m.text!, big: true, label: 'Your written request'),
         Row(

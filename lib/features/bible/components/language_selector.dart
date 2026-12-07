@@ -4,10 +4,9 @@ import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/components/layout.dart';
 
-/// One chip per language the API offers (English first, the default); when a language has more
-/// than one translation, a second row picks it. The choice is remembered.
-class LanguageChips extends StatelessWidget {
-  const LanguageChips({super.key});
+/// Selects a Bible language and, when available, a translation within it.
+class LanguageSelector extends StatelessWidget {
+  const LanguageSelector({super.key});
 
   @override
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
@@ -18,19 +17,40 @@ class LanguageChips extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ChipRow(
-          labels: bible.languages,
-          selected: bible.language,
-          keyPrefix: 'language',
-          onTap: (language) => bible.setLanguage(language),
+        InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Bible language',
+            filled: true,
+            fillColor: AppColors.card,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.line),
+            ),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              key: const Key('bible-language-dropdown'),
+              value: bible.language,
+              isExpanded: true,
+              menuMaxHeight: 360,
+              dropdownColor: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              items: [
+                for (final language in bible.languages)
+                  DropdownMenuItem(value: language, child: Text(language, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (language) {
+                if (language != null) bible.setLanguage(language);
+              },
+            ),
+          ),
         ),
         if (translations.length > 1) ...[
           const SizedBox(height: 8),
-          _ChipRow(
+          _TranslationRow(
             labels: [for (final e in translations) e.translation],
             selected: bible.edition.translation,
-            keyPrefix: 'translation',
-            small: true,
             onTap: (abbr) => bible.setVersion(translations.firstWhere((e) => e.translation == abbr).id),
           ),
         ],
@@ -39,22 +59,20 @@ class LanguageChips extends StatelessWidget {
   }
 }
 
-class _ChipRow extends StatelessWidget {
-  const _ChipRow({required this.labels, required this.selected, required this.keyPrefix, required this.onTap, this.small = false});
+class _TranslationRow extends StatelessWidget {
+  const _TranslationRow({required this.labels, required this.selected, required this.onTap});
 
   final List<String> labels;
   final String selected;
-  final String keyPrefix;
   final ValueChanged<String> onTap;
-  final bool small;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: small ? 32 : 38,
+      height: 32,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        padding: EdgeInsets.zero,
         itemCount: labels.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
@@ -64,17 +82,17 @@ class _ChipRow extends StatelessWidget {
             selected: on,
             button: true,
             child: Material(
-              key: Key('$keyPrefix-$label'),
+              key: Key('translation-$label'),
               color: on ? AppColors.espresso : AppColors.card,
               shape: StadiumBorder(side: BorderSide(color: on ? AppColors.espresso : AppColors.line)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: on ? null : () => onTap(label),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: small ? 12 : 15, vertical: small ? 6 : 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: small ? 12 : 13, fontWeight: FontWeight.w500, color: on ? AppColors.card : AppColors.muted),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: on ? AppColors.card : AppColors.muted),
                   ),
                 ),
               ),

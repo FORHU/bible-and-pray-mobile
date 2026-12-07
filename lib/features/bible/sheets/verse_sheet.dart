@@ -207,16 +207,29 @@ class _VerseSheetState extends State<VerseSheet> {
     final reader = Reader.of(reading);
     final key = verseKey(verse);
     final status = reading.status;
+    final player = services.player;
+    final playing = player.isPlaying(key);
+    final loading = player.isLoading(key);
+    final failed = player.hasError(key);
+    final duration = formatClock(reading.seconds);
+    final subtitle = [
+      if (failed) 'Could not play. Tap to retry.'
+      else if (loading) 'Loading recording…'
+      else if (playing) 'Playing'
+      else if (reader.detail.isNotEmpty) reader.detail,
+      duration,
+    ].join(' · ');
     return [
       // "Someone took this verse first": the upload was refused and their voice is now shown.
       if (_uploadProblem != null) _Notice(_uploadProblem!),
       VoiceRow(
         title: reader.name,
-        subtitle: '${reader.detail} · ${formatClock(reading.seconds)}',
+        subtitle: subtitle,
         titleBadge: status.awaitingReview ? const StatusTag('Under review') : null,
-        playLabel: 'Play ${verse.reference} read by ${reader.name}',
-        onPlay: () => services.player.play(verseItem(verse, reading)),
-        wave: WaveMini(seed: verse.number + 4, bars: 14, active: services.player.isPlaying(key)),
+        showStop: playing || loading,
+        playLabel: '${playing || loading ? 'Stop' : failed ? 'Retry' : 'Play'} ${verse.reference} read by ${reader.name}',
+        onPlay: playing || loading ? player.stop : () => player.play(verseItem(verse, reading)),
+        wave: WaveMini(seed: verse.number + 4, bars: 14, active: playing),
       ),
       Text(
         status.awaitingReview

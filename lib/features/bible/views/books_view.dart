@@ -13,7 +13,7 @@ import '../../../shared/components/top_bar.dart';
 import '../../library/models/offline_book.dart';
 import '../components/book_row.dart';
 import '../components/edition_panel.dart';
-import '../components/language_chips.dart';
+import '../components/language_selector.dart';
 import '../models/book.dart';
 
 /// The Bible tab: languages (English by default), the chosen translation's round, and its 66 books.
@@ -36,7 +36,7 @@ class BooksView extends StatelessWidget {
           children: [
             const TopBar(title: 'Bible'),
             const TitleBlock(kicker: 'One verse, one voice', title: 'The Bible, read by all of us'),
-            const FullBleed(child: LanguageChips()),
+            const LanguageSelector(),
             const EditionPanel(),
             ..._books(context),
           ],
@@ -59,10 +59,10 @@ class BooksView extends StatelessWidget {
         ),
       ];
     }
-    if (bible.booksLoading || bible.books.isEmpty) {
+    final books = bible.booksLoading ? const <Book>[] : bible.books;
+    if (books.isEmpty) {
       return const [Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(strokeWidth: 2.5)))];
     }
-    final books = bible.books;
     return [
       _Testament(title: 'Old Testament', books: books.where((b) => b.order <= 39).toList()),
       _Testament(title: 'New Testament', books: books.where((b) => b.order > 39).toList()),

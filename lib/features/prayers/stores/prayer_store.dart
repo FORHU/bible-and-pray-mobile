@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
@@ -12,7 +13,10 @@ enum PrayerTab { wall, mine, history }
 
 /// The prayer wall, your open requests (with every voice that prayed) and your history.
 class PrayerStore extends LoadableStore {
-  PrayerStore(this._repository);
+  PrayerStore(this._repository, {this.refreshOnTabChange = false});
+
+  final bool refreshOnTabChange;
+  final _heardVoices = <(String, String)>{};
 
   /// To keep the wall fair, each person can have this many requests open at once.
   static const maxOpenRequests = 3;
@@ -35,6 +39,9 @@ class PrayerStore extends LoadableStore {
     // Remove account-scoped data before Services starts loading the next account.
     // Keep _prayed because its keys include the account identity.
     _accountRevision++;
+    _mineRevision++;
+    _answeredRequestId = null;
+    _heardVoices.clear();
     _accountDataReady = false;
     _requests = const [];
     _mine = const [];
@@ -93,6 +100,27 @@ class PrayerStore extends LoadableStore {
   final Set<(String, String, String)> _prayed = {};
   PrayerTab _tab = PrayerTab.wall;
   String? _openRequestId;
+  String? _answeredRequestId;
+  String? get answeredRequestId => _answeredRequestId;
+  int _mineRevision = 0;
+  int? _checkingRepliesRevision;
+
+  Future<void> checkForReplies() async {
+    if (_tab != PrayerTab.mine || !isLoaded || isLoading) return;
+    final revision = _mineRevision;
+    if (_checkingRepliesRevision == revision) return;
+    _checkingRepliesRevision = revision;
+    try {
+      final mine = await _repository.fetchMyRequests();
+      if (revision != _mineRevision || _tab != PrayerTab.mine) return;
+      _setMyRequests(mine);
+      notifyListeners();
+    } catch (_) {
+      // Keep the current list on a transient failure. The next check retries.
+    } finally {
+      if (_checkingRepliesRevision == revision) _checkingRepliesRevision = null;
+    }
+  }
 
   @override
   Future<void> fetch() async {
@@ -124,14 +152,16 @@ class PrayerStore extends LoadableStore {
   }
 
   void _setMyRequests(List<MyRequest> requests) {
-    _mine = requests;
     _availableNewPrayerIds = {
       for (final request in requests)
         request.id: request.voices
             .take(request.newCount)
             .map((voice) => voice.personId)
+            .where((id) => !_heardVoices.contains((request.id, id)))
             .toSet(),
     };
+    _mine = [for (final request in requests) request.copyWith(newCount: _availableNewPrayerIds[request.id]!.length)];
+    if (_openRequestId != null && !_mine.any((r) => r.id == _openRequestId)) _openRequestId = null;
   }
 
   // Navigation within the Prayers screen. Home's tiles can switch it before navigating.
@@ -143,9 +173,18 @@ class PrayerStore extends LoadableStore {
 
   void showTab(PrayerTab tab) {
     if (tab == _tab && _openRequestId == null) return;
+    _mineRevision++;
+    _answeredRequestId = null;
     _tab = tab;
     _openRequestId = null;
     notifyListeners();
+    if (refreshOnTabChange) {
+      switch (tab) {
+        case PrayerTab.wall: unawaited(refreshWall());
+        case PrayerTab.history: unawaited(refreshHistory());
+        case PrayerTab.mine: unawaited(isLoaded ? checkForReplies() : load(force: true));
+      }
+    }
   }
 
   void openMyRequest(String id) {
@@ -223,8 +262,9 @@ class PrayerStore extends LoadableStore {
       _wallPage = result.page;
       _wallPageSize = result.pageSize;
     } catch (_) {
-      if (revision == _accountRevision && token == _wallRequestToken)
+      if (revision == _accountRevision && token == _wallRequestToken) {
         _wallError = 'Could not load more requests. Try again.';
+      }
     } finally {
       if (revision == _accountRevision && token == _wallRequestToken) {
         _loadingMore = false;
@@ -284,7 +324,7 @@ class PrayerStore extends LoadableStore {
     _prayed.addAll(roundKeys);
     notifyListeners();
     try {
-      await _repository.sendPrayer(requestId, length, clip: clip);
+      await _repository.sendPrayer(requestId, length, roundId: request.roundId, clip: clip);
       if (revision == _accountRevision) await refreshWall();
     } catch (_) {
       _prayed.removeAll(roundKeys);
@@ -387,8 +427,10 @@ class PrayerStore extends LoadableStore {
     if (voiceIndex < 0 || voiceIndex >= request.voices.length) return;
     final available = _availableNewPrayerIds[requestId];
     if (available == null ||
-        !available.remove(request.voices[voiceIndex].personId))
+        !available.remove(request.voices[voiceIndex].personId)) {
       return;
+    }
+    _heardVoices.add((requestId, request.voices[voiceIndex].personId));
     _updateMine(requestId, (m) => m.copyWith(newCount: available.length));
   }
 
@@ -416,6 +458,7 @@ class PrayerStore extends LoadableStore {
       category: category,
     );
     if (revision != _accountRevision) return;
+    _mineRevision++;
     _requests = [request, ..._requests];
     _wallTotal++;
     _mine = [
@@ -425,6 +468,10 @@ class PrayerStore extends LoadableStore {
         kind: kind,
         title: title,
         anonymous: anonymous,
+        originalRequest: request,
+        roundId: request.roundId,
+        roundStartedAt: request.roundStartedAt,
+        expiresAt: request.expiresAt,
         text: text,
         prayedCount: 0,
         newCount: 0,
@@ -446,6 +493,7 @@ class PrayerStore extends LoadableStore {
     final owned = ownedRequests.isEmpty ? null : ownedRequests.first;
     await _repository.markAnswered(requestId);
     if (revision != _accountRevision) return;
+    _mineRevision++;
     final answeredAt = DateTime.now();
     if (_requests.any((request) => request.id == requestId)) {
       _requests = _requests
@@ -458,7 +506,8 @@ class PrayerStore extends LoadableStore {
       _availableNewPrayerIds.remove(requestId);
       if (_openRequestId == requestId) {
         _openRequestId = null;
-        _tab = PrayerTab.mine;
+        _tab = PrayerTab.history;
+        _answeredRequestId = requestId;
       }
     }
 
@@ -490,6 +539,9 @@ class PrayerStore extends LoadableStore {
       _history = [..._history, _answeredHistoryEntry(owned, answeredAt)];
     }
     notifyListeners();
+    if (refreshOnTabChange && _answeredRequestId == requestId) {
+      await _loadHistory(focusId: requestId);
+    }
   }
 
   HistoryEntry _answeredHistoryEntry(MyRequest request, DateTime answeredAt) {
@@ -543,9 +595,9 @@ class PrayerStore extends LoadableStore {
 
   Future<void> loadMoreHistory() => _loadHistory(append: true);
 
-  Future<void> _loadHistory({bool notify = true, bool append = false}) async {
+  Future<void> _loadHistory({bool notify = true, bool append = false, String? focusId}) async {
     if (!_repository.supportsHistory) return;
-    if (_historyLoading || (append && !hasMoreHistory)) return;
+    if ((_historyLoading && focusId == null) || (append && !hasMoreHistory)) return;
     final revision = _accountRevision;
     final token = ++_historyRequestToken;
     final page = append ? _historyPage + 1 : 1;
@@ -567,7 +619,8 @@ class PrayerStore extends LoadableStore {
           return;
         }
         loadedItems.addAll(result.items);
-        if (loadedItems.any(_hasCompletedHistoryRound) ||
+        final found = focusId == null ? loadedItems.any(_hasCompletedHistoryRound) : loadedItems.any((entry) => entry.id == focusId);
+        if (found ||
             result.page * result.pageSize >= result.total) {
           break;
         }
@@ -731,13 +784,14 @@ class PrayerStore extends LoadableStore {
   /// Everyone who prayed for one of your requests (open or past), in all its rounds.
   GiftTarget giftTarget(String requestId) {
     for (final m in _mine) {
-      if (m.id == requestId)
+      if (m.id == requestId) {
         return GiftTarget(
           id: m.id,
           title: m.title,
           people: m.prayedCount,
           rounds: 1,
         );
+      }
     }
     final h = historyById(requestId);
     return GiftTarget(

@@ -67,7 +67,7 @@ class Services {
          exampleIsStaff: exampleIsStaff,
        ),
        library = LibraryStore(libraryRepository, offlineLibrary),
-       prayers = PrayerStore(prayerRepository),
+       prayers = PrayerStore(prayerRepository, refreshOnTabChange: prayerRepository is ApiPrayerRepository),
        points = PointsStore(pointsRepository),
        player = PlayerStore(playback) {
     bible = BibleStore(

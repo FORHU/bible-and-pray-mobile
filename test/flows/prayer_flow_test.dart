@@ -11,8 +11,8 @@ import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
@@ -227,12 +227,12 @@ void main() {
     expect(find.text('people prayed for you'), findsOneWidget);
 
     await tapText(tester, 'God answered');
-    expect(find.text('Praise God! You can now send a love gift.'), findsOneWidget);
-    expect(find.text('2 of 3 open requests'), findsOneWidget);
-    expect(find.text('Healing for my 6-year-old daughter'), findsNothing);
-
-    await tapText(tester, 'History');
-    final loveGift = find.text('Love gift').last;
+    expect(find.text('Request marked answered. Your replies are in History.'), findsOneWidget);
+    expect(find.text('Prayer history'), findsOneWidget);
+    expect(find.text('Healing for my 6-year-old daughter'), findsOneWidget);
+    final round = find.byKey(const Key('history-round-m1-1'));
+    expect(tester.widget<ExpansionTile>(round).initiallyExpanded, isTrue);
+    final loveGift = find.text('Love gift').first;
     await tester.ensureVisible(loveGift);
     await tester.pump();
     await tester.tap(loveGift);
@@ -302,7 +302,7 @@ void main() {
 
     repository.markAnsweredCompleter.complete();
     await settle(tester);
-    expect(find.text('Praise God! You can now send a love gift.'), findsOneWidget);
+    expect(find.text('Request marked answered. Your replies are in History.'), findsOneWidget);
     expect(find.text('Marking'), findsNothing);
   });
 
@@ -412,7 +412,7 @@ class _InFlightPrayerRepository extends MockPrayerRepository {
   int submissionCount = 0;
 
   @override
-  Future<void> sendPrayer(String requestId, Duration length, {RecordedClip? clip}) {
+  Future<void> sendPrayer(String requestId, Duration length, {String? roundId, RecordedClip? clip}) {
     submissionCount++;
     return submission.future;
   }

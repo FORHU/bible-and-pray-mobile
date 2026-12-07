@@ -160,6 +160,7 @@ class VoiceRow extends StatelessWidget {
     this.wave,
     this.trailing = const [],
     this.compact = false,
+    this.showStop = false,
   });
 
   final String? title;
@@ -173,6 +174,7 @@ class VoiceRow extends StatelessWidget {
   final Widget? wave;
   final List<Widget> trailing;
   final bool compact;
+  final bool showStop;
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +213,7 @@ class VoiceRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          PlayButton(onPressed: onPlay, semanticLabel: playLabel, size: compact ? 32 : 40),
+          PlayButton(onPressed: onPlay, semanticLabel: playLabel, size: compact ? 32 : 40, showStop: showStop),
           const SizedBox(width: 10),
           if (text != null)
             if (textWidth != null) SizedBox(width: textWidth, child: text) else Expanded(child: text),

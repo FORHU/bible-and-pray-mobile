@@ -21,8 +21,40 @@ import '../stores/prayer_store.dart';
 import '../api/prayer_repository.dart';
 
 /// The prayer wall, For me (your open requests, each with its own page) and History.
-class PrayersView extends StatelessWidget {
+class PrayersView extends StatefulWidget {
   const PrayersView({super.key});
+
+  @override
+  State<PrayersView> createState() => _PrayersViewState();
+}
+
+class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
+  Timer? _replyTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (services.prayers.refreshOnTabChange) {
+      WidgetsBinding.instance.addObserver(this);
+      _replyTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          unawaited(services.prayers.checkForReplies());
+        }
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(services.prayers.checkForReplies());
+  }
+
+  @override
+  void dispose() {
+    _replyTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +97,7 @@ class PrayersView extends StatelessWidget {
                           child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
                         )
                       else if (prayers.requests.isEmpty && prayers.wallError == null)
-                        _WallEmpty(searching: prayers.filters.search.isNotEmpty)
+                        _WallEmpty(filters: prayers.filters)
                       else if (prayers.requests.isNotEmpty)
                         ...gapped([for (final r in prayers.requests) RequestCard(request: r)], 12),
                       if (prayers.hasMoreWall || prayers.loadingMore)
@@ -296,9 +328,12 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
 }
 
 class _WallEmpty extends StatelessWidget {
-  const _WallEmpty({required this.searching});
+  const _WallEmpty({required this.filters});
 
-  final bool searching;
+  final PrayerWallFilters filters;
+
+  bool get filtered => filters.search.isNotEmpty || filters.savedOnly || filters.notPrayedToday ||
+      filters.category != null || filters.minimumPrayerCount != null || filters.maximumPrayerCount != null;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -308,9 +343,9 @@ class _WallEmpty extends StatelessWidget {
       children: [
         const Icon(LucideIcons.heartHandshake, size: 28, color: AppColors.warm),
         const SizedBox(height: 8),
-        Text(searching ? 'No requests found' : 'No requests match these filters', style: AppText.h3),
+        Text(filtered ? 'No requests match these filters' : 'No open prayer requests yet', style: AppText.h3),
         const SizedBox(height: 4),
-        const Text('Try another search or clear a filter.', textAlign: TextAlign.center, style: AppText.muted),
+        Text(filtered ? 'Try another search or clear a filter.' : 'Tap Ask for prayer to share a request.', textAlign: TextAlign.center, style: AppText.muted),
       ],
     ),
   );
