@@ -27,21 +27,30 @@ class Reading {
     required this.seconds,
     this.readerId,
     this.audioUrl,
+    this.requiresAuthentication = false,
     this.status = VoiceOverStatus.active,
     this.mine = false,
     this.reportedByMe = false,
   });
 
   /// A voice-over from the API. [resolve] turns its relative `audioUrl` into an absolute one.
-  factory Reading.fromJson(Map<String, dynamic> json, {String Function(String path)? resolve}) {
-    final contributor = json['contributor'] as Map<String, dynamic>? ?? const {};
-    final url = json['audioUrl'] as String?;
+  factory Reading.fromJson(
+    Map<String, dynamic> json, {
+    String Function(String path)? resolve,
+    bool Function(String url)? isAuthenticatedAudioUrl,
+  }) {
+    final contributor =
+        json['contributor'] as Map<String, dynamic>? ?? const {};
+    final rawUrl = json['audioUrl'] as String?;
+    final url = rawUrl == null ? null : (resolve?.call(rawUrl) ?? rawUrl);
     return Reading(
       id: json['id'] as String,
       readerName: contributor['name'] as String? ?? 'A reader',
       readerId: contributor['id'] as String?,
       seconds: ((json['durationMs'] as int? ?? 0) / 1000).round(),
-      audioUrl: url == null ? null : (resolve?.call(url) ?? url),
+      audioUrl: url,
+      requiresAuthentication:
+          url != null && (isAuthenticatedAudioUrl?.call(url) ?? true),
       status: VoiceOverStatus.parse(json['status'] as String?),
       mine: json['mine'] as bool? ?? false,
       reportedByMe: json['reportedByMe'] as bool? ?? false,
@@ -59,6 +68,9 @@ class Reading {
 
   /// Where to stream it; null for the example recordings, which are simulated.
   final String? audioUrl;
+
+  /// Whether the audio URL is served by the authenticated API rather than a public signed URL.
+  final bool requiresAuthentication;
   final VoiceOverStatus status;
 
   /// Recorded by the signed-in reader.
@@ -75,6 +87,7 @@ class Reading {
     readerId: readerId,
     seconds: seconds,
     audioUrl: audioUrl,
+    requiresAuthentication: requiresAuthentication,
     status: status ?? this.status,
     mine: mine,
     reportedByMe: reportedByMe ?? this.reportedByMe,
@@ -83,7 +96,13 @@ class Reading {
 
 /// One of your voice-overs, for "one per book" and your level.
 class MyVoiceOver {
-  const MyVoiceOver({required this.bookId, required this.version, required this.chapter, required this.verse, this.status = VoiceOverStatus.active});
+  const MyVoiceOver({
+    required this.bookId,
+    required this.version,
+    required this.chapter,
+    required this.verse,
+    this.status = VoiceOverStatus.active,
+  });
 
   factory MyVoiceOver.fromJson(Map<String, dynamic> json) => MyVoiceOver(
     bookId: json['book'] as String,

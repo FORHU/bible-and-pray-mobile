@@ -33,19 +33,21 @@ import 'api/api_config.dart';
 ///
 /// Deliberately not [Services.mock]: accounts, the Bible and the library stay on the real API and
 /// `isMockMode` stays false, so the example/staff sign-in shortcut on the welcome screen stays
-/// hidden and the Bible keeps serving real scripture. Prayer is the one substitution, because the
-/// backend has no /v1/prayers routes yet and every Prayer call would answer 404.
+/// hidden and the Bible keeps serving real scripture. The Prayer API is live in [Services.live];
+/// this opt-in browser demo keeps Prayer on example data.
 const bool kHybridDemo = bool.fromEnvironment('BIBLE_N_PRAYER_DEMO');
 
 /// Which Prayer implementation a mode uses. A plain function so the choice can be asserted on its
 /// own, without building the platform-backed stores that [Services] wires around it.
-PrayerRepository selectPrayerRepository({required bool demo, required ApiClient client}) =>
-    demo ? MockPrayerRepository() : ApiPrayerRepository(client);
+PrayerRepository selectPrayerRepository({
+  required bool demo,
+  required ApiClient client,
+}) => demo ? MockPrayerRepository() : ApiPrayerRepository(client);
 
 /// The composition root: the one place that decides which implementations the app uses.
 ///
-/// To move a feature onto the real API, write `ApiXRepository implements XRepository` on the shared
-/// [ApiClient] and pass it here instead of the mock. Screens and stores do not change.
+/// Each feature's selected repository is passed here, so screens and stores do not depend on the
+/// live or example implementation.
 class Services {
   Services({
     required AuthRepository authRepository,
@@ -67,7 +69,10 @@ class Services {
          exampleIsStaff: exampleIsStaff,
        ),
        library = LibraryStore(libraryRepository, offlineLibrary),
-       prayers = PrayerStore(prayerRepository, refreshOnTabChange: prayerRepository is ApiPrayerRepository),
+       prayers = PrayerStore(
+         prayerRepository,
+         refreshOnTabChange: prayerRepository is ApiPrayerRepository,
+       ),
        points = PointsStore(pointsRepository),
        player = PlayerStore(playback) {
     bible = BibleStore(
@@ -90,12 +95,15 @@ class Services {
   /// signing in reloads them.
   void _onSessionChanged() {
     if (!session.signedIn) {
-      prayers.setAccountIdentity(session.isExample ? 'example' : 'signed-out');
+      prayers.setAccountIdentity(
+        session.isExample ? 'example' : 'signed-out',
+        displayName: null,
+      );
       _signedInAs = null;
       return;
     }
     final who = session.account?.id ?? 'example';
-    prayers.setAccountIdentity(who);
+    prayers.setAccountIdentity(who, displayName: session.account?.displayName);
     if (who == _signedInAs) return;
     final switched = _signedInAs != null;
     _signedInAs = who;

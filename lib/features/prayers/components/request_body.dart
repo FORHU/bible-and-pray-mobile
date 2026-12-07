@@ -24,7 +24,9 @@ class RequestBody extends StatelessWidget {
       return WrittenRequest(text: request.transcript, big: big);
     }
     final key = 'req-${request.id}';
-    final hasAudio = request.requestAudioUrl?.isNotEmpty ?? false;
+    final hasAudio =
+        (request.requestAudioUrl?.isNotEmpty ?? false) ||
+        (request.requestAudioLocalPath?.isNotEmpty ?? false);
     if (!hasAudio && !services.prayers.simulatesMissingRequestAudio) {
       return Container(
         key: Key('request-audio-unavailable-${request.id}'),
@@ -36,7 +38,11 @@ class RequestBody extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.mic_off_outlined, size: 20, color: AppColors.muted),
+            const Icon(
+              Icons.mic_off_outlined,
+              size: 20,
+              color: AppColors.muted,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -44,7 +50,11 @@ class RequestBody extends StatelessWidget {
                 children: [
                   const Text(
                     'Their request',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
                   ),
                   Text(
                     'Request recording unavailable or expired',
@@ -57,37 +67,59 @@ class RequestBody extends StatelessWidget {
         ),
       );
     }
-    final loading = services.player.isLoading(key);
-    final failed = services.player.hasError(key);
-    return VoiceRow(
-      title: request.isMine ? 'Your request' : 'Their request',
-      subtitle: failed
-          ? 'Could not play - tap to retry'
-          : loading
-          ? 'Loading recording...'
-          : 'Voice · ${formatClock(request.requestSeconds)}',
-      textWidth: 92,
-      compact: !big,
-      playLabel: failed ? 'Retry their request recording' : 'Play their request',
-      onPlay: () => services.player.play(
-        PlaybackItem(
-          key: key,
-          label: request.title,
-          subtitle: '${request.author} · ${request.place}',
-          text: request.transcript,
-          voice: 5,
-          url: request.requestAudioUrl,
-          requiresAuthentication: request.requestAudioUrl != null,
-        ),
-      ),
-      wave: WaveMini(seed: request.title.length, bars: big ? 20 : 14, active: services.player.isPlaying(key)),
+    return ListenableBuilder(
+      listenable: services.player,
+      builder: (context, _) {
+        final loading = services.player.isLoading(key);
+        final failed = services.player.hasError(key);
+        final playing = services.player.isPlaying(key);
+        return VoiceRow(
+          title: request.isMine ? 'Your request' : 'Their request',
+          subtitle: failed
+              ? 'Could not play - tap to retry'
+              : loading
+              ? 'Loading recording...'
+              : 'Voice · ${formatClock(request.requestSeconds)}',
+          textWidth: 92,
+          compact: !big,
+          playLabel: failed
+              ? 'Retry ${request.isMine ? 'your' : 'their'} request recording'
+              : 'Play ${request.isMine ? 'your' : 'their'} request',
+          stopLabel: 'Stop ${request.isMine ? 'your' : 'their'} request',
+          showStop: playing,
+          onStop: services.player.stop,
+          onPlay: () => services.player.play(
+            PlaybackItem(
+              key: key,
+              label: request.title,
+              subtitle: '${request.author} · ${request.place}',
+              text: request.transcript,
+              voice: 5,
+              url: request.requestAudioUrl,
+              localPath: request.requestAudioLocalPath,
+              requiresAuthentication:
+                  request.requestAudioRequiresAuthentication,
+            ),
+          ),
+          wave: WaveMini(
+            seed: request.title.length,
+            bars: big ? 20 : 14,
+            active: playing,
+          ),
+        );
+      },
     );
   }
 }
 
 /// A written request in the scripture face, tagged "Written request".
 class WrittenRequest extends StatelessWidget {
-  const WrittenRequest({super.key, required this.text, this.big = false, this.label = 'Written request'});
+  const WrittenRequest({
+    super.key,
+    required this.text,
+    this.big = false,
+    this.label = 'Written request',
+  });
 
   final String text;
   final bool big;
@@ -111,12 +143,22 @@ class WrittenRequest extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 label,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text(text, style: AppText.scripture.copyWith(fontSize: big ? 19 : 16, height: 1.4)),
+          Text(
+            text,
+            style: AppText.scripture.copyWith(
+              fontSize: big ? 19 : 16,
+              height: 1.4,
+            ),
+          ),
         ],
       ),
     );

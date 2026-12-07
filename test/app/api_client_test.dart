@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-http.Response reply(int status, Object? body) =>
-    http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+http.Response reply(int status, Object? body) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
 
 class FakeTokens implements TokenAccess {
   FakeTokens(this.accessToken, {this.refreshTo});
@@ -30,22 +33,54 @@ class FakeTokens implements TokenAccess {
 }
 
 void main() {
-  test('unwraps the message envelope and joins the base URL and path', () async {
-    late http.Request seen;
-    final client = ApiClient(
-      MockClient((request) async {
-        seen = request;
-        return reply(200, {'message': {'hello': 'world'}});
-      }),
-      baseUrl: 'http://api.test/api/',
-    );
+  test(
+    'resolves API paths and leaves absolute signed audio URLs unchanged',
+    () {
+      final client = ApiClient(
+        MockClient((_) async => reply(200, const {})),
+        baseUrl: 'https://api.example.test/api',
+      );
 
-    final result = await client.get('/v1/ping');
+      expect(
+        client.resolve('/v1/voice-overs/1/audio'),
+        'https://api.example.test/api/v1/voice-overs/1/audio',
+      );
+      expect(
+        client.resolve('https://storage.example.test/take.wav?signature=abc'),
+        'https://storage.example.test/take.wav?signature=abc',
+      );
+      expect(
+        client.isApiUrl('https://api.example.test/api/v1/voice-overs/1/audio'),
+        isTrue,
+      );
+      expect(
+        client.isApiUrl('https://storage.example.test/take.wav?signature=abc'),
+        isFalse,
+      );
+    },
+  );
 
-    expect(seen.url.toString(), 'http://api.test/api/v1/ping');
-    expect(seen.method, 'GET');
-    expect(result, {'hello': 'world'});
-  });
+  test(
+    'unwraps the message envelope and joins the base URL and path',
+    () async {
+      late http.Request seen;
+      final client = ApiClient(
+        MockClient((request) async {
+          seen = request;
+          return reply(200, {
+            'message': {'hello': 'world'},
+          });
+        }),
+        baseUrl: 'http://api.test/api/',
+      );
+
+      final result = await client.get('/v1/ping');
+
+      expect(seen.url.toString(), 'http://api.test/api/v1/ping');
+      expect(seen.method, 'GET');
+      expect(result, {'hello': 'world'});
+    },
+  );
 
   test('posts JSON bodies', () async {
     late http.Request seen;
@@ -82,23 +117,39 @@ void main() {
     expect(result, 'ok');
   });
 
-  test('maps error statuses to exceptions carrying the server message', () async {
-    Future<Object?> call(int status) => ApiClient(
-      MockClient((_) async => reply(status, {'message': 'nope $status'})),
-      baseUrl: 'http://api.test/api',
-    ).get('/x');
+  test(
+    'maps error statuses to exceptions carrying the server message',
+    () async {
+      Future<Object?> call(int status) => ApiClient(
+        MockClient((_) async => reply(status, {'message': 'nope $status'})),
+        baseUrl: 'http://api.test/api',
+      ).get('/x');
 
-    await expectLater(call(400), throwsA(isA<BadRequest>().having((e) => e.message, 'message', 'nope 400')));
-    await expectLater(call(401), throwsA(isA<Unauthorized>()));
-    await expectLater(call(404), throwsA(isA<NotFound>()));
-    await expectLater(call(409), throwsA(isA<Conflict>()));
-    await expectLater(call(500), throwsA(isA<ServerError>()));
-    await expectLater(call(503), throwsA(isA<ServerError>()));
-  });
+      await expectLater(
+        call(400),
+        throwsA(
+          isA<BadRequest>().having((e) => e.message, 'message', 'nope 400'),
+        ),
+      );
+      await expectLater(call(401), throwsA(isA<Unauthorized>()));
+      await expectLater(call(404), throwsA(isA<NotFound>()));
+      await expectLater(call(409), throwsA(isA<Conflict>()));
+      await expectLater(call(500), throwsA(isA<ServerError>()));
+      await expectLater(call(503), throwsA(isA<ServerError>()));
+    },
+  );
 
   test('a body that is not JSON still maps by status', () async {
-    final client = ApiClient(MockClient((_) async => http.Response('<html>', 502)), baseUrl: 'http://api.test');
-    await expectLater(client.get('/x'), throwsA(isA<ServerError>().having((e) => e.message, 'message', 'HTTP 502')));
+    final client = ApiClient(
+      MockClient((_) async => http.Response('<html>', 502)),
+      baseUrl: 'http://api.test',
+    );
+    await expectLater(
+      client.get('/x'),
+      throwsA(
+        isA<ServerError>().having((e) => e.message, 'message', 'HTTP 502'),
+      ),
+    );
   });
 
   test('connection failures become NetworkError', () async {
@@ -109,14 +160,17 @@ void main() {
     await expectLater(client.get('/x'), throwsA(isA<NetworkError>()));
   });
 
-  test('a server that never answers becomes NetworkError after the timeout', () async {
-    final client = ApiClient(
-      MockClient((_) => Completer<http.Response>().future),
-      baseUrl: 'http://api.test',
-      timeout: const Duration(milliseconds: 20),
-    );
-    await expectLater(client.get('/x'), throwsA(isA<NetworkError>()));
-  });
+  test(
+    'a server that never answers becomes NetworkError after the timeout',
+    () async {
+      final client = ApiClient(
+        MockClient((_) => Completer<http.Response>().future),
+        baseUrl: 'http://api.test',
+        timeout: const Duration(milliseconds: 20),
+      );
+      await expectLater(client.get('/x'), throwsA(isA<NetworkError>()));
+    },
+  );
 
   test('authenticated calls send the Bearer token; others do not', () async {
     final headers = <Map<String, String>>[];
@@ -156,39 +210,64 @@ void main() {
   test('when the refresh fails the 401 surfaces as Unauthorized', () async {
     final tokens = FakeTokens('old');
     final client = ApiClient(
-      MockClient((_) async => reply(401, {'message': 'Authorization token expired'})),
+      MockClient(
+        (_) async => reply(401, {'message': 'Authorization token expired'}),
+      ),
       baseUrl: 'http://api.test',
     )..tokens = tokens;
 
-    await expectLater(client.get('/me', auth: true), throwsA(isA<Unauthorized>()));
+    await expectLater(
+      client.get('/me', auth: true),
+      throwsA(isA<Unauthorized>()),
+    );
     expect(tokens.refreshes, 1);
   });
 
   test('a 401 on an unauthenticated call does not refresh', () async {
     final tokens = FakeTokens('old', refreshTo: 'new');
     final client = ApiClient(
-      MockClient((_) async => reply(401, {'message': 'Invalid email or password.'})),
+      MockClient(
+        (_) async => reply(401, {'message': 'Invalid email or password.'}),
+      ),
       baseUrl: 'http://api.test',
     )..tokens = tokens;
 
-    await expectLater(client.post('/login', body: {}), throwsA(isA<Unauthorized>()));
+    await expectLater(
+      client.post('/login', body: {}),
+      throwsA(isA<Unauthorized>()),
+    );
     expect(tokens.refreshes, 0);
   });
 
   test('keeps the error code the server sends with a broken rule', () async {
     final client = ApiClient(
-      MockClient((_) async => reply(409, {'message': 'You have already contributed a voice-over for this book.', 'code': 'book_limit'})),
+      MockClient(
+        (_) async => reply(409, {
+          'message': 'You have already contributed a voice-over for this book.',
+          'code': 'book_limit',
+        }),
+      ),
       baseUrl: 'http://api.test/api',
     );
 
     await expectLater(
       client.get('/x'),
-      throwsA(isA<Conflict>().having((e) => e.code, 'code', 'book_limit').having((e) => e.message, 'message', contains('this book'))),
+      throwsA(
+        isA<Conflict>()
+            .having((e) => e.code, 'code', 'book_limit')
+            .having((e) => e.message, 'message', contains('this book')),
+      ),
     );
   });
 
   test('maps 403 to Forbidden', () async {
-    final client = ApiClient(MockClient((_) async => reply(403, {'message': 'Purchase this book to download it.'})), baseUrl: 'http://api.test/api');
+    final client = ApiClient(
+      MockClient(
+        (_) async =>
+            reply(403, {'message': 'Purchase this book to download it.'}),
+      ),
+      baseUrl: 'http://api.test/api',
+    );
     await expectLater(client.get('/x'), throwsA(isA<Forbidden>()));
   });
 
@@ -198,12 +277,21 @@ void main() {
     final client = ApiClient(
       MockClient((request) async {
         seen.add(request);
-        return request.headers['authorization'] == 'Bearer old' ? reply(401, {'message': 'expired'}) : reply(201, {'message': {'id': 'vo1'}});
+        return request.headers['authorization'] == 'Bearer old'
+            ? reply(401, {'message': 'expired'})
+            : reply(201, {
+                'message': {'id': 'vo1'},
+              });
       }),
       baseUrl: 'http://api.test/api',
     )..tokens = tokens;
 
-    final result = await client.postBytes('/v1/upload', [1, 2, 3], contentType: 'audio/wav', auth: true);
+    final result = await client.postBytes(
+      '/v1/upload',
+      [1, 2, 3],
+      contentType: 'audio/wav',
+      auth: true,
+    );
 
     expect(result, {'id': 'vo1'});
     expect(seen, hasLength(2));
@@ -243,11 +331,22 @@ void main() {
   });
 
   test('downloads with progress and unwraps the message', () async {
-    final body = utf8.encode(jsonEncode({'message': {'chapters': List.filled(50, 'verse text')}}));
+    final body = utf8.encode(
+      jsonEncode({
+        'message': {'chapters': List.filled(50, 'verse text')},
+      }),
+    );
     final client = ApiClient(
       MockClient.streaming((request, _) async {
-        final chunks = [for (var i = 0; i < body.length; i += 100) body.sublist(i, i + 100 > body.length ? body.length : i + 100)];
-        return http.StreamedResponse(Stream.fromIterable(chunks), 200, contentLength: body.length);
+        final chunks = [
+          for (var i = 0; i < body.length; i += 100)
+            body.sublist(i, i + 100 > body.length ? body.length : i + 100),
+        ];
+        return http.StreamedResponse(
+          Stream.fromIterable(chunks),
+          200,
+          contentLength: body.length,
+        );
       }),
       baseUrl: 'http://api.test/api',
     );

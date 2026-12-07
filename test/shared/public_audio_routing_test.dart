@@ -15,38 +15,73 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  test('Bible voice-over recordings stream directly from their public URL', () async {
-    final item = verseItem(
-      const Verse(book: 'Genesis', bookId: 'genesis', chapter: 1, number: 1, text: 'In the beginning.'),
-      const Reading(
-        id: 'reading-1',
-        readerName: 'Reader',
-        seconds: 8,
-        audioUrl: 'https://audio.example/public/genesis-1-1.wav',
-      ),
-    );
-    var requested = false;
-    final client = ApiClient(
-      MockClient((_) async {
-        requested = true;
-        return http.Response('', 500);
-      }),
-      baseUrl: 'https://audio.example/api',
-    );
+  test(
+    'Bible voice-over recordings stream directly from their public URL',
+    () async {
+      final item = verseItem(
+        const Verse(
+          book: 'Genesis',
+          bookId: 'genesis',
+          chapter: 1,
+          number: 1,
+          text: 'In the beginning.',
+        ),
+        const Reading(
+          id: 'reading-1',
+          readerName: 'Reader',
+          seconds: 8,
+          audioUrl: 'https://audio.example/public/genesis-1-1.wav',
+        ),
+      );
+      var requested = false;
+      final client = ApiClient(
+        MockClient((_) async {
+          requested = true;
+          return http.Response('', 500);
+        }),
+        baseUrl: 'https://audio.example/api',
+      );
 
-    expect(item.requiresAuthentication, isFalse);
-    final source = await audioSourceForUrl(
-      item.url!,
-      requiresAuthentication: item.requiresAuthentication,
-      apiClient: client,
-    );
+      expect(item.requiresAuthentication, isFalse);
+      final source = await audioSourceForUrl(
+        item.url!,
+        requiresAuthentication: item.requiresAuthentication,
+        apiClient: client,
+      );
 
-    expect(source, isA<UrlSource>());
-    expect((source as UrlSource).url, item.url);
-    expect(requested, isFalse);
-  });
+      expect(source, isA<UrlSource>());
+      expect((source as UrlSource).url, item.url);
+      expect(requested, isFalse);
+    },
+  );
 
-  testWidgets('admin recordings stream directly from their public URL', (tester) async {
+  test(
+    'Bible API recordings carry authenticated retrieval through to playback',
+    () {
+      final item = verseItem(
+        const Verse(
+          book: 'Genesis',
+          bookId: 'genesis',
+          chapter: 1,
+          number: 1,
+          text: 'In the beginning.',
+        ),
+        const Reading(
+          id: 'reading-1',
+          readerName: 'Reader',
+          seconds: 8,
+          audioUrl: 'https://audio.example/api/v1/voice-overs/reading-1/audio',
+          requiresAuthentication: true,
+        ),
+      );
+
+      expect(item.requiresAuthentication, isTrue);
+    },
+  );
+
+  testWidgets('admin recordings stream directly from their public URL', (
+    tester,
+  ) async {
     services = Services.mock(latency: Duration.zero);
     addTearDown(() => services.player.stop());
     const item = ReportedRecording(
@@ -58,7 +93,11 @@ void main() {
       audioUrl: 'https://audio.example/public/genesis-1-7.wav',
     );
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReportCard(item: item))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ReportCard(item: item)),
+      ),
+    );
     await tester.tap(find.bySemanticsLabel('Play reported recording'));
     await tester.pump();
 
@@ -88,7 +127,8 @@ void main() {
         personId: 'p0',
         seconds: 8,
         transcript: 'A prayer.',
-        audioUrl: 'https://audio.example/api/v1/prayers/responses/response-1/audio',
+        audioUrl:
+            'https://audio.example/api/v1/prayers/responses/response-1/audio',
       ),
       key: 'response-1',
       requestTitle: 'Healing',
@@ -97,7 +137,11 @@ void main() {
     final client = ApiClient(
       MockClient((request) async {
         sent = request;
-        return http.Response.bytes([1, 2, 3], 200, headers: {'content-type': 'audio/wav'});
+        return http.Response.bytes(
+          [1, 2, 3],
+          200,
+          headers: {'content-type': 'audio/wav'},
+        );
       }),
       baseUrl: 'https://audio.example/api',
     )..tokens = _TestTokens();

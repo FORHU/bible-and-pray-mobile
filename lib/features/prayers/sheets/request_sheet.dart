@@ -33,7 +33,10 @@ class RequestSheet extends StatefulWidget {
 }
 
 class _RequestSheetState extends State<RequestSheet> {
-  late final _recorder = RecorderController(maxSeconds: RequestSheet.maxSeconds, recorder: services.newRecorder());
+  late final _recorder = RecorderController(
+    maxSeconds: RequestSheet.maxSeconds,
+    recorder: services.newRecorder(),
+  );
   bool _sent = false;
   bool _sending = false;
   String? _error;
@@ -61,14 +64,20 @@ class _RequestSheetState extends State<RequestSheet> {
       if (!mounted) return;
       setState(() {
         _error = switch (error.code) {
-          'already_prayed_today' => 'You have already prayed for this request today.',
-          'prayer_limit_reached' => 'This request reached 100 prayers. You can still listen.',
+          'already_prayed_today' =>
+            'You have already prayed for this request today.',
+          'prayer_limit_reached' =>
+            'This request reached 100 prayers. You can still listen.',
           'request_expired' => 'This request has ended.',
           _ => error.message,
         };
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not send your prayer. Check your connection and try again.');
+      if (mounted) {
+        setState(
+          () => _error = 'Could not send your prayer. Check your connection and try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -77,7 +86,11 @@ class _RequestSheetState extends State<RequestSheet> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([services.prayers, services.player, _recorder]),
+      listenable: Listenable.merge([
+        services.prayers,
+        services.player,
+        _recorder,
+      ]),
       builder: (context, _) {
         if (_sent) {
           return const SheetBody(
@@ -94,7 +107,10 @@ class _RequestSheetState extends State<RequestSheet> {
         if (request == null) {
           return const SheetBody(
             children: [
-              SheetHeader(kicker: 'Prayer Wall', title: 'This request has ended'),
+              SheetHeader(
+                kicker: 'Prayer Wall',
+                title: 'This request has ended',
+              ),
               Text(
                 'The 24-hour prayer day is over. Its recordings are no longer available.',
                 style: AppText.muted,
@@ -108,11 +124,15 @@ class _RequestSheetState extends State<RequestSheet> {
         return SheetBody(
           children: [
             SheetHeader(
-              kicker: '${request.hoursLeft} hours left · ${request.author}, ${request.place}',
+              kicker:
+                  '${request.hoursLeft} hours left · ${request.author}, ${request.place}',
               title: request.title,
             ),
             RequestBody(request: request, big: true),
-            SectionHeader('Voice prayers', trailing: CapChip('$n / ${PrayerRequest.maxPrayers}', full: full)),
+            SectionHeader(
+              'Voice prayers',
+              trailing: CapChip('$n / ${PrayerRequest.maxPrayers}', full: full),
+            ),
             if (full) const _FullNote(),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,7 +144,29 @@ class _RequestSheetState extends State<RequestSheet> {
                     requestTitle: request.title,
                     waveSeed: k + request.title.length,
                   ),
-                if (n > voices.length) FinePrint('+ ${formatCount(n - voices.length)} more prayers'),
+                if (n > voices.length)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => showAllPrayerVoicesSheet(
+                        context,
+                        title: request.title,
+                        requestId: request.id,
+                        roundId: request.roundId ?? '',
+                        voices: request.voices,
+                        total: n,
+                        keyPrefix: 'rp-${request.id}-all',
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: LinkLabel(
+                          '+ ${formatCount(n - voices.length)} more prayers',
+                          chevron: true,
+                        ),
+                      ),
+                    ),
+                  ),
               ], 8),
             ),
             if (full)
@@ -140,7 +182,13 @@ class _RequestSheetState extends State<RequestSheet> {
                 children: gapped([
                   const Text('Pray for them', style: AppText.h2),
                   if (_error != null)
-                    Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: AppColors.flag,
+                        fontSize: 13,
+                      ),
+                    ),
                   RecorderPanel(
                     controller: _recorder,
                     label: 'Speak a short prayer',
@@ -149,7 +197,10 @@ class _RequestSheetState extends State<RequestSheet> {
                   AppButton(
                     label: _sending ? 'Sending…' : 'Send my prayer',
                     expand: true,
-                    onPressed: !_sending && _recorder.phase == RecorderPhase.done && _recorder.clip != null
+                    onPressed:
+                        !_sending &&
+                            _recorder.phase == RecorderPhase.done &&
+                            _recorder.clip != null
                         ? _send
                         : null,
                   ),
@@ -169,7 +220,10 @@ class _FullNote extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: AppColors.warmSoft, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(
+        color: AppColors.warmSoft,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -181,7 +235,10 @@ class _FullNote extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: 'This request is full.',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
                   ),
                   TextSpan(
                     text:
@@ -190,7 +247,11 @@ class _FullNote extends StatelessWidget {
                   ),
                 ],
               ),
-              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.noteText),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.noteText,
+              ),
             ),
           ),
         ],

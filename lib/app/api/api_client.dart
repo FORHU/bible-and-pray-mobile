@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'api_diagnostics.dart';
 import 'api_exception.dart';
+
+const _httpTraceEnabled = kApiDiagnosticsEnabled;
 
 /// Gives the client the current access token, and a fresh one when the API says it expired.
 abstract interface class TokenAccess {
@@ -47,19 +50,54 @@ class ApiClient {
     this._http, {
     required String baseUrl,
     this.timeout = const Duration(seconds: 10),
+    ApiDiagnosticCollector? diagnostics,
   }) : _base = baseUrl.endsWith('/')
            ? baseUrl.substring(0, baseUrl.length - 1)
-           : baseUrl;
+           : baseUrl,
+       _diagnostics = _httpTraceEnabled
+           ? diagnostics ?? apiDiagnosticCollector
+           : null;
 
   final http.Client _http;
   final String _base;
   final Duration timeout;
+  final ApiDiagnosticCollector? _diagnostics;
 
   /// Used by calls made with `auth: true`. Set once the session exists.
   TokenAccess? tokens;
 
-  /// The absolute URL of an API [path], such as a voice-over's `/v1/voice-overs/…/audio`.
-  String resolve(String path) => '$_base$path';
+  /// Resolves a relative API path, while keeping already absolute (for example, signed) URLs
+  /// intact.
+  String resolve(String path) {
+    final uri = Uri.tryParse(path);
+    if (uri != null && uri.hasScheme && uri.hasAuthority) return path;
+    final base = Uri.parse(_base);
+    final basePath = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    final pathOnly = uri?.path ?? path;
+    if (basePath.isNotEmpty &&
+        (pathOnly == basePath || pathOnly.startsWith('$basePath/'))) {
+      return '${base.origin}$path';
+    }
+    return '$_base${path.startsWith('/') ? path : '/$path'}';
+  }
+
+  /// Whether a URL belongs to the configured API origin and base path.
+  bool isApiUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority) return true;
+    final base = Uri.parse(_base);
+    final basePath = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    return uri.scheme == base.scheme &&
+        uri.host == base.host &&
+        uri.port == base.port &&
+        (basePath.isEmpty ||
+            uri.path == basePath ||
+            uri.path.startsWith('$basePath/'));
+  }
 
   /// [envelope] false returns the whole body, for routes that do not wrap it in `{message}`.
   Future<Object?> get(String path, {bool auth = false, bool envelope = true}) =>
@@ -101,19 +139,42 @@ class ApiClient {
     limit: const Duration(seconds: 60),
   );
 
-  Future<void> uploadPresigned(Uri url, Map<String, String> fields, List<int> bytes) async {
+  Future<void> uploadPresigned(
+    Uri url,
+    Map<String, String> fields,
+    List<int> bytes,
+  ) async {
     final request = http.MultipartRequest('POST', url)
       ..fields.addAll(fields)
-      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: 'recording'));
+      ..files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: 'recording'),
+      );
     try {
-      final response = await _http.send(request).timeout(const Duration(seconds: 60));
+      final response = await _http
+          .send(request)
+          .timeout(const Duration(seconds: 60));
+      _traceRequestStatus('POST', url, response.statusCode, redactUrl: true);
       await response.stream.drain<void>().timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const ServerError('The recording upload failed. Please try again.');
+        throw const ServerError(
+          'The recording upload failed. Please try again.',
+        );
       }
     } on TimeoutException {
+      _diagnostics?.recordFailure(
+        method: 'POST',
+        url: url.toString(),
+        error: 'Request timed out',
+        redactUrl: true,
+      );
       throw const NetworkError('The recording upload timed out.');
     } on http.ClientException {
+      _diagnostics?.recordFailure(
+        method: 'POST',
+        url: url.toString(),
+        error: 'Connection failed',
+        redactUrl: true,
+      );
       throw const NetworkError('Could not connect to recording storage.');
     }
   }
@@ -163,7 +224,11 @@ class ApiClient {
     if (uri.scheme != base.scheme ||
         uri.host != base.host ||
         uri.port != base.port) {
-      throw ArgumentError.value(url, 'url', 'Must use the configured API origin.');
+      throw ArgumentError.value(
+        url,
+        'url',
+        'Must use the configured API origin.',
+      );
     }
     final basePath = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)
@@ -171,11 +236,19 @@ class ApiClient {
     if (basePath.isNotEmpty &&
         uri.path != basePath &&
         !uri.path.startsWith('$basePath/')) {
-      throw ArgumentError.value(url, 'url', 'Must use the configured API base path.');
+      throw ArgumentError.value(
+        url,
+        'url',
+        'Must use the configured API base path.',
+      );
     }
-    final path = basePath.isEmpty ? uri.path : uri.path.substring(basePath.length);
-    return Uri(path: path.isEmpty ? '/' : path, query: uri.hasQuery ? uri.query : null)
-        .toString();
+    final path = basePath.isEmpty
+        ? uri.path
+        : uri.path.substring(basePath.length);
+    return Uri(
+      path: path.isEmpty ? '/' : path,
+      query: uri.hasQuery ? uri.query : null,
+    ).toString();
   }
 
   Future<Object?> _send(
@@ -239,7 +312,21 @@ class ApiClient {
       deadline: deadline,
     );
 
-    var response = await once();
+    Future<http.Response> tracedOnce() async {
+      try {
+        return await once();
+      } catch (_) {
+        _diagnostics?.recordFailure(
+          method: method,
+          url: '$_base$path',
+          error: 'Request failed',
+        );
+        rethrow;
+      }
+    }
+
+    var response = await tracedOnce();
+    _traceResponse(method, path, response);
     final access = tokens;
     if (response.statusCode == 401 && auth && access != null) {
       bool refreshed;
@@ -254,10 +341,37 @@ class ApiClient {
         requestLimit();
       }
       if (refreshed) {
-        response = await once();
+        response = await tracedOnce();
+        _traceResponse(method, path, response);
       }
     }
     return response;
+  }
+
+  void _traceResponse(String method, String path, http.Response response) {
+    if (!_httpTraceEnabled) return;
+    _traceRequestStatus(method, Uri.parse('$_base$path'), response.statusCode);
+  }
+
+  void _traceRequestStatus(
+    String method,
+    Uri uri,
+    int statusCode, {
+    bool redactUrl = false,
+  }) {
+    if (!_httpTraceEnabled) return;
+    final safeUrl = sanitizeDiagnosticUrl(
+      uri.toString(),
+      redactUrl: redactUrl,
+    );
+    debugPrint('API_HTTP_TRACE $method $safeUrl -> $statusCode');
+    _diagnostics?.recordResponse(
+      method: method,
+      url: uri.toString(),
+      statusCode: statusCode,
+      error: statusCode >= 400 ? 'HTTP response' : null,
+      redactUrl: redactUrl,
+    );
   }
 
   Future<http.Response> _once(

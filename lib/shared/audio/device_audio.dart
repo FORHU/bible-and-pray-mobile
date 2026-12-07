@@ -54,7 +54,21 @@ Future<Source> audioSourceForUrl(
     auth: true,
     limit: timeout,
   );
-  return BytesSource(response.bytes, mimeType: response.contentType);
+  final contentType = response.contentType
+      ?.split(';')
+      .first
+      .trim()
+      .toLowerCase();
+  final isAudioContent =
+      contentType?.startsWith('audio/') == true ||
+      contentType == 'application/octet-stream' ||
+      contentType == 'binary/octet-stream';
+  if (response.bytes.isEmpty || !isAudioContent) {
+    throw const FormatException(
+      'The recording endpoint returned an empty or non-audio response.',
+    );
+  }
+  return BytesSource(response.bytes, mimeType: contentType);
 }
 
 /// Plays real recordings through the device. Items without audio (example data) play on
@@ -68,14 +82,28 @@ class DevicePlaybackEngine implements PlaybackEngine {
   final _player = AudioPlayer();
   StreamSubscription<void>? _completion;
   Completer<void>? _done;
+  bool _usingFallback = false;
+
+  /// Bumped by every [stop] (including the one at the top of [play]), so a [play] call that is
+  /// superseded while awaiting its audio source notices and does not call [_player] afterwards,
+  /// stepping on whatever started playing after it.
+  int _generation = 0;
 
   @override
   Future<void> play(PlaybackItem item, {void Function()? onStarted}) async {
     stop();
+    final generation = _generation;
     final source = audioSourceOf(item, web: kIsWeb);
-    if (source == null) return _fallback.play(item, onStarted: onStarted);
-    final done = _done = Completer<void>();
-    _completion = _player.onPlayerComplete.listen((_) => _finish(done));
+    if (source == null) {
+      _usingFallback = true;
+      return _fallback.play(item, onStarted: onStarted);
+    }
+    _usingFallback = false;
+    final done = Completer<void>();
+    _done = done;
+    _completion = _player.onPlayerComplete.listen((_) {
+      if (generation == _generation) _finish(done);
+    });
     try {
       final playerSource = switch (source) {
         (AudioSourceKind.url, final url) => await audioSourceForUrl(
@@ -88,15 +116,37 @@ class DevicePlaybackEngine implements PlaybackEngine {
         // that folder out: 'audio/sample-prayer.wav' is the asset 'assets/audio/sample-prayer.wav'.
         (AudioSourceKind.asset, final path) => AssetSource(path),
       };
-      await _player.play(playerSource);
-      onStarted?.call();
+      // A newer play() may have started (and stopped this one) while the source above was being
+      // resolved. Calling _player.play below would then hijack whatever that newer call started.
+      if (generation == _generation) {
+        await _player.play(playerSource);
+        if (generation == _generation) onStarted?.call();
+      }
     } catch (e) {
       // Not playable (gone, offline, unsupported): end it rather than hang the queue.
       debugPrint('Playback failed: $e');
-      _finish(done);
+      if (generation == _generation) _finish(done);
       rethrow;
     }
     return done.future;
+  }
+
+  @override
+  void pause() {
+    if (_usingFallback) {
+      _fallback.pause();
+    } else if (_done != null) {
+      unawaited(_player.pause());
+    }
+  }
+
+  @override
+  void resume() {
+    if (_usingFallback) {
+      _fallback.resume();
+    } else if (_done != null) {
+      unawaited(_player.resume());
+    }
   }
 
   void _finish(Completer<void> done) {
@@ -105,6 +155,7 @@ class DevicePlaybackEngine implements PlaybackEngine {
 
   @override
   void stop() {
+    _generation++;
     _fallback.stop();
     _completion?.cancel();
     _completion = null;

@@ -9,7 +9,12 @@ import 'basics.dart';
 /// A small static waveform, drawn from [seed] so each recording looks different.
 /// Turns espresso while its recording is [active] (playing).
 class WaveMini extends StatelessWidget {
-  const WaveMini({super.key, required this.seed, this.bars = 26, this.active = false});
+  const WaveMini({
+    super.key,
+    required this.seed,
+    this.bars = 26,
+    this.active = false,
+  });
 
   final int seed;
   final int bars;
@@ -21,7 +26,13 @@ class WaveMini extends StatelessWidget {
     return SizedBox(
       width: bars * 5.0 - 2,
       height: 22,
-      child: CustomPaint(painter: _WavePainter(seed, bars, active ? AppColors.espresso : AppColors.waveIdle)),
+      child: CustomPaint(
+        painter: _WavePainter(
+          seed,
+          bars,
+          active ? AppColors.espresso : AppColors.waveIdle,
+        ),
+      ),
     );
   }
 }
@@ -40,7 +51,10 @@ class _WavePainter extends CustomPainter {
     for (var i = 0; i < bars && x + 3 <= size.width; i++) {
       final h = 4 + (math.sin(seed * 13.7 + i * 1.9)).abs() * 16;
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x, (size.height - h) / 2, 3, h), const Radius.circular(2)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, (size.height - h) / 2, 3, h),
+          const Radius.circular(2),
+        ),
         paint,
       );
       x += 5;
@@ -48,12 +62,18 @@ class _WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WavePainter old) => old.seed != seed || old.bars != bars || old.color != color;
+  bool shouldRepaint(_WavePainter old) =>
+      old.seed != seed || old.bars != bars || old.color != color;
 }
 
 /// Overlapping initials of the people who prayed.
 class FaceStack extends StatelessWidget {
-  const FaceStack({super.key, required this.people, this.size = 26, this.overlap = 8});
+  const FaceStack({
+    super.key,
+    required this.people,
+    this.size = 26,
+    this.overlap = 8,
+  });
 
   final List<Person> people;
   final double size;
@@ -82,7 +102,12 @@ class FaceStack extends StatelessWidget {
                 ),
                 child: Text(
                   people[i].initials,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.card, height: 1),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.card,
+                    height: 1,
+                  ),
                 ),
               ),
             ),
@@ -94,7 +119,11 @@ class FaceStack extends StatelessWidget {
 
 /// How much of a request's 24 hours is left, as a filling ring.
 class CountdownRing extends StatelessWidget {
-  const CountdownRing({super.key, required this.hoursLeft, this.totalHours = 24});
+  const CountdownRing({
+    super.key,
+    required this.hoursLeft,
+    this.totalHours = 24,
+  });
 
   final int hoursLeft;
   final int totalHours;
@@ -111,7 +140,11 @@ class CountdownRing extends StatelessWidget {
           child: Center(
             child: Text(
               '${hoursLeft}h',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.ink),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
             ),
           ),
         ),
@@ -161,6 +194,8 @@ class VoiceRow extends StatelessWidget {
     this.trailing = const [],
     this.compact = false,
     this.showStop = false,
+    this.stopLabel,
+    this.onStop,
   });
 
   final String? title;
@@ -175,6 +210,8 @@ class VoiceRow extends StatelessWidget {
   final List<Widget> trailing;
   final bool compact;
   final bool showStop;
+  final String? stopLabel;
+  final VoidCallback? onStop;
 
   @override
   Widget build(BuildContext context) {
@@ -191,10 +228,17 @@ class VoiceRow extends StatelessWidget {
                     child: Text(
                       title,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
-                  if (titleBadge != null) ...[const SizedBox(width: 6), titleBadge!],
+                  if (titleBadge != null) ...[
+                    const SizedBox(width: 6),
+                    titleBadge!,
+                  ],
                 ],
               ),
               Text(
@@ -205,7 +249,9 @@ class VoiceRow extends StatelessWidget {
             ],
           );
     return Container(
-      padding: compact ? const EdgeInsets.fromLTRB(6, 6, 10, 6) : const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(6, 6, 10, 6)
+          : const EdgeInsets.fromLTRB(8, 8, 12, 8),
       decoration: BoxDecoration(
         color: compact ? AppColors.bg : AppColors.card,
         borderRadius: BorderRadius.circular(compact ? 16 : 18),
@@ -213,15 +259,28 @@ class VoiceRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          PlayButton(onPressed: onPlay, semanticLabel: playLabel, size: compact ? 32 : 40, showStop: showStop),
+          PlayButton(
+            onPressed: showStop ? (onStop ?? onPlay) : onPlay,
+            semanticLabel: showStop
+                ? (stopLabel ?? 'Stop playback')
+                : playLabel,
+            size: compact ? 32 : 40,
+            showStop: showStop,
+          ),
           const SizedBox(width: 10),
           if (text != null)
-            if (textWidth != null) SizedBox(width: textWidth, child: text) else Expanded(child: text),
+            if (textWidth != null)
+              SizedBox(width: textWidth, child: text)
+            else
+              Expanded(child: text),
           // Next to fixed-width text (or alone) the waveform takes the rest of the row; next to
           // flexible text it keeps its own width so the text has the room.
           if (wave != null) ...[
             if (text != null) const SizedBox(width: 10),
-            if (text == null || textWidth != null) Expanded(child: wave!) else wave!,
+            if (text == null || textWidth != null)
+              Expanded(child: wave!)
+            else
+              wave!,
           ],
           for (final t in trailing) ...[const SizedBox(width: 8), t],
         ],

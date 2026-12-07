@@ -163,6 +163,32 @@ void main() {
     expect(heard, isTrue);
   });
 
+  testWidgets('an API responder ID cannot inherit a bundled sample name', (
+    tester,
+  ) async {
+    services = _livePrayerServices();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PrayerVoiceRow(
+            voice: const VoicePrayer(
+              personId: 'p0',
+              seconds: 12,
+              transcript: 'A prayer for healing.',
+            ),
+            playKey: 'unknown-api-person',
+            requestTitle: 'Healing',
+            waveSeed: 1,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Prayer from Prayer partner'), findsOneWidget);
+    expect(find.text('Prayer from Maria Santos'), findsNothing);
+  });
+
   testWidgets('mock Prayer response without audio keeps simulated playback', (
     tester,
   ) async {
@@ -262,6 +288,12 @@ class _RecordingPlaybackEngine implements PlaybackEngine {
     if (fail) throw StateError('Playback failed');
     onStarted?.call();
   }
+
+  @override
+  void pause() {}
+
+  @override
+  void resume() {}
 
   @override
   void stop() {}
