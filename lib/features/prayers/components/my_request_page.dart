@@ -33,7 +33,9 @@ class _MyRequestPageState extends State<MyRequestPage> {
     setState(() => _answering = true);
     try {
       await services.prayers.markAnswered(requestId);
-      services.toasts.show('Request marked answered. Your replies are in History.');
+      services.toasts.show(
+        'Request marked answered. Your replies are in History.',
+      );
     } catch (_) {
       services.toasts.show('Could not update this request. Try again.');
     } finally {
@@ -62,7 +64,11 @@ class _MyRequestPageState extends State<MyRequestPage> {
             const Expanded(
               child: Text(
                 'Your request',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
               ),
             ),
             CapChip('${m.hoursLeft}h left'),
@@ -78,9 +84,13 @@ class _MyRequestPageState extends State<MyRequestPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               PillRow(
-                left: Pill(m.anonymous ? 'Posted anonymously' : 'Posted with your name'),
+                left: Pill(
+                  m.anonymous ? 'Posted anonymously' : 'Posted with your name',
+                ),
                 right: Pill(
-                  m.answered ? 'God answered' : '${m.prayedCount} / ${PrayerRequest.maxPrayers} prayers',
+                  m.answered
+                      ? 'God answered'
+                      : '${m.prayedCount} / ${PrayerRequest.maxPrayers} prayers',
                   light: true,
                 ),
               ),
@@ -88,19 +98,29 @@ class _MyRequestPageState extends State<MyRequestPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(m.title, style: AppText.h2.copyWith(color: AppColors.card)),
+                  Text(
+                    m.title,
+                    style: AppText.h2.copyWith(color: AppColors.card),
+                  ),
                   const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text('${m.prayedCount}', style: AppText.bigNumber.copyWith(color: AppColors.card)),
+                      Text(
+                        '${m.prayedCount}',
+                        style: AppText.bigNumber.copyWith(
+                          color: AppColors.card,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
                           'people prayed for you',
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.card.withValues(alpha: .85)),
+                          style: TextStyle(
+                            color: AppColors.card.withValues(alpha: .85),
+                          ),
                         ),
                       ),
                     ],
@@ -113,7 +133,11 @@ class _MyRequestPageState extends State<MyRequestPage> {
         if (m.kind == RequestKind.voice && m.originalRequest != null)
           RequestBody(request: m.originalRequest!, big: true),
         if (m.kind == RequestKind.text && m.text != null)
-          WrittenRequest(text: m.text!, big: true, label: 'Your written request'),
+          WrittenRequest(
+            text: m.text!,
+            big: true,
+            label: 'Your written request',
+          ),
         Row(
           children: [
             Expanded(
@@ -138,7 +162,9 @@ class _MyRequestPageState extends State<MyRequestPage> {
                         icon: LucideIcons.gift,
                         variant: AppButtonVariant.white,
                         expand: true,
-                        onPressed: m.gifted ? null : () => showLoveGiftSheet(context, m.id),
+                        onPressed: m.gifted
+                            ? null
+                            : () => showLoveGiftSheet(context, m.id),
                       )
                     : AppButton(
                         key: Key('mark-answered-mine-${m.id}'),
@@ -146,9 +172,17 @@ class _MyRequestPageState extends State<MyRequestPage> {
                         variant: AppButtonVariant.white,
                         expand: true,
                         trailing: _answering
-                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : null,
-                        onPressed: _answering ? null : () => _markAnswered(m.id),
+                        onPressed: _answering
+                            ? null
+                            : () => _markAnswered(m.id),
                       ),
               ),
             ],
@@ -164,7 +198,10 @@ class _MyRequestPageState extends State<MyRequestPage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: gapped([
-            if (voices.isEmpty) const FinePrint('No prayers yet. Your request is on the wall now.'),
+            if (voices.isEmpty)
+              const FinePrint(
+                'No prayers yet. Your request is on the wall now.',
+              ),
             for (var i = 0; i < voices.length; i++)
               PrayerVoiceRow(
                 voice: voices[i],
@@ -173,11 +210,34 @@ class _MyRequestPageState extends State<MyRequestPage> {
                 waveSeed: i + 3,
                 bars: 18,
                 textWidth: 116,
-                trailing: [if (prayers.isNewVoice(m.id, i)) const CountBadge('new')],
+                trailing: [
+                  if (prayers.isNewVoice(m.id, i)) const CountBadge('new'),
+                ],
                 onStarted: () => prayers.heardPrayer(m.id, i),
               ),
             if (m.prayedCount > voices.length)
-              FinePrint('+ ${formatCount(m.prayedCount - voices.length)} more prayers'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  onTap: () => showAllPrayerVoicesSheet(
+                    context,
+                    title: m.title,
+                    requestId: m.id,
+                    roundId: m.roundId ?? m.originalRequest?.roundId ?? '',
+                    voices: voices,
+                    total: m.prayedCount,
+                    keyPrefix: 'mine-${m.id}-all',
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: LinkLabel(
+                      '+ ${formatCount(m.prayedCount - voices.length)} more prayers',
+                      chevron: true,
+                    ),
+                  ),
+                ),
+              ),
           ], 8),
         ),
       ], 24),

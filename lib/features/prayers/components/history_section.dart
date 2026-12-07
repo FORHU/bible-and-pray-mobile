@@ -19,7 +19,8 @@ class HistorySection extends StatelessWidget {
   const HistorySection({super.key});
 
   @override
-  Widget build(BuildContext context) => Watch([services.prayers], builder: _build);
+  Widget build(BuildContext context) =>
+      Watch([services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
     if (!services.prayers.supportsHistory) {
@@ -55,26 +56,39 @@ class HistorySection extends StatelessWidget {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
           )
         else if (prayers.historyError != null && history.isEmpty)
-          _HistoryLoadError(message: prayers.historyError!, onRetry: prayers.refreshHistory)
+          _HistoryLoadError(
+            message: prayers.historyError!,
+            onRetry: prayers.refreshHistory,
+          )
         else if (history.isEmpty)
           const _HistoryEmpty()
         else ...[
-          if (prayers.historyLoading) const LinearProgressIndicator(minHeight: 2),
+          if (prayers.historyLoading)
+            const LinearProgressIndicator(minHeight: 2),
           if (prayers.historyError != null)
             _HistoryLoadError(
               message: prayers.historyError!,
-              onRetry: prayers.historyErrorIsMore ? prayers.loadMoreHistory : prayers.refreshHistory,
+              onRetry: prayers.historyErrorIsMore
+                  ? prayers.loadMoreHistory
+                  : prayers.refreshHistory,
             ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: gapped([for (final h in history) _HistoryCard(key: ValueKey(h.id), entry: h)], 10),
+            children: gapped([
+              for (final h in history)
+                _HistoryCard(key: ValueKey(h.id), entry: h),
+            ], 10),
           ),
           if (prayers.hasMoreHistory || prayers.loadingMoreHistory)
             AppButton(
-              label: prayers.loadingMoreHistory ? 'Loading…' : 'Load more history',
+              label: prayers.loadingMoreHistory
+                  ? 'Loading…'
+                  : 'Load more history',
               variant: AppButtonVariant.white,
               expand: true,
-              onPressed: prayers.loadingMoreHistory ? null : prayers.loadMoreHistory,
+              onPressed: prayers.loadingMoreHistory
+                  ? null
+                  : prayers.loadMoreHistory,
             ),
         ],
       ], 24),
@@ -124,7 +138,11 @@ class _HistoryEmpty extends StatelessWidget {
         SizedBox(height: 8),
         Text('No past requests yet', style: AppText.h3),
         SizedBox(height: 4),
-        Text('Requests you create will appear here after their first round ends.', textAlign: TextAlign.center, style: AppText.muted),
+        Text(
+          'Requests you create will appear here after their first round ends.',
+          textAlign: TextAlign.center,
+          style: AppText.muted,
+        ),
       ],
     ),
   );
@@ -139,10 +157,18 @@ class _HistoryLoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: AppColors.warmSoft, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(
+      color: AppColors.warmSoft,
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Row(
       children: [
-        Expanded(child: Text(message, style: const TextStyle(color: AppColors.noteText, fontSize: 13))),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(color: AppColors.noteText, fontSize: 13),
+          ),
+        ),
         TextButton(onPressed: onRetry, child: const Text('Retry')),
       ],
     ),
@@ -208,22 +234,35 @@ class _HistoryCardState extends State<_HistoryCard> {
             Text(
               [
                 if (h.category != null) h.category!,
-                h.kind == RequestKind.text ? 'Written request' : 'Voice request',
+                h.kind == RequestKind.text
+                    ? 'Written request'
+                    : 'Voice request',
               ].join(' · '),
               style: AppText.small,
             ),
           if (h.kind == RequestKind.text && h.text != null)
-            Text(h.text!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppText.muted),
+            Text(
+              h.text!,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.muted,
+            ),
           Row(
             children: [
-              if (people.isNotEmpty) ...[FaceStack(people: people), const SizedBox(width: 10)],
+              if (people.isNotEmpty) ...[
+                FaceStack(people: people),
+                const SizedBox(width: 10),
+              ],
               Flexible(
                 child: Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
                         text: formatCount(h.people),
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
                       ),
                       const TextSpan(text: ' people prayed'),
                     ],
@@ -239,13 +278,19 @@ class _HistoryCardState extends State<_HistoryCard> {
             children: [
               Text('Round ${h.round}', style: AppText.small),
               Text('Since ${h.since}', style: AppText.small),
-              Text(h.postedToday ? 'On the wall now' : 'Last posted ${h.lastPosted}', style: AppText.small),
+              Text(
+                h.postedToday
+                    ? 'On the wall now'
+                    : 'Last posted ${h.lastPosted}',
+                style: AppText.small,
+              ),
             ],
           ),
           if (h.rounds.isNotEmpty)
             Column(
               children: [
-                for (final round in h.rounds) _HistoryRoundTile(request: h, round: round),
+                for (final round in h.rounds)
+                  _HistoryRoundTile(request: h, round: round),
               ],
             ),
           Wrap(
@@ -257,8 +302,12 @@ class _HistoryCardState extends State<_HistoryCard> {
                   label: h.gifted ? 'Gift sent' : 'Love gift',
                   icon: LucideIcons.gift,
                   small: true,
-                  variant: h.gifted ? AppButtonVariant.white : AppButtonVariant.dark,
-                  onPressed: h.gifted ? null : () => showLoveGiftSheet(context, h.id),
+                  variant: h.gifted
+                      ? AppButtonVariant.white
+                      : AppButtonVariant.dark,
+                  onPressed: h.gifted
+                      ? null
+                      : () => showLoveGiftSheet(context, h.id),
                 ),
               if (h.canPrayAgain)
                 AppButton(
@@ -282,7 +331,11 @@ class _HistoryCardState extends State<_HistoryCard> {
                   small: true,
                   variant: AppButtonVariant.white,
                   trailing: _answering
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : null,
                   onPressed: _answering ? null : _markAnswered,
                 ),
@@ -312,14 +365,21 @@ class _HistoryRoundTile extends StatelessWidget {
       color: AppColors.card,
       child: ExpansionTile(
         key: Key('history-round-${request.id}-${round.roundNumber}'),
-        initiallyExpanded: request.id == services.prayers.answeredRequestId && round.roundNumber == request.round,
+        initiallyExpanded:
+            request.id == services.prayers.answeredRequestId &&
+            round.roundNumber == request.round,
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 12),
-        title: Text('Round ${round.roundNumber}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(
+          'Round ${round.roundNumber}',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         subtitle: Text('$status · ${formatCount(round.prayerCount)} prayers'),
         children: [
           for (var i = 0; i < prayers.length; i++)
-            if ((prayers[i].audioExpiresAt?.isAfter(DateTime.now()) ?? round.canPlayAudio) && prayers[i].audioUrl != null)
+            if ((prayers[i].audioExpiresAt?.isAfter(DateTime.now()) ??
+                    round.canPlayAudio) &&
+                prayers[i].audioUrl != null)
               PrayerVoiceRow(
                 voice: prayers[i],
                 playKey: 'history-${request.id}-${round.id}-$i',
@@ -329,19 +389,28 @@ class _HistoryRoundTile extends StatelessWidget {
                 textWidth: 122,
               )
             else
-              _HistoryPrayerName(voice: prayers[i], expired: !round.canPlayAudio),
+              _HistoryPrayerName(
+                voice: prayers[i],
+                expired: !round.canPlayAudio,
+              ),
           if (round.prayerCount > prayers.length)
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('+ ${formatCount(round.prayerCount - prayers.length)} more prayers', style: AppText.small),
+                child: Text(
+                  '+ ${formatCount(round.prayerCount - prayers.length)} more prayers',
+                  style: AppText.small,
+                ),
               ),
             ),
           if (prayers.isEmpty)
             const Align(
               alignment: Alignment.centerLeft,
-              child: Text('No prayer recordings are available for this round.', style: AppText.small),
+              child: Text(
+                'No prayer recordings are available for this round.',
+                style: AppText.small,
+              ),
             ),
         ],
       ),
@@ -366,7 +435,10 @@ class _HistoryPrayerName extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(voice.name ?? 'Prayer partner', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                voice.name ?? 'Prayer partner',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               Text(
                 '${voice.city ?? 'Location not shared'} · ${expired ? 'Recording expired' : 'Recording unavailable'}',
                 style: AppText.small,
@@ -380,15 +452,17 @@ class _HistoryPrayerName extends StatelessWidget {
 }
 
 Person _historyPerson(String id, HistoryEntry entry) {
-  for (final person in mockPeople) {
-    if (person.id == id) return person;
-  }
   for (final round in entry.rounds) {
     for (final prayer in round.prayers) {
       if (prayer.personId == id) {
+        if (prayer.isExamplePerson) {
+          for (final person in mockPeople) {
+            if (person.id == id) return person;
+          }
+        }
         return Person(
           id: id,
-          name: prayer.name ?? 'Prayer partner',
+          name: prayer.displayName ?? 'Prayer partner',
           city: prayer.city ?? '',
           church: '',
           color: AppColors.warm,
@@ -396,5 +470,16 @@ Person _historyPerson(String id, HistoryEntry entry) {
       }
     }
   }
-  return Person(id: id, name: 'Prayer partner', city: '', church: '', color: AppColors.warm);
+  if (entry.isExample) {
+    for (final person in mockPeople) {
+      if (person.id == id) return person;
+    }
+  }
+  return Person(
+    id: id,
+    name: 'Prayer partner',
+    city: '',
+    church: '',
+    color: AppColors.warm,
+  );
 }

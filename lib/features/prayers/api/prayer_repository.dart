@@ -41,14 +41,24 @@ class PrayerWallFilters {
     savedOnly: savedOnly ?? this.savedOnly,
     notPrayedToday: notPrayedToday ?? this.notPrayedToday,
     category: clearCategory ? null : category ?? this.category,
-    minimumPrayerCount: clearPrayerCount ? null : minimumPrayerCount ?? this.minimumPrayerCount,
-    maximumPrayerCount: clearPrayerCount ? null : maximumPrayerCount ?? this.maximumPrayerCount,
+    minimumPrayerCount: clearPrayerCount
+        ? null
+        : minimumPrayerCount ?? this.minimumPrayerCount,
+    maximumPrayerCount: clearPrayerCount
+        ? null
+        : maximumPrayerCount ?? this.maximumPrayerCount,
     page: page ?? this.page,
   );
 }
 
 class PrayerWallPage {
-  const PrayerWallPage({required this.items, required this.categories, required this.total, this.page = 1, this.pageSize = 50});
+  const PrayerWallPage({
+    required this.items,
+    required this.categories,
+    required this.total,
+    this.page = 1,
+    this.pageSize = 50,
+  });
 
   final List<PrayerRequest> items;
   final List<String> categories;
@@ -71,6 +81,20 @@ class PrayerHistoryPage {
   final int pageSize;
 }
 
+class PrayerVoicePage {
+  const PrayerVoicePage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.pageSize,
+  });
+
+  final List<VoicePrayer> items;
+  final int total;
+  final int page;
+  final int pageSize;
+}
+
 /// Everything the prayer screens need from the Prayer API. Example mode uses
 /// [MockPrayerRepository]; live mode uses [ApiPrayerRepository].
 abstract interface class PrayerRepository {
@@ -82,13 +106,29 @@ abstract interface class PrayerRepository {
 
   Future<List<PrayerRequest>> fetchOpenRequests();
   Future<PrayerWallPage> fetchWall(PrayerWallFilters filters);
+  Future<PrayerVoicePage> fetchPrayerResponses({
+    required String requestId,
+    required String roundId,
+    required int page,
+    int pageSize = 50,
+  });
 
   /// Your open requests (at most three).
   Future<List<MyRequest>> fetchMyRequests();
-  Future<PrayerHistoryPage> fetchHistoryPage({required int page, int pageSize = 20});
+  Future<PrayerHistoryPage> fetchHistoryPage({
+    required int page,
+    int pageSize = 20,
+  });
 
   /// Sends your recorded prayer to the person who asked.
-  Future<void> sendPrayer(String requestId, Duration length, {String? roundId, RecordedClip? clip});
+  Future<void> sendPrayer(
+    String requestId,
+    Duration length, {
+    String? roundId,
+    RecordedClip? clip,
+    String? responderId,
+    String? responderName,
+  });
 
   Future<bool> setSaved(String requestId, bool saved);
 

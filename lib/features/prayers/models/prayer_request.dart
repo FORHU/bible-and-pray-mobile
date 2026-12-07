@@ -13,7 +13,11 @@ class VoicePrayer {
     this.city,
     this.audioUrl,
     this.audioAsset,
+    this.localPath,
+    this.createdAt,
+    this.requiresAuthentication = true,
     this.audioExpiresAt,
+    this.isExamplePerson = false,
   });
 
   final String personId;
@@ -21,15 +25,28 @@ class VoicePrayer {
   final String? name;
   final String? city;
   final String? audioUrl;
+  final bool requiresAuthentication;
   final DateTime? audioExpiresAt;
+  final DateTime? createdAt;
+
+  /// A prayer recording kept on this device by the Prayer demo repository.
+  final String? localPath;
+
+  /// Whether [personId] intentionally refers to an entry in the bundled sample people list.
+  final bool isExamplePerson;
 
   /// A clip bundled with the app, for example data that should actually be audible. Relative to the
   /// `assets/` folder. Only example prayers set it; prayers from the API carry an [audioUrl].
   final String? audioAsset;
 
-  /// What the prayer says. With no [audioUrl] or [audioAsset] the simulated engine reads this to
-  /// decide how long to "play"; where there is audio, it is the caption for what you hear.
+  /// What the prayer says. With no audio source the simulated engine uses this for playback timing.
   final String transcript;
+
+  /// The recorded profile name, trimmed; null when it was not provided.
+  String? get displayName {
+    final value = name?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
 }
 
 /// A request on the prayer wall. It stays open for 24 hours and takes up to 100 voice prayers.
@@ -48,9 +65,12 @@ class PrayerRequest {
     this.round = 1,
     this.category,
     this.day,
+    this.createdAt,
     this.saved = false,
     this.prayedToday = false,
     this.requestAudioUrl,
+    this.requestAudioRequiresAuthentication = false,
+    this.requestAudioLocalPath,
     this.isMine = false,
     this.roundId,
     this.roundStartedAt,
@@ -76,7 +96,7 @@ class PrayerRequest {
   /// What the request says: the recording's words, or the written text.
   final String transcript;
 
-  /// The prayers loaded so far, newest first; [prayedCount] can be larger.
+  /// The response preview returned with Wall; More Prayers loads the complete round separately.
   final List<VoicePrayer> voices;
 
   /// Length of the request recording (voice requests).
@@ -87,9 +107,14 @@ class PrayerRequest {
   final int round;
   final String? category;
   final DateTime? day;
+  final DateTime? createdAt;
   final bool saved;
   final bool prayedToday;
   final String? requestAudioUrl;
+  final bool requestAudioRequiresAuthentication;
+
+  /// A recording kept locally by the Prayer demo repository.
+  final String? requestAudioLocalPath;
   final bool isMine;
   final String? roundId;
   final DateTime? roundStartedAt;
@@ -113,6 +138,7 @@ class MyRequest {
     this.originalRequest,
     this.text,
     this.category,
+    this.createdAt,
     this.round = 1,
     this.roundId,
     this.roundStartedAt,
@@ -130,6 +156,7 @@ class MyRequest {
   final String? text;
   final PrayerRequest? originalRequest;
   final String? category;
+  final DateTime? createdAt;
   final int round;
   final String? roundId;
   final DateTime? roundStartedAt;
@@ -140,7 +167,7 @@ class MyRequest {
   final int newCount;
   final int hoursLeft;
 
-  /// The voices loaded so far (up to 8, newest first); [prayedCount] can be larger.
+  /// The response preview returned with Mine; More Prayers loads the complete round separately.
   final List<VoicePrayer> voices;
 
   /// You marked it "God answered".
@@ -152,26 +179,28 @@ class MyRequest {
 
   bool get isFull => prayedCount >= PrayerRequest.maxPrayers;
 
-  MyRequest copyWith({int? newCount, bool? answered, bool? gifted}) => MyRequest(
-    id: id,
-    kind: kind,
-    title: title,
-    anonymous: anonymous,
-    text: text,
-    originalRequest: originalRequest,
-    prayedCount: prayedCount,
-    newCount: newCount ?? this.newCount,
-    hoursLeft: hoursLeft,
-    voices: voices,
-    artwork: artwork,
-    category: category,
-    round: round,
-    roundId: roundId,
-    roundStartedAt: roundStartedAt,
-    expiresAt: expiresAt,
-    answered: answered ?? this.answered,
-    gifted: gifted ?? this.gifted,
-  );
+  MyRequest copyWith({int? newCount, bool? answered, bool? gifted}) =>
+      MyRequest(
+        id: id,
+        kind: kind,
+        title: title,
+        anonymous: anonymous,
+        text: text,
+        originalRequest: originalRequest,
+        prayedCount: prayedCount,
+        newCount: newCount ?? this.newCount,
+        hoursLeft: hoursLeft,
+        voices: voices,
+        artwork: artwork,
+        category: category,
+        createdAt: createdAt,
+        round: round,
+        roundId: roundId,
+        roundStartedAt: roundStartedAt,
+        expiresAt: expiresAt,
+        answered: answered ?? this.answered,
+        gifted: gifted ?? this.gifted,
+      );
 }
 
 /// A past request. Its voices were deleted after 24 hours; the text, its status and the names of
@@ -194,6 +223,7 @@ class HistoryEntry {
     this.kind = RequestKind.voice,
     this.text,
     this.anonymous = false,
+    this.isExample = false,
   });
 
   final String id;
@@ -223,11 +253,17 @@ class HistoryEntry {
   final String? text;
   final bool anonymous;
 
-  HistoryRound? get latestRound =>
-      rounds.isEmpty ? null : rounds.reduce((a, b) => a.roundNumber >= b.roundNumber ? a : b);
+  /// Marks bundled history fixtures whose IDs intentionally refer to sample people.
+  final bool isExample;
+
+  HistoryRound? get latestRound => rounds.isEmpty
+      ? null
+      : rounds.reduce((a, b) => a.roundNumber >= b.roundNumber ? a : b);
 
   bool get canPrayAgain =>
-      !postedToday && !hasActiveRound && (latestRound?.status != PrayerRoundStatus.active);
+      !postedToday &&
+      !hasActiveRound &&
+      (latestRound?.status != PrayerRoundStatus.active);
 
   HistoryEntry copyWith({
     String? title,
@@ -240,6 +276,7 @@ class HistoryEntry {
     bool? hasActiveRound,
     int? people,
     List<String>? prayerIds,
+    bool? isExample,
   }) => HistoryEntry(
     id: id,
     title: title ?? this.title,
@@ -257,6 +294,7 @@ class HistoryEntry {
     kind: kind,
     text: text,
     anonymous: anonymous,
+    isExample: isExample ?? this.isExample,
   );
 }
 
@@ -284,9 +322,14 @@ class HistoryRound {
   final PrayerRoundStatus status;
   final List<VoicePrayer> prayers;
 
-  bool get canPlayAudio => status != PrayerRoundStatus.expired && expiresAt.isAfter(DateTime.now());
+  bool get canPlayAudio =>
+      status != PrayerRoundStatus.expired && expiresAt.isAfter(DateTime.now());
 
-  HistoryRound copyWith({DateTime? answeredAt, PrayerRoundStatus? status, int? prayerCount}) => HistoryRound(
+  HistoryRound copyWith({
+    DateTime? answeredAt,
+    PrayerRoundStatus? status,
+    int? prayerCount,
+  }) => HistoryRound(
     id: id,
     roundNumber: roundNumber,
     startedAt: startedAt,
@@ -300,7 +343,12 @@ class HistoryRound {
 
 /// Who a love gift thanks: everyone who prayed for one request, in all its rounds.
 class GiftTarget {
-  const GiftTarget({required this.id, required this.title, required this.people, required this.rounds});
+  const GiftTarget({
+    required this.id,
+    required this.title,
+    required this.people,
+    required this.rounds,
+  });
 
   final String id;
   final String title;

@@ -13,7 +13,12 @@ import 'basics.dart';
 
 /// Waveform, clock, mic button with a progress ring, and Listen / Record again once done.
 class RecorderPanel extends StatelessWidget {
-  const RecorderPanel({super.key, required this.controller, required this.label, this.playbackText});
+  const RecorderPanel({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.playbackText,
+  });
 
   final RecorderController controller;
 
@@ -23,11 +28,19 @@ class RecorderPanel extends StatelessWidget {
   /// What the simulated take says when you listen back. Null: there is nothing to play.
   final String? playbackText;
 
+  static const _playbackKey = 'recorder-take';
+
   void _listenBack() {
     final clip = controller.clip;
     if (clip != null && clip.hasAudio) {
       services.player.play(
-        PlaybackItem(key: 'recorder-take', label: 'Your recording', subtitle: 'Listen before you upload', text: playbackText ?? '', localPath: clip.path),
+        PlaybackItem(
+          key: _playbackKey,
+          label: 'Your recording',
+          subtitle: 'Listen before you upload',
+          text: playbackText ?? '',
+          localPath: clip.path,
+        ),
       );
       return;
     }
@@ -37,18 +50,26 @@ class RecorderPanel extends StatelessWidget {
       return;
     }
     services.player.play(
-      PlaybackItem(key: 'recorder-take', label: 'Your recording', subtitle: 'Simulated playback', text: text),
+      PlaybackItem(
+        key: _playbackKey,
+        label: 'Your recording',
+        subtitle: 'Simulated playback',
+        text: text,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, services.player]),
       builder: (context, _) {
         final phase = controller.phase;
+        final playing = services.player.isPlaying(_playbackKey);
+        final paused = services.player.isPaused(_playbackKey);
         final note = switch (phase) {
-          RecorderPhase.idle => '$label · up to ${controller.maxSeconds} seconds',
+          RecorderPhase.idle =>
+            '$label · up to ${controller.maxSeconds} seconds',
           RecorderPhase.recording => 'Recording… tap to stop',
           RecorderPhase.done =>
             controller.isSimulated
@@ -67,12 +88,18 @@ class RecorderPanel extends StatelessWidget {
               SizedBox(
                 height: 56,
                 width: double.infinity,
-                child: CustomPaint(painter: _LiveWavePainter(controller.levels)),
+                child: CustomPaint(
+                  painter: _LiveWavePainter(controller.levels),
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 formatClock(controller.elapsed.inSeconds),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, fontFeatures: AppText.tabular),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppText.tabular,
+                ),
               ),
               const SizedBox(height: 12),
               _MicButton(controller: controller, label: label),
@@ -88,7 +115,11 @@ class RecorderPanel extends StatelessWidget {
                   error,
                   key: const Key('recorder-error'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.warmText),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.warmText,
+                  ),
                 ),
               ],
               if (phase == RecorderPhase.done) ...[
@@ -98,13 +129,38 @@ class RecorderPanel extends StatelessWidget {
                   spacing: 10,
                   runSpacing: 8,
                   children: [
-                    AppButton(
-                      label: 'Listen back',
-                      icon: Icons.play_arrow_rounded,
-                      variant: AppButtonVariant.white,
-                      small: true,
-                      onPressed: _listenBack,
-                    ),
+                    if (playing)
+                      AppButton(
+                        label: 'Pause',
+                        icon: Icons.pause_rounded,
+                        variant: AppButtonVariant.white,
+                        small: true,
+                        onPressed: services.player.pause,
+                      )
+                    else if (paused)
+                      AppButton(
+                        label: 'Resume',
+                        icon: Icons.play_arrow_rounded,
+                        variant: AppButtonVariant.white,
+                        small: true,
+                        onPressed: services.player.resume,
+                      )
+                    else
+                      AppButton(
+                        label: 'Listen back',
+                        icon: Icons.play_arrow_rounded,
+                        variant: AppButtonVariant.white,
+                        small: true,
+                        onPressed: _listenBack,
+                      ),
+                    if (playing || paused)
+                      AppButton(
+                        label: 'Stop',
+                        icon: Icons.stop_rounded,
+                        variant: AppButtonVariant.white,
+                        small: true,
+                        onPressed: services.player.stop,
+                      ),
                     AppButton(
                       label: 'Record again',
                       variant: AppButtonVariant.white,
@@ -159,7 +215,11 @@ class _MicButton extends StatelessWidget {
                 child: SizedBox(
                   width: 80,
                   height: 80,
-                  child: Icon(recording ? Icons.stop_rounded : LucideIcons.mic, size: 30, color: AppColors.card),
+                  child: Icon(
+                    recording ? Icons.stop_rounded : LucideIcons.mic,
+                    size: 30,
+                    color: AppColors.card,
+                  ),
                 ),
               ),
             ),
@@ -177,14 +237,23 @@ class _ProgressRingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 2);
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: size.shortestSide / 2 - 2,
+    );
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect, 0, 2 * math.pi, false, stroke..color = AppColors.line);
     if (progress > 0) {
-      canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * progress, false, stroke..color = AppColors.espresso);
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+        stroke..color = AppColors.espresso,
+      );
     }
   }
 
@@ -204,7 +273,9 @@ class _LiveWavePainter extends CustomPainter {
     final paint = Paint();
     for (var i = 0; i < levels.length; i++) {
       final h = levels[i] * size.height * .9;
-      paint.color = AppColors.espresso.withValues(alpha: .15 + .85 * (i / levels.length));
+      paint.color = AppColors.espresso.withValues(
+        alpha: .15 + .85 * (i / levels.length),
+      );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(i * w + w * .2, (size.height - h) / 2, w * .6, h),

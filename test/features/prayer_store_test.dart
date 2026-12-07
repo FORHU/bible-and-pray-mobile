@@ -16,6 +16,146 @@ void main() {
   });
 
   group('the wall', () {
+    test('submitting a Prayer keeps the local audio and canonical profile name in refreshed voices', () async {
+      final repository = MockPrayerRepository(latency: Duration.zero);
+      final prayers = PrayerStore(repository)
+        ..setAccountIdentity('account-7', displayName: 'Jordan Lee');
+      await prayers.load();
+      final request = prayers.requests.first;
+
+      await prayers.pray(
+        request.id,
+        const Duration(seconds: 9),
+        clip: const RecordedClip(
+          length: Duration(seconds: 9),
+          path: '/recordings/response.wav',
+        ),
+      );
+
+      final submitted = prayers.requestById(request.id).voices.last;
+      expect(submitted.personId, 'account-7');
+      expect(submitted.displayName, 'Jordan Lee');
+      expect(submitted.localPath, '/recordings/response.wav');
+    });
+
+    test('Wall ordering uses creation time and ID across refresh and additional pages', () async {
+      final repository = _UnorderedPagedWallRepository();
+      final orderedStore = PrayerStore(repository);
+      await orderedStore.load();
+
+      expect(orderedStore.requests.map((request) => request.id), [
+        'newest',
+        'same-time-z',
+      ]);
+      await orderedStore.loadMore();
+      expect(orderedStore.requests.map((request) => request.id), [
+        'newest',
+        'same-time-z',
+        'same-time-a',
+        'oldest',
+      ]);
+
+      await orderedStore.refreshWall();
+      expect(orderedStore.requests.map((request) => request.id), [
+        'newest',
+        'same-time-z',
+      ]);
+    });
+
+    test(
+      'a failed wall page can be retried without losing earlier pages',
+      () async {
+        final repository = _RetryPagedWallRepository();
+        final orderedStore = PrayerStore(repository);
+        await orderedStore.load();
+
+        expect(orderedStore.requests, hasLength(50));
+        await orderedStore.loadMore();
+        expect(orderedStore.requests, hasLength(50));
+        expect(orderedStore.wallError, isNotNull);
+
+        await orderedStore.retryWallLoad();
+
+        expect(orderedStore.requests, hasLength(100));
+        expect(orderedStore.wallError, isNull);
+        expect(repository.requestedPages, [1, 2, 2]);
+        expect(orderedStore.requests.first.id, 'request-99');
+        expect(orderedStore.requests.last.id, 'request-0');
+      },
+    );
+
+    test('all prayer-response pages load once, preserve order and remove duplicate IDs', () async {
+      final repository = _PagedPrayerResponsesRepository();
+      final prayers = PrayerStore(repository);
+      await prayers.load();
+
+      final page = await prayers.fetchAllPrayerResponses(
+        requestId: 'request-1',
+        roundId: 'round-1',
+        expectedTotal: 125,
+      );
+      final cached = await prayers.fetchAllPrayerResponses(
+        requestId: 'request-1',
+        roundId: 'round-1',
+        expectedTotal: 125,
+      );
+
+      expect(repository.responsePageCalls, 3);
+      expect(page.total, 125);
+      expect(page.items, hasLength(125));
+      expect(page.items.map((voice) => voice.personId).toSet(), hasLength(125));
+      expect(page.items.first.displayName, 'Contributor 0');
+      expect(page.items.last.personId, 'response-124');
+      expect(cached.items, hasLength(125));
+      expect(repository.responsePageCalls, 3);
+    });
+
+    test(
+      'recordings across multiple requests are independently complete',
+      () async {
+        final repository = _ResponsesAcrossRequestsRepository();
+        final prayers = PrayerStore(repository);
+        await prayers.load();
+
+        final pages = <PrayerVoicePage>[];
+        for (var request = 0; request < 5; request++) {
+          pages.add(
+            await prayers.fetchAllPrayerResponses(
+              requestId: 'request-$request',
+              roundId: 'round-$request',
+              expectedTotal: 5,
+            ),
+          );
+        }
+
+        expect(pages.fold<int>(0, (sum, page) => sum + page.items.length), 25);
+        expect(pages.every((page) => page.total == 5), isTrue);
+        expect(repository.requestedRequests.toSet(), {
+          'request-0',
+          'request-1',
+          'request-2',
+          'request-3',
+          'request-4',
+        });
+        expect(repository.responsePageCalls, 5);
+      },
+    );
+
+    test(
+      'Your Requests uses creation time and ID for newest-first ordering',
+      () async {
+        final orderedStore = PrayerStore(_UnorderedMineRepository());
+        await orderedStore.load();
+
+        expect(orderedStore.myRequests.map((request) => request.id), [
+          'mine-newest',
+          'mine-same-time-z',
+          'mine-same-time-a',
+          'mine-oldest',
+        ]);
+      },
+    );
+
     test('opening For me refreshes only the current requests', () async {
       final repository = _AccountScopedPrayerRepository()..account = 'initial';
       final prayers = PrayerStore(repository, refreshOnTabChange: true);
@@ -323,7 +463,7 @@ void main() {
 
   group('your requests', () {
     test('3 open requests with 4 new prayers; new ones first, then most hours left', () {
-      expect(store.myRequests.map((m) => m.id), ['m3', 'm1', 'm2']);
+      expect(store.myRequests.map((m) => m.id), ['m1', 'm2', 'm3']);
       expect(store.newPrayerCount, 4);
       expect(store.canPost, isFalse);
     });
@@ -336,7 +476,10 @@ void main() {
       repository.hasReply = true;
       await requester.checkForReplies();
       expect(requester.openRequestId, 'request');
-      expect(requester.myRequestById('request').voices.single.name, 'Test Partner');
+      expect(
+        requester.myRequestById('request').voices.single.name,
+        'Test Partner',
+      );
       requester.heardPrayer('request', 0);
       await requester.checkForReplies();
       expect(requester.newPrayerCount, 0);
@@ -445,10 +588,11 @@ void main() {
       expect(wall.author, 'Anonymous');
       expect(wall.hoursLeft, 24);
       expect(wall.prayedCount, 0);
-      expect(
-        two.myRequests.map((m) => m.title),
-        contains('Healing for my mother'),
-      );
+      expect(two.myRequests.first.title, 'Healing for my mother');
+      await two.refreshWall();
+      expect(two.requests.first.id, wall.id);
+      expect(two.requests.first.title, 'Healing for my mother');
+      expect(two.myRequests.first.title, 'Healing for my mother');
       expect(two.canPost, isFalse);
       expect(two.tab, PrayerTab.wall);
     });
@@ -664,6 +808,8 @@ class _RoundAwarePrayerRepository extends MockPrayerRepository {
     Duration length, {
     String? roundId,
     RecordedClip? clip,
+    String? responderId,
+    String? responderName,
   }) async {
     if (failNextSubmission) {
       failNextSubmission = false;
@@ -729,10 +875,204 @@ class _IncomingReplyRepository extends MockPrayerRepository {
 
   @override
   Future<List<MyRequest>> fetchMyRequests() async => [
-    MyRequest(id: 'request', kind: RequestKind.text, title: 'Request', anonymous: false,
-      prayedCount: hasReply ? 1 : 0, newCount: hasReply ? 1 : 0, hoursLeft: 20,
-      voices: [if (hasReply) const VoicePrayer(personId: 'reply', seconds: 3, transcript: '', name: 'Test Partner')],
-      artwork: Scene.lake),
+    MyRequest(
+      id: 'request',
+      kind: RequestKind.text,
+      title: 'Request',
+      anonymous: false,
+      prayedCount: hasReply ? 1 : 0,
+      newCount: hasReply ? 1 : 0,
+      hoursLeft: 20,
+      voices: [
+        if (hasReply)
+          const VoicePrayer(
+            personId: 'reply',
+            seconds: 3,
+            transcript: '',
+            name: 'Test Partner',
+          ),
+      ],
+      artwork: Scene.lake,
+    ),
+  ];
+}
+
+class _PagedPrayerResponsesRepository extends MockPrayerRepository {
+  _PagedPrayerResponsesRepository() : super(latency: Duration.zero);
+
+  int responsePageCalls = 0;
+
+  static final _voices = [
+    for (var i = 0; i < 125; i++)
+      VoicePrayer(
+        personId: 'response-$i',
+        name: 'Contributor $i',
+        seconds: 12,
+        transcript: '',
+        createdAt: DateTime.utc(2026, 12, 6).add(Duration(seconds: i)),
+        audioUrl: 'https://audio.example/response-$i.wav',
+        requiresAuthentication: false,
+      ),
+  ];
+
+  @override
+  Future<PrayerVoicePage> fetchPrayerResponses({
+    required String requestId,
+    required String roundId,
+    required int page,
+    int pageSize = 50,
+  }) async {
+    responsePageCalls++;
+    final start = (page - 1) * pageSize;
+    final items = page == 1
+        ? _voices.take(pageSize).toList()
+        : [_voices[start - 1], ..._voices.skip(start).take(pageSize - 1)];
+    return PrayerVoicePage(
+      items: items,
+      total: _voices.length,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+}
+
+class _ResponsesAcrossRequestsRepository extends MockPrayerRepository {
+  _ResponsesAcrossRequestsRepository() : super(latency: Duration.zero);
+
+  final requestedRequests = <String>[];
+  int responsePageCalls = 0;
+
+  @override
+  Future<PrayerVoicePage> fetchPrayerResponses({
+    required String requestId,
+    required String roundId,
+    required int page,
+    int pageSize = 50,
+  }) async {
+    requestedRequests.add(requestId);
+    responsePageCalls++;
+    final items = [
+      for (var index = 0; index < 5; index++)
+        VoicePrayer(
+          personId: '$requestId-response-$index',
+          name: '$requestId contributor $index',
+          seconds: 8,
+          transcript: '',
+        ),
+    ];
+    return PrayerVoicePage(
+      items: items.skip((page - 1) * pageSize).take(pageSize).toList(),
+      total: items.length,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+}
+
+class _RetryPagedWallRepository extends MockPrayerRepository {
+  _RetryPagedWallRepository() : super(latency: Duration.zero);
+
+  final requestedPages = <int>[];
+  bool failPageTwo = true;
+
+  static final _items = [
+    for (var i = 99; i >= 0; i--)
+      PrayerRequest(
+        id: 'request-$i',
+        title: 'Request $i',
+        author: 'Requester',
+        place: 'Davao',
+        hoursLeft: 18,
+        prayedCount: 0,
+        transcript: 'Please pray.',
+        voices: const [],
+        requestSeconds: 0,
+        kind: RequestKind.text,
+        createdAt: DateTime.utc(2026, 12, 1).add(Duration(minutes: i)),
+      ),
+  ];
+
+  @override
+  Future<PrayerWallPage> fetchWall(PrayerWallFilters filters) async {
+    requestedPages.add(filters.page);
+    if (filters.page == 2 && failPageTwo) {
+      failPageTwo = false;
+      throw StateError('Temporary page failure');
+    }
+    final start = (filters.page - 1) * 50;
+    return PrayerWallPage(
+      items: _items.skip(start).take(50).toList(),
+      categories: const [],
+      total: _items.length,
+      page: filters.page,
+      pageSize: 50,
+    );
+  }
+}
+
+class _UnorderedPagedWallRepository extends MockPrayerRepository {
+  _UnorderedPagedWallRepository() : super(latency: Duration.zero);
+
+  static final _createdAt = DateTime.utc(2026, 12, 6);
+  static final _items = [
+    _request('oldest', _createdAt),
+    _request('same-time-a', _createdAt.add(const Duration(hours: 1))),
+    _request('same-time-z', _createdAt.add(const Duration(hours: 1))),
+    _request('newest', _createdAt.add(const Duration(hours: 2))),
+  ];
+
+  static PrayerRequest _request(String id, DateTime createdAt) => PrayerRequest(
+    id: id,
+    title: id,
+    author: 'Requester',
+    place: 'Davao',
+    hoursLeft: 18,
+    prayedCount: 0,
+    transcript: 'Please pray.',
+    voices: const [],
+    requestSeconds: 0,
+    createdAt: createdAt,
+  );
+
+  @override
+  Future<PrayerWallPage> fetchWall(PrayerWallFilters filters) async {
+    final items = filters.page == 1
+        ? [_items[2], _items[3]]
+        : [_items[0], _items[1]];
+    return PrayerWallPage(
+      items: items,
+      categories: const [],
+      total: _items.length,
+      page: filters.page,
+      pageSize: 2,
+    );
+  }
+}
+
+class _UnorderedMineRepository extends MockPrayerRepository {
+  _UnorderedMineRepository() : super(latency: Duration.zero);
+
+  static final _createdAt = DateTime.utc(2026, 12, 6);
+
+  static MyRequest _request(String id, DateTime createdAt) => MyRequest(
+    id: id,
+    kind: RequestKind.text,
+    title: id,
+    anonymous: false,
+    prayedCount: 0,
+    newCount: 0,
+    hoursLeft: 20,
+    voices: const [],
+    artwork: Scene.lake,
+    createdAt: createdAt,
+  );
+
+  @override
+  Future<List<MyRequest>> fetchMyRequests() async => [
+    _request('mine-oldest', _createdAt),
+    _request('mine-same-time-a', _createdAt.add(const Duration(hours: 1))),
+    _request('mine-same-time-z', _createdAt.add(const Duration(hours: 1))),
+    _request('mine-newest', _createdAt.add(const Duration(hours: 2))),
   ];
 }
 

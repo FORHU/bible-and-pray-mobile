@@ -23,16 +23,21 @@ class PrayerStore extends LoadableStore {
 
   final PrayerRepository _repository;
   String _accountIdentity = 'signed-out';
+  String? _responderName;
   int _accountRevision = 0;
   bool _accountDataReady = false;
   int _historyRequestToken = 0;
+  final _responseCache = <(String, String), PrayerVoicePage>{};
+  final _responseLoads = <(String, String), Future<PrayerVoicePage>>{};
 
   /// Bind local duplicate-submission guards to the currently authenticated account.
-  void setAccountIdentity(String? accountId) {
+  void setAccountIdentity(String? accountId, {String? displayName}) {
     final trimmed = accountId?.trim();
     final identity = trimmed == null || trimmed.isEmpty
         ? 'signed-out'
         : trimmed;
+    final name = displayName?.trim();
+    _responderName = name == null || name.isEmpty ? null : name;
     if (_accountIdentity == identity) return;
     _accountIdentity = identity;
 
@@ -42,6 +47,8 @@ class PrayerStore extends LoadableStore {
     _mineRevision++;
     _answeredRequestId = null;
     _heardVoices.clear();
+    _responseCache.clear();
+    _responseLoads.clear();
     _accountDataReady = false;
     _requests = const [];
     _mine = const [];
@@ -55,6 +62,7 @@ class PrayerStore extends LoadableStore {
     _wallLoading = false;
     _wallRequestToken++;
     _wallError = null;
+    _wallErrorIsMore = false;
     _historyTotal = 0;
     _historyPage = 0;
     _historyPageSize = 20;
@@ -77,6 +85,85 @@ class PrayerStore extends LoadableStore {
   bool get simulatesMissingRequestAudio =>
       _repository.simulatesMissingRequestAudio;
 
+  Future<PrayerVoicePage> fetchAllPrayerResponses({
+    required String requestId,
+    required String roundId,
+    required int expectedTotal,
+  }) {
+    final key = (requestId, roundId);
+    final cached = _responseCache[key];
+    if (cached != null && cached.items.length >= expectedTotal) {
+      return Future.value(cached);
+    }
+    final activeLoad = _responseLoads[key];
+    if (activeLoad != null) return activeLoad;
+
+    final revision = _accountRevision;
+    final load = _fetchAllPrayerResponses(
+      key,
+      expectedTotal: expectedTotal,
+      accountRevision: revision,
+    );
+    _responseLoads[key] = load;
+    return load.whenComplete(() {
+      if (identical(_responseLoads[key], load)) _responseLoads.remove(key);
+    });
+  }
+
+  Future<PrayerVoicePage> _fetchAllPrayerResponses(
+    (String, String) key, {
+    required int expectedTotal,
+    required int accountRevision,
+  }) async {
+    final voices = <VoicePrayer>[];
+    final seen = <String>{};
+    var total = expectedTotal;
+    var page = 1;
+    const pageSize = 50;
+    while (voices.length < total) {
+      final result = await _repository.fetchPrayerResponses(
+        requestId: key.$1,
+        roundId: key.$2,
+        page: page,
+        pageSize: pageSize,
+      );
+      if (accountRevision != _accountRevision) {
+        throw StateError(
+          'The signed-in account changed while loading responses.',
+        );
+      }
+      if (result.page != page ||
+          result.pageSize != pageSize ||
+          result.total < 0) {
+        throw const FormatException(
+          'Prayer response page returned unexpected pagination details.',
+        );
+      }
+      total = result.total;
+      var added = 0;
+      for (final voice in result.items) {
+        if (seen.add(voice.personId)) {
+          voices.add(voice);
+          added++;
+        }
+      }
+      if (voices.length < total && (result.items.isEmpty || added == 0)) {
+        throw const FormatException(
+          'Prayer response pages ended before all responses were loaded.',
+        );
+      }
+      page++;
+    }
+    final loaded = PrayerVoicePage(
+      items: voices,
+      total: total,
+      page: 1,
+      pageSize: pageSize,
+    );
+    _responseCache[key] = loaded;
+    return loaded;
+  }
+
   List<PrayerRequest> _requests = const [];
   List<MyRequest> _mine = const [];
   Map<String, Set<String>> _availableNewPrayerIds = {};
@@ -89,6 +176,7 @@ class PrayerStore extends LoadableStore {
   bool _wallLoading = false;
   int _wallRequestToken = 0;
   String? _wallError;
+  bool _wallErrorIsMore = false;
   int _historyTotal = 0;
   int _historyPage = 0;
   int _historyPageSize = 20;
@@ -136,7 +224,7 @@ class PrayerStore extends LoadableStore {
         ).wait;
         if (historyFuture != null) await historyFuture;
         if (revision != _accountRevision) continue;
-        _requests = wall.items;
+        _requests = _orderedWall(wall.items);
         _categories = wall.categories;
         _wallTotal = wall.total;
         _wallPage = wall.page;
@@ -160,8 +248,38 @@ class PrayerStore extends LoadableStore {
             .where((id) => !_heardVoices.contains((request.id, id)))
             .toSet(),
     };
-    _mine = [for (final request in requests) request.copyWith(newCount: _availableNewPrayerIds[request.id]!.length)];
-    if (_openRequestId != null && !_mine.any((r) => r.id == _openRequestId)) _openRequestId = null;
+    _mine = [
+      for (final request in requests)
+        request.copyWith(newCount: _availableNewPrayerIds[request.id]!.length),
+    ];
+    if (_openRequestId != null && !_mine.any((r) => r.id == _openRequestId)) {
+      _openRequestId = null;
+    }
+  }
+
+  DateTime _requestCreatedAt(PrayerRequest request) =>
+      request.createdAt ??
+      request.roundStartedAt ??
+      request.day ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  DateTime _myRequestCreatedAt(MyRequest request) =>
+      request.createdAt ??
+      request.originalRequest?.createdAt ??
+      request.roundStartedAt ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  int _newestRequestFirst(PrayerRequest a, PrayerRequest b) {
+    final byCreatedAt = _requestCreatedAt(b).compareTo(_requestCreatedAt(a));
+    return byCreatedAt != 0 ? byCreatedAt : b.id.compareTo(a.id);
+  }
+
+  List<PrayerRequest> _orderedWall(Iterable<PrayerRequest> requests) {
+    final items = requests.toList();
+    if (_filters.sort == PrayerWallSort.newest) {
+      items.sort(_newestRequestFirst);
+    }
+    return items;
   }
 
   // Navigation within the Prayers screen. Home's tiles can switch it before navigating.
@@ -180,9 +298,12 @@ class PrayerStore extends LoadableStore {
     notifyListeners();
     if (refreshOnTabChange) {
       switch (tab) {
-        case PrayerTab.wall: unawaited(refreshWall());
-        case PrayerTab.history: unawaited(refreshHistory());
-        case PrayerTab.mine: unawaited(isLoaded ? checkForReplies() : load(force: true));
+        case PrayerTab.wall:
+          unawaited(refreshWall());
+        case PrayerTab.history:
+          unawaited(refreshHistory());
+        case PrayerTab.mine:
+          unawaited(isLoaded ? checkForReplies() : load(force: true));
       }
     }
   }
@@ -210,6 +331,8 @@ class PrayerStore extends LoadableStore {
     _filters = filters.copyWith(page: 1);
     _wallRequestToken++;
     _loadingMore = false;
+    _wallError = null;
+    _wallErrorIsMore = false;
     notifyListeners();
     await refreshWall();
   }
@@ -223,11 +346,12 @@ class PrayerStore extends LoadableStore {
     _loadingMore = false;
     _wallLoading = true;
     _wallError = null;
+    _wallErrorIsMore = false;
     notifyListeners();
     try {
       final result = await _repository.fetchWall(_filters.copyWith(page: 1));
       if (revision != _accountRevision || token != _wallRequestToken) return;
-      _requests = result.items;
+      _requests = _orderedWall(result.items);
       _categories = result.categories;
       _wallTotal = result.total;
       _wallPage = result.page;
@@ -244,19 +368,38 @@ class PrayerStore extends LoadableStore {
     }
   }
 
+  /// Retries the failed wall page while keeping already loaded entries intact.
+  Future<void> retryWallLoad() => _wallErrorIsMore ? loadMore() : refreshWall();
+
   Future<void> loadMore() async {
     if (_loadingMore || _wallLoading || !hasMoreWall) return;
     final revision = _accountRevision;
     final token = _wallRequestToken;
+    final requestedPage = _wallPage + 1;
     _loadingMore = true;
     _wallError = null;
+    _wallErrorIsMore = false;
     notifyListeners();
     try {
       final result = await _repository.fetchWall(
-        _filters.copyWith(page: _wallPage + 1),
+        _filters.copyWith(page: requestedPage),
       );
       if (revision != _accountRevision || token != _wallRequestToken) return;
-      _requests = [..._requests, ...result.items];
+      final expectedCount = (result.total - (requestedPage - 1) * _wallPageSize)
+          .clamp(0, _wallPageSize);
+      if (result.page != requestedPage ||
+          result.pageSize != _wallPageSize ||
+          result.total < 0 ||
+          result.items.length != expectedCount) {
+        throw const FormatException(
+          'Prayer wall page returned unexpected pagination details.',
+        );
+      }
+      final merged = <String, PrayerRequest>{
+        for (final request in _requests) request.id: request,
+        for (final request in result.items) request.id: request,
+      };
+      _requests = _orderedWall(merged.values);
       _categories = result.categories;
       _wallTotal = result.total;
       _wallPage = result.page;
@@ -264,6 +407,7 @@ class PrayerStore extends LoadableStore {
     } catch (_) {
       if (revision == _accountRevision && token == _wallRequestToken) {
         _wallError = 'Could not load more requests. Try again.';
+        _wallErrorIsMore = true;
       }
     } finally {
       if (revision == _accountRevision && token == _wallRequestToken) {
@@ -324,7 +468,14 @@ class PrayerStore extends LoadableStore {
     _prayed.addAll(roundKeys);
     notifyListeners();
     try {
-      await _repository.sendPrayer(requestId, length, roundId: request.roundId, clip: clip);
+      await _repository.sendPrayer(
+        requestId,
+        length,
+        roundId: request.roundId,
+        clip: clip,
+        responderId: _accountIdentity == 'signed-out' ? null : _accountIdentity,
+        responderName: _responderName,
+      );
       if (revision == _accountRevision) await refreshWall();
     } catch (_) {
       _prayed.removeAll(roundKeys);
@@ -372,9 +523,12 @@ class PrayerStore extends LoadableStore {
     round: r.round,
     category: r.category,
     day: r.day,
+    createdAt: r.createdAt,
     saved: saved,
     prayedToday: r.prayedToday,
     requestAudioUrl: r.requestAudioUrl,
+    requestAudioRequiresAuthentication: r.requestAudioRequiresAuthentication,
+    requestAudioLocalPath: r.requestAudioLocalPath,
     isMine: r.isMine,
     roundId: r.roundId,
     roundStartedAt: r.roundStartedAt,
@@ -383,12 +537,13 @@ class PrayerStore extends LoadableStore {
 
   // Your requests
 
-  /// New prayers first, then the most hours left.
+  /// Requests with the newest canonical creation timestamp first.
   List<MyRequest> get myRequests {
     final list = [..._mine];
     list.sort((a, b) {
-      final byNew = (b.newCount > 0 ? 1 : 0) - (a.newCount > 0 ? 1 : 0);
-      return byNew != 0 ? byNew : b.hoursLeft.compareTo(a.hoursLeft);
+      final byCreatedAt = _myRequestCreatedAt(b)
+          .compareTo(_myRequestCreatedAt(a));
+      return byCreatedAt != 0 ? byCreatedAt : b.id.compareTo(a.id);
     });
     return list;
   }
@@ -459,7 +614,7 @@ class PrayerStore extends LoadableStore {
     );
     if (revision != _accountRevision) return;
     _mineRevision++;
-    _requests = [request, ..._requests];
+    _requests = _orderedWall([request, ..._requests]);
     _wallTotal++;
     _mine = [
       ..._mine,
@@ -472,6 +627,7 @@ class PrayerStore extends LoadableStore {
         roundId: request.roundId,
         roundStartedAt: request.roundStartedAt,
         expiresAt: request.expiresAt,
+        createdAt: request.createdAt,
         text: text,
         prayedCount: 0,
         newCount: 0,
@@ -595,9 +751,15 @@ class PrayerStore extends LoadableStore {
 
   Future<void> loadMoreHistory() => _loadHistory(append: true);
 
-  Future<void> _loadHistory({bool notify = true, bool append = false, String? focusId}) async {
+  Future<void> _loadHistory({
+    bool notify = true,
+    bool append = false,
+    String? focusId,
+  }) async {
     if (!_repository.supportsHistory) return;
-    if ((_historyLoading && focusId == null) || (append && !hasMoreHistory)) return;
+    if ((_historyLoading && focusId == null) || (append && !hasMoreHistory)) {
+      return;
+    }
     final revision = _accountRevision;
     final token = ++_historyRequestToken;
     final page = append ? _historyPage + 1 : 1;
@@ -619,9 +781,10 @@ class PrayerStore extends LoadableStore {
           return;
         }
         loadedItems.addAll(result.items);
-        final found = focusId == null ? loadedItems.any(_hasCompletedHistoryRound) : loadedItems.any((entry) => entry.id == focusId);
-        if (found ||
-            result.page * result.pageSize >= result.total) {
+        final found = focusId == null
+            ? loadedItems.any(_hasCompletedHistoryRound)
+            : loadedItems.any((entry) => entry.id == focusId);
+        if (found || result.page * result.pageSize >= result.total) {
           break;
         }
         requestPage = result.page + 1;
@@ -734,10 +897,10 @@ class PrayerStore extends LoadableStore {
       place: place,
     );
     if (revision != _accountRevision) return;
-    _requests = [
+    _requests = _orderedWall([
       request,
       ..._requests.where((existing) => existing.id != request.id),
-    ];
+    ]);
     if (request.id == historyId) {
       try {
         final mine = await _repository.fetchMyRequests();

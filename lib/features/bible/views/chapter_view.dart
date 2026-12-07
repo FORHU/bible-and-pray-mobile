@@ -26,7 +26,12 @@ import '../stores/chapter_store.dart';
 /// read" at the end. [version] comes from the offline list; otherwise the chosen translation is
 /// used.
 class ChapterView extends StatelessWidget {
-  const ChapterView({super.key, required this.book, required this.chapter, this.version});
+  const ChapterView({
+    super.key,
+    required this.book,
+    required this.chapter,
+    this.version,
+  });
 
   final String book;
   final int chapter;
@@ -42,11 +47,25 @@ class ChapterView extends StatelessWidget {
           final bible = services.bible;
           // Offline from the downloads list, the Bible may not have loaded: read the copy anyway.
           if (!bible.isLoaded && (version == null || bible.error == null)) {
-            if (bible.error != null) return const Center(child: Text('Connect to the internet to read this chapter.', style: AppText.muted));
-            return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+            if (bible.error != null) {
+              return const Center(
+                child: Text(
+                  'Connect to the internet to read this chapter.',
+                  style: AppText.muted,
+                ),
+              );
+            }
+            return const Center(
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            );
           }
           final v = version ?? bible.version;
-          return _ChapterScreen(key: ValueKey('$v/$book/$chapter'), version: v, bookId: book, number: chapter);
+          return _ChapterScreen(
+            key: ValueKey('$v/$book/$chapter'),
+            version: v,
+            bookId: book,
+            number: chapter,
+          );
         },
       ),
     );
@@ -54,7 +73,12 @@ class ChapterView extends StatelessWidget {
 }
 
 class _ChapterScreen extends StatefulWidget {
-  const _ChapterScreen({super.key, required this.version, required this.bookId, required this.number});
+  const _ChapterScreen({
+    super.key,
+    required this.version,
+    required this.bookId,
+    required this.number,
+  });
 
   final String version;
   final String bookId;
@@ -95,38 +119,77 @@ class _ChapterScreenState extends State<_ChapterScreen> {
       builder: (context) {
         final ch = store.chapter;
         final bible = services.bible;
-        final book = bible.isLoaded && widget.version == bible.version ? bible.bookById(widget.bookId) : null;
+        final book = bible.isLoaded && widget.version == bible.version
+            ? bible.bookById(widget.bookId)
+            : null;
         final chapters = book?.chapters;
-        final edition = bible.isLoaded ? bible.editions.where((e) => e.id == widget.version).firstOrNull : null;
-        final label = edition == null ? 'Downloaded' : '${edition.language} · ${edition.translation}';
-        final query = widget.version == bible.version ? '' : '?version=${widget.version}';
+        final edition = bible.isLoaded
+            ? bible.editions.where((e) => e.id == widget.version).firstOrNull
+            : null;
+        final label = edition == null
+            ? 'Downloaded'
+            : '${edition.language} · ${edition.translation}';
+        final query = widget.version == bible.version
+            ? ''
+            : '?version=${widget.version}';
         return TabScreen(
           children: [
-            _Hero(chapter: ch, edition: label, of: chapters, back: '/bible/${widget.bookId}$query'),
+            _Hero(
+              chapter: ch,
+              edition: label,
+              of: chapters,
+              back: '/bible/${widget.bookId}$query',
+            ),
             Row(
               children: [
-                AppButton(label: 'Play chapter', icon: Icons.play_arrow_rounded, onPressed: store.voicesUnavailable ? null : () => _playChapter(ch)),
+                AppButton(
+                  label: 'Play chapter',
+                  icon: Icons.play_arrow_rounded,
+                  onPressed: store.voicesUnavailable
+                      ? null
+                      : () => _playChapter(ch),
+                ),
                 const Spacer(),
                 const TextSizeControl(),
               ],
             ),
-            if (store.isFromDownload) const KeepNote('Downloaded: this chapter reads without internet.'),
+            if (store.isFromDownload)
+              const KeepNote(
+                'Downloaded: this chapter reads without internet.',
+              ),
             if (store.voicesUnavailable)
-              const KeepNote('You are offline. Voices and recording come back when you are connected.')
+              const KeepNote(
+                'You are offline. Voices and recording come back when you are connected.',
+              )
             else
-              NextVerseCard(store: store, onRead: (verse) => showVerseSheet(context, store, verse)),
+              NextVerseCard(
+                store: store,
+                onRead: (verse) => showVerseSheet(context, store, verse),
+              ),
             FullBleed(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: gapped([for (final verse in ch.verses) _verseRow(context, verse)], 2),
+                  children: gapped([
+                    for (final verse in ch.verses) _verseRow(context, verse),
+                  ], 2),
                 ),
               ),
             ),
-            _MarkAsRead(version: widget.version, bookId: widget.bookId, chapter: widget.number),
-            _Pager(bookId: widget.bookId, number: widget.number, chapters: chapters, query: query),
-            if (edition != null) FinePrint('${edition.name}. ${edition.attribution}'),
+            _MarkAsRead(
+              version: widget.version,
+              bookId: widget.bookId,
+              chapter: widget.number,
+            ),
+            _Pager(
+              bookId: widget.bookId,
+              number: widget.number,
+              chapters: chapters,
+              query: query,
+            ),
+            if (edition != null)
+              FinePrint('${edition.name}. ${edition.attribution}'),
           ],
         );
       },
@@ -137,7 +200,9 @@ class _ChapterScreenState extends State<_ChapterScreen> {
     final reading = store.readingOf(verse.number);
     final reader = reading == null ? null : Reader.of(reading);
     final firstInLine = verse.number == store.nextOpenVerse && store.canRead;
-    final review = reading != null && reading.status.awaitingReview ? ' · under review' : '';
+    final review = reading != null && reading.status.awaitingReview
+        ? ' · under review'
+        : '';
     return VerseRow(
       verse: verse,
       fontSize: services.bible.textSize.verse,
@@ -162,7 +227,8 @@ class _ChapterScreenState extends State<_ChapterScreen> {
   void _playChapter(Chapter ch) {
     final items = [
       for (final verse in ch.verses)
-        if (store.readingOf(verse.number) case final reading?) verseItem(verse, reading),
+        if (store.readingOf(verse.number) case final reading?)
+          verseItem(verse, reading),
     ];
     if (items.isEmpty) {
       services.toasts.show('No verse in this chapter has a voice yet');
@@ -182,15 +248,21 @@ PlaybackItem verseItem(Verse verse, Reading reading) {
     text: verse.text,
     voice: reader.voice,
     url: reading.audioUrl,
-    requiresAuthentication: false,
+    requiresAuthentication: reading.requiresAuthentication,
   );
 }
 
 /// Identifies a verse row for highlighting while it plays.
-String verseKey(Verse verse) => '${verse.bookId}-${verse.chapter}-${verse.number}';
+String verseKey(Verse verse) =>
+    '${verse.bookId}-${verse.chapter}-${verse.number}';
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.chapter, required this.edition, required this.of, required this.back});
+  const _Hero({
+    required this.chapter,
+    required this.edition,
+    required this.of,
+    required this.back,
+  });
 
   final Chapter chapter;
 
@@ -210,7 +282,12 @@ class _Hero extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: 'Back to ${chapter.book}', onPressed: () => context.go(back)),
+              CircleIconButton(
+                icon: LucideIcons.chevronLeft,
+                iconSize: 20,
+                semanticLabel: 'Back to ${chapter.book}',
+                onPressed: () => context.go(back),
+              ),
               Flexible(child: Pill(edition)),
             ],
           ),
@@ -221,10 +298,21 @@ class _Hero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  of == null ? 'Chapter ${chapter.number}' : 'Chapter ${chapter.number} of $of',
-                  style: TextStyle(fontSize: 13, color: AppColors.card.withValues(alpha: .85)),
+                  of == null
+                      ? 'Chapter ${chapter.number}'
+                      : 'Chapter ${chapter.number} of $of',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.card.withValues(alpha: .85),
+                  ),
                 ),
-                Text('${chapter.book} ${chapter.number}', style: AppText.h1.copyWith(fontSize: 28, color: AppColors.card)),
+                Text(
+                  '${chapter.book} ${chapter.number}',
+                  style: AppText.h1.copyWith(
+                    fontSize: 28,
+                    color: AppColors.card,
+                  ),
+                ),
               ],
             ),
           ),
@@ -237,7 +325,11 @@ class _Hero extends StatelessWidget {
 /// After the verses: marks the chapter as read (your reading progress, not a voice-over), or unmarks
 /// it. Offline the mark waits on this device.
 class _MarkAsRead extends StatelessWidget {
-  const _MarkAsRead({required this.version, required this.bookId, required this.chapter});
+  const _MarkAsRead({
+    required this.version,
+    required this.bookId,
+    required this.chapter,
+  });
 
   final String version;
   final String bookId;
@@ -263,7 +355,11 @@ class _MarkAsRead extends StatelessWidget {
             ),
             if (read) ...[
               const SizedBox(height: 6),
-              const Text('Tap again to unmark it.', textAlign: TextAlign.center, style: AppText.small),
+              const Text(
+                'Tap again to unmark it.',
+                textAlign: TextAlign.center,
+                style: AppText.small,
+              ),
             ],
           ],
         );
@@ -273,10 +369,21 @@ class _MarkAsRead extends StatelessWidget {
 
   Future<void> _toggle(bool read) async {
     try {
-      final sent = await services.bible.reading.setRead(version, bookId, chapter, read: read);
-      if (!sent) services.toasts.show('Saved on this device. It reaches your account when you are back online.');
+      final sent = await services.bible.reading.setRead(
+        version,
+        bookId,
+        chapter,
+        read: read,
+      );
+      if (!sent) {
+        services.toasts.show(
+          'Saved on this device. It reaches your account when you are back online.',
+        );
+      }
     } on Unauthorized {
-      services.toasts.show('Sign in with your email account to track your reading.');
+      services.toasts.show(
+        'Sign in with your email account to track your reading.',
+      );
     } on ApiException catch (e) {
       services.toasts.show(e.message);
     }
@@ -285,7 +392,12 @@ class _MarkAsRead extends StatelessWidget {
 
 /// Previous and next chapter.
 class _Pager extends StatelessWidget {
-  const _Pager({required this.bookId, required this.number, required this.chapters, required this.query});
+  const _Pager({
+    required this.bookId,
+    required this.number,
+    required this.chapters,
+    required this.query,
+  });
 
   final String bookId;
   final int number;

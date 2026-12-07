@@ -37,7 +37,8 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
     if (services.prayers.refreshOnTabChange) {
       WidgetsBinding.instance.addObserver(this);
       _replyTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        if (WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.resumed) {
           unawaited(services.prayers.checkForReplies());
         }
       });
@@ -46,7 +47,9 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(services.prayers.checkForReplies());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(services.prayers.checkForReplies());
+    }
   }
 
   @override
@@ -65,10 +68,15 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
         final prayers = services.prayers;
         final tab = prayers.tab;
         if (prayers.openRequestId case final id?) {
-          return TabScreen(children: [MyRequestPage(request: prayers.myRequestById(id))]);
+          return TabScreen(
+            children: [MyRequestPage(request: prayers.myRequestById(id))],
+          );
         }
         final (kicker, title) = switch (tab) {
-          PrayerTab.wall => ('${prayers.openCount} open requests', 'Someone needs your voice'),
+          PrayerTab.wall => (
+            '${prayers.openCount} open requests',
+            'Someone needs your voice',
+          ),
           PrayerTab.mine => (
             '${prayers.myRequests.length} of ${PrayerStore.maxOpenRequests} open requests',
             'Your prayer requests',
@@ -88,24 +96,37 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
                     children: [
                       const _WallControls(),
                       if (prayers.wallError != null)
-                        _WallLoadError(message: prayers.wallError!, onRetry: prayers.refreshWall),
+                        _WallLoadError(
+                          message: prayers.wallError!,
+                          onRetry: prayers.retryWallLoad,
+                        ),
                       if (prayers.wallLoading && prayers.requests.isNotEmpty)
                         const LinearProgressIndicator(minHeight: 2),
                       if (prayers.requests.isEmpty && prayers.wallLoading)
                         const Padding(
                           padding: EdgeInsets.all(24),
-                          child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                          child: Center(
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          ),
                         )
-                      else if (prayers.requests.isEmpty && prayers.wallError == null)
+                      else if (prayers.requests.isEmpty &&
+                          prayers.wallError == null)
                         _WallEmpty(filters: prayers.filters)
                       else if (prayers.requests.isNotEmpty)
-                        ...gapped([for (final r in prayers.requests) RequestCard(request: r)], 12),
+                        ...gapped([
+                          for (final r in prayers.requests)
+                            RequestCard(request: r),
+                        ], 12),
                       if (prayers.hasMoreWall || prayers.loadingMore)
                         AppButton(
-                          label: prayers.loadingMore ? 'Loading…' : 'Load more requests',
+                          label: prayers.loadingMore
+                              ? 'Loading…'
+                              : 'Load more requests',
                           variant: AppButtonVariant.white,
                           expand: true,
-                          onPressed: prayers.loadingMore || prayers.wallLoading ? null : prayers.loadMore,
+                          onPressed: prayers.loadingMore || prayers.wallLoading
+                              ? null
+                              : prayers.loadMore,
                         ),
                     ],
                   ),
@@ -142,7 +163,9 @@ class _WallControls extends StatefulWidget {
 
 class _WallControlsState extends State<_WallControls> {
   Timer? _searchDelay;
-  late final TextEditingController _search = TextEditingController(text: services.prayers.filters.search);
+  late final TextEditingController _search = TextEditingController(
+    text: services.prayers.filters.search,
+  );
 
   @override
   void dispose() {
@@ -159,51 +182,76 @@ class _WallControlsState extends State<_WallControls> {
         controller: _search,
         onChanged: (value) {
           _searchDelay?.cancel();
-          _searchDelay = Timer(const Duration(milliseconds: 280), () => services.prayers.search(value));
+          _searchDelay = Timer(
+            const Duration(milliseconds: 280),
+            () => services.prayers.search(value),
+          );
         },
         decoration: InputDecoration(
           hintText: 'Search requests',
           prefixIcon: const Icon(LucideIcons.search, size: 18),
           filled: true,
           fillColor: AppColors.card,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppColors.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppColors.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppColors.espresso)),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: const BorderSide(color: AppColors.line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: const BorderSide(color: AppColors.line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: const BorderSide(color: AppColors.espresso),
+          ),
         ),
       ),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: gapped([
-            _WallPill(
-              'Newest',
-              selected: services.prayers.filters.sort == PrayerWallSort.newest,
-              onTap: () => _set(sort: PrayerWallSort.newest),
-            ),
-            _WallPill(
-              'Ending soon',
-              selected: services.prayers.filters.sort == PrayerWallSort.endingSoon,
-              onTap: () => _set(sort: PrayerWallSort.endingSoon),
-            ),
-            _WallPill(
-              'Saved',
-              selected: services.prayers.filters.savedOnly,
-              onTap: () => _set(saved: !services.prayers.filters.savedOnly),
-            ),
-            _WallPill(
-              'Not prayed today',
-              selected: services.prayers.filters.notPrayedToday,
-              onTap: () => _set(notPrayed: !services.prayers.filters.notPrayedToday),
-            ),
-            AppButton(
-              label: 'Filters',
-              icon: LucideIcons.slidersHorizontal,
-              small: true,
-              variant: AppButtonVariant.white,
-              onPressed: () => showAppSheet<void>(context, (_) => const _PrayerFilterSheet()),
-            ),
-          ], 7, axis: Axis.horizontal),
+          children: gapped(
+            [
+              _WallPill(
+                'Newest',
+                selected:
+                    services.prayers.filters.sort == PrayerWallSort.newest,
+                onTap: () => _set(sort: PrayerWallSort.newest),
+              ),
+              _WallPill(
+                'Ending soon',
+                selected:
+                    services.prayers.filters.sort == PrayerWallSort.endingSoon,
+                onTap: () => _set(sort: PrayerWallSort.endingSoon),
+              ),
+              _WallPill(
+                'Saved',
+                selected: services.prayers.filters.savedOnly,
+                onTap: () => _set(saved: !services.prayers.filters.savedOnly),
+              ),
+              _WallPill(
+                'Not prayed today',
+                selected: services.prayers.filters.notPrayedToday,
+                onTap: () =>
+                    _set(notPrayed: !services.prayers.filters.notPrayedToday),
+              ),
+              AppButton(
+                label: 'Filters',
+                icon: LucideIcons.slidersHorizontal,
+                small: true,
+                variant: AppButtonVariant.white,
+                onPressed: () => showAppSheet<void>(
+                  context,
+                  (_) => const _PrayerFilterSheet(),
+                ),
+              ),
+            ],
+            7,
+            axis: Axis.horizontal,
+          ),
         ),
       ),
     ], 12),
@@ -227,7 +275,9 @@ class _WallPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: selected ? AppColors.espresso : AppColors.card,
-    shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.espresso : AppColors.line)),
+    shape: StadiumBorder(
+      side: BorderSide(color: selected ? AppColors.espresso : AppColors.line),
+    ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -235,7 +285,11 @@ class _WallPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
         child: Text(
           label,
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? AppColors.card : AppColors.ink),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? AppColors.card : AppColors.ink,
+          ),
         ),
       ),
     ),
@@ -265,15 +319,26 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          _WallPill('All', selected: _category == null, onTap: () => setState(() => _category = null)),
+          _WallPill(
+            'All',
+            selected: _category == null,
+            onTap: () => setState(() => _category = null),
+          ),
           for (final category in services.prayers.categories)
-            _WallPill(category, selected: _category == category, onTap: () => setState(() => _category = category)),
+            _WallPill(
+              category,
+              selected: _category == category,
+              onTap: () => setState(() => _category = category),
+            ),
         ],
       ),
       Row(
         children: [
           const Expanded(child: Text('Prayer count', style: AppText.h3)),
-          Text('${_count.start.round()}–${_count.end.round()}', style: AppText.muted),
+          Text(
+            '${_count.start.round()}–${_count.end.round()}',
+            style: AppText.muted,
+          ),
         ],
       ),
       RangeSlider(
@@ -299,7 +364,12 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
               label: 'Clear',
               variant: AppButtonVariant.white,
               onPressed: () {
-                services.prayers.updateFilters(services.prayers.filters.copyWith(clearCategory: true, clearPrayerCount: true));
+                services.prayers.updateFilters(
+                  services.prayers.filters.copyWith(
+                    clearCategory: true,
+                    clearPrayerCount: true,
+                  ),
+                );
                 Navigator.of(context).pop();
               },
             ),
@@ -332,20 +402,40 @@ class _WallEmpty extends StatelessWidget {
 
   final PrayerWallFilters filters;
 
-  bool get filtered => filters.search.isNotEmpty || filters.savedOnly || filters.notPrayedToday ||
-      filters.category != null || filters.minimumPrayerCount != null || filters.maximumPrayerCount != null;
+  bool get filtered =>
+      filters.search.isNotEmpty ||
+      filters.savedOnly ||
+      filters.notPrayedToday ||
+      filters.category != null ||
+      filters.minimumPrayerCount != null ||
+      filters.maximumPrayerCount != null;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: AppColors.line)),
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppColors.line),
+    ),
     child: Column(
       children: [
         const Icon(LucideIcons.heartHandshake, size: 28, color: AppColors.warm),
         const SizedBox(height: 8),
-        Text(filtered ? 'No requests match these filters' : 'No open prayer requests yet', style: AppText.h3),
+        Text(
+          filtered
+              ? 'No requests match these filters'
+              : 'No open prayer requests yet',
+          style: AppText.h3,
+        ),
         const SizedBox(height: 4),
-        Text(filtered ? 'Try another search or clear a filter.' : 'Tap Ask for prayer to share a request.', textAlign: TextAlign.center, style: AppText.muted),
+        Text(
+          filtered
+              ? 'Try another search or clear a filter.'
+              : 'Tap Ask for prayer to share a request.',
+          textAlign: TextAlign.center,
+          style: AppText.muted,
+        ),
       ],
     ),
   );
@@ -360,10 +450,18 @@ class _WallLoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: AppColors.warmSoft, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(
+      color: AppColors.warmSoft,
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Row(
       children: [
-        Expanded(child: Text(message, style: const TextStyle(color: AppColors.noteText, fontSize: 13))),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(color: AppColors.noteText, fontSize: 13),
+          ),
+        ),
         TextButton(onPressed: onRetry, child: const Text('Retry')),
       ],
     ),
@@ -374,7 +472,8 @@ class _PrayerTabs extends StatelessWidget {
   const _PrayerTabs();
 
   @override
-  Widget build(BuildContext context) => Watch([services.prayers], builder: _build);
+  Widget build(BuildContext context) =>
+      Watch([services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
     final prayers = services.prayers;
@@ -382,7 +481,11 @@ class _PrayerTabs extends StatelessWidget {
     return SegmentedTabs<PrayerTab>(
       segments: [
         const Segment(value: PrayerTab.wall, label: 'Wall'),
-        Segment(value: PrayerTab.mine, label: 'For me', badge: newPrayers > 0 ? CountBadge('$newPrayers') : null),
+        Segment(
+          value: PrayerTab.mine,
+          label: 'For me',
+          badge: newPrayers > 0 ? CountBadge('$newPrayers') : null,
+        ),
         const Segment(value: PrayerTab.history, label: 'History'),
       ],
       selected: prayers.tab,

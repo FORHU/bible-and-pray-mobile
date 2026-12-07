@@ -19,62 +19,82 @@ class _Tokens implements TokenAccess {
 }
 
 void main() {
-  test('History is paginated and expired rounds do not expose playable audio', () async {
-    final now = DateTime.now().toUtc();
-    final activeStart = now.subtract(const Duration(minutes: 10)).toIso8601String();
-    final activeExpiry = now.add(const Duration(hours: 23)).toIso8601String();
-    final expiredStart = now.subtract(const Duration(days: 2)).toIso8601String();
-    final expiredExpiry = now.subtract(const Duration(days: 1)).toIso8601String();
-    final calls = <http.Request>[];
-    final client = ApiClient(
-      MockClient((request) async {
-        calls.add(request);
-        final page = int.parse(request.url.queryParameters['page']!);
-        final item = _historyItem(
-          id: 'request-$page',
-          roundId: 'round-$page',
-          roundNumber: page,
-          status: page == 1 ? 'active' : 'expired',
-          startedAt: page == 1 ? activeStart : expiredStart,
-          expiresAt: page == 1 ? activeExpiry : expiredExpiry,
-          audioUrl: '/v1/prayers/audio/$page',
-        );
-        return http.Response(
-          jsonEncode({
-            'message': {'items': [item], 'total': 2, 'page': page, 'pageSize': 1},
-          }),
-          200,
-        );
-      }),
-      baseUrl: 'https://example.test',
-    )..tokens = _Tokens();
-    final repository = ApiPrayerRepository(client);
+  test(
+    'History is paginated and expired rounds do not expose playable audio',
+    () async {
+      final now = DateTime.now().toUtc();
+      final activeStart = now
+          .subtract(const Duration(minutes: 10))
+          .toIso8601String();
+      final activeExpiry = now.add(const Duration(hours: 23)).toIso8601String();
+      final expiredStart = now
+          .subtract(const Duration(days: 2))
+          .toIso8601String();
+      final expiredExpiry = now
+          .subtract(const Duration(days: 1))
+          .toIso8601String();
+      final calls = <http.Request>[];
+      final client = ApiClient(
+        MockClient((request) async {
+          calls.add(request);
+          final page = int.parse(request.url.queryParameters['page']!);
+          final item = _historyItem(
+            id: 'request-$page',
+            roundId: 'round-$page',
+            roundNumber: page,
+            status: page == 1 ? 'active' : 'expired',
+            startedAt: page == 1 ? activeStart : expiredStart,
+            expiresAt: page == 1 ? activeExpiry : expiredExpiry,
+            audioUrl: '/v1/prayers/audio/$page',
+          );
+          return http.Response(
+            jsonEncode({
+              'message': {
+                'items': [item],
+                'total': 2,
+                'page': page,
+                'pageSize': 1,
+              },
+            }),
+            200,
+          );
+        }),
+        baseUrl: 'https://example.test',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
 
-    final firstPage = await repository.fetchHistoryPage(page: 1, pageSize: 1);
-    final secondPage = await repository.fetchHistoryPage(page: 2, pageSize: 1);
-    final history = [...firstPage.items, ...secondPage.items];
+      final firstPage = await repository.fetchHistoryPage(page: 1, pageSize: 1);
+      final secondPage = await repository.fetchHistoryPage(
+        page: 2,
+        pageSize: 1,
+      );
+      final history = [...firstPage.items, ...secondPage.items];
 
-    expect(repository.supportsHistory, isTrue);
-    expect(repository.supportsHistoryActions, isTrue);
-    expect(calls.map((call) => call.url.path), [
-      '/v1/prayers/history',
-      '/v1/prayers/history',
-    ]);
-    expect(calls.map((call) => call.url.queryParameters), [
-      {'page': '1', 'pageSize': '1'},
-      {'page': '2', 'pageSize': '1'},
-    ]);
-    expect(calls.first.headers['authorization'], 'Bearer demo-token');
-    expect(history.first.rounds.single.roundNumber, 1);
-    expect(history.first.rounds.single.status, PrayerRoundStatus.active);
-    expect(history.first.hasActiveRound, isTrue);
-    expect(history.first.rounds.single.prayers.single.audioUrl, 'https://example.test/v1/prayers/audio/1');
-    expect(history.last.rounds.single.status, PrayerRoundStatus.expired);
-    expect(history.last.hasActiveRound, isFalse);
-    expect(history.last.rounds.single.prayers.single.name, 'Mia');
-    expect(history.last.rounds.single.prayers.single.audioUrl, isNull);
-    expect(history.last.rounds.single.canPlayAudio, isFalse);
-  });
+      expect(repository.supportsHistory, isTrue);
+      expect(repository.supportsHistoryActions, isTrue);
+      expect(calls.map((call) => call.url.path), [
+        '/v1/prayers/history',
+        '/v1/prayers/history',
+      ]);
+      expect(calls.map((call) => call.url.queryParameters), [
+        {'page': '1', 'pageSize': '1'},
+        {'page': '2', 'pageSize': '1'},
+      ]);
+      expect(calls.first.headers['authorization'], 'Bearer demo-token');
+      expect(history.first.rounds.single.roundNumber, 1);
+      expect(history.first.rounds.single.status, PrayerRoundStatus.active);
+      expect(history.first.hasActiveRound, isTrue);
+      expect(
+        history.first.rounds.single.prayers.single.audioUrl,
+        'https://example.test/v1/prayers/audio/1',
+      );
+      expect(history.last.rounds.single.status, PrayerRoundStatus.expired);
+      expect(history.last.hasActiveRound, isFalse);
+      expect(history.last.rounds.single.prayers.single.name, 'Mia');
+      expect(history.last.rounds.single.prayers.single.audioUrl, isNull);
+      expect(history.last.rounds.single.canPlayAudio, isFalse);
+    },
+  );
 
   test('My requests loads all owned pages and the full active round', () async {
     final calls = <http.Request>[];
@@ -87,7 +107,12 @@ void main() {
             : [_mineRequest(id: 'answered-request', status: 'answered')];
         return http.Response(
           jsonEncode({
-            'message': {'items': items, 'total': 51, 'page': page, 'pageSize': 50},
+            'message': {
+              'items': items,
+              'total': 51,
+              'page': page,
+              'pageSize': 50,
+            },
           }),
           200,
         );
@@ -98,11 +123,25 @@ void main() {
 
     final mine = await repository.fetchMyRequests();
 
-    expect(calls.every((call) => call.url.queryParameters['activeOnly'] == 'true'), isTrue);
-    expect(calls.map((call) => call.url.path), ['/v1/prayers/mine', '/v1/prayers/mine']);
+    expect(
+      calls.every((call) => call.url.queryParameters['activeOnly'] == 'true'),
+      isTrue,
+    );
+    expect(calls.map((call) => call.url.path), [
+      '/v1/prayers/mine',
+      '/v1/prayers/mine',
+    ]);
     expect(calls.map((call) => call.url.queryParameters['page']), ['1', '2']);
-    expect(calls.every((call) => call.url.queryParameters['pageSize'] == '50'), isTrue);
-    expect(calls.every((call) => call.headers['authorization'] == 'Bearer demo-token'), isTrue);
+    expect(
+      calls.every((call) => call.url.queryParameters['pageSize'] == '50'),
+      isTrue,
+    );
+    expect(
+      calls.every(
+        (call) => call.headers['authorization'] == 'Bearer demo-token',
+      ),
+      isTrue,
+    );
     expect(mine, hasLength(50));
     expect(mine.first.id, 'owned-0');
     expect(mine.first.prayedCount, 4);
@@ -112,7 +151,146 @@ void main() {
     expect(mine.first.roundId, 'owned-0-round-3');
     expect(mine.first.roundStartedAt, isNotNull);
     expect(mine.first.expiresAt, isNotNull);
-    expect(mine.first.voices.first.audioUrl, 'https://example.test/v1/prayers/responses/owned-0-prayer-0/audio');
+    expect(
+      mine.first.voices.first.audioUrl,
+      'https://example.test/v1/prayers/responses/owned-0-prayer-0/audio',
+    );
+    expect(mine.first.voices.first.requiresAuthentication, isTrue);
+  });
+
+  test('Prayer response pages preserve contributor names, audio routes and total metadata', () async {
+    final calls = <http.Request>[];
+    final client = ApiClient(
+      MockClient((request) async {
+        calls.add(request);
+        final page = int.parse(request.url.queryParameters['page']!);
+        final pageSize = int.parse(request.url.queryParameters['pageSize']!);
+        final start = (page - 1) * pageSize;
+        final count = (125 - start).clamp(0, pageSize);
+        return http.Response(
+          jsonEncode({
+            'message': {
+              'items': [
+                for (var i = start; i < start + count; i++)
+                  {
+                    'id': 'response-$i',
+                    'requestId': 'request-1',
+                    'roundId': 'round-1',
+                    'contributor': {
+                      'id': 'participant-$i',
+                      'name': 'Contributor $i',
+                    },
+                    'responder': {'name': 'Contributor $i', 'location': 'Cebu'},
+                    'durationMs': 12000,
+                    'mimeType': 'audio/wav',
+                    'createdAt': DateTime.utc(
+                      2026,
+                      12,
+                      6,
+                      12,
+                      i,
+                    ).toIso8601String(),
+                    'audioExpiresAt': '2026-12-07T12:00:00.000Z',
+                    'audioAvailable': true,
+                    'audioUrl': '/v1/prayers/recordings/response-$i/audio',
+                    'mine': false,
+                    'transcript': null,
+                  },
+              ],
+              'total': 125,
+              'page': page,
+              'pageSize': pageSize,
+            },
+          }),
+          200,
+        );
+      }),
+      baseUrl: 'https://example.test/api',
+    )..tokens = _Tokens();
+    final repository = ApiPrayerRepository(client);
+
+    final first = await repository.fetchPrayerResponses(
+      requestId: 'request-1',
+      roundId: 'round-1',
+      page: 1,
+      pageSize: 50,
+    );
+    final second = await repository.fetchPrayerResponses(
+      requestId: 'request-1',
+      roundId: 'round-1',
+      page: 2,
+      pageSize: 50,
+    );
+    final third = await repository.fetchPrayerResponses(
+      requestId: 'request-1',
+      roundId: 'round-1',
+      page: 3,
+      pageSize: 50,
+    );
+    final voices = [...first.items, ...second.items, ...third.items];
+
+    expect(first.total, 125);
+    expect(second.page, 2);
+    expect(voices, hasLength(125));
+    expect(voices.map((voice) => voice.personId).toSet(), hasLength(125));
+    expect(voices.map((voice) => voice.personId), [
+      for (var i = 0; i < 125; i++) 'response-$i',
+    ]);
+    expect(voices.map((voice) => voice.displayName), [
+      for (var i = 0; i < 125; i++) 'Contributor $i',
+    ]);
+    expect(
+      voices.first.audioUrl,
+      'https://example.test/api/v1/prayers/recordings/response-0/audio',
+    );
+    expect(voices.first.requiresAuthentication, isTrue);
+    expect(calls.map((call) => call.url.queryParameters['page']), [
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(
+      calls.every((call) => call.url.queryParameters['pageSize'] == '50'),
+      isTrue,
+    );
+    expect(
+      calls.every(
+        (call) => call.url.path == '/api/v1/prayers/requests/request-1/prayers',
+      ),
+      isTrue,
+    );
+    expect(
+      calls.every(
+        (call) => call.headers['authorization'] == 'Bearer demo-token',
+      ),
+      isTrue,
+    );
+  });
+
+  test('Wall rejects incomplete or mismatched pagination metadata', () async {
+    final client = ApiClient(
+      MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'message': {
+              'items': [],
+              'categories': [],
+              'total': 125,
+              'page': 2,
+              'pageSize': 50,
+            },
+          }),
+          200,
+        ),
+      ),
+      baseUrl: 'https://example.test',
+    )..tokens = _Tokens();
+    final repository = ApiPrayerRepository(client);
+
+    await expectLater(
+      repository.fetchWall(const PrayerWallFilters(page: 1)),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('Wall parses the backend roundNumber for a restarted request', () async {
@@ -123,11 +301,20 @@ void main() {
           'roundId': 'round-4',
           'roundNumber': 4,
           'dayStartedAt': DateTime.now().toUtc().toIso8601String(),
-          'expiresAt': DateTime.now().toUtc().add(const Duration(hours: 24)).toIso8601String(),
+          'expiresAt': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 24))
+              .toIso8601String(),
         };
         return http.Response(
           jsonEncode({
-            'message': {'items': [restarted], 'categories': ['Work'], 'total': 1, 'page': 1, 'pageSize': 50},
+            'message': {
+              'items': [restarted],
+              'categories': ['Work'],
+              'total': 1,
+              'page': 1,
+              'pageSize': 50,
+            },
           }),
           200,
         );
@@ -155,8 +342,15 @@ void main() {
                 'dayStartedAt': '2026-12-04T00:00:00.000Z',
                 'expiresAt': '2026-12-05T00:00:00.000Z',
               }
-            : {'requestId': 'request-1', 'roundNumber': 3, 'status': 'answered'};
-        return http.Response(jsonEncode({'message': response}), request.method == 'POST' ? 201 : 200);
+            : {
+                'requestId': 'request-1',
+                'roundNumber': 3,
+                'status': 'answered',
+              };
+        return http.Response(
+          jsonEncode({'message': response}),
+          request.method == 'POST' ? 201 : 200,
+        );
       }),
       baseUrl: 'https://example.test',
     )..tokens = _Tokens();
@@ -180,65 +374,73 @@ void main() {
     expect(next.roundId, 'round-4');
   });
 
-  test('Wall query sends search, sorting, facets, and page with authentication', () async {
-    late http.Request sent;
-    final client = ApiClient(
-      MockClient((request) async {
-        sent = request;
-        return http.Response(
-          jsonEncode({
-            'message': {
-              'items': [],
-              'categories': ['Family', 'Health'],
-              'total': 0,
-              'page': 2,
-              'pageSize': 50,
-            },
-          }),
-          200,
-        );
-      }),
-      baseUrl: 'https://example.test/api',
-    )..tokens = _Tokens();
-    final repository = ApiPrayerRepository(client);
+  test(
+    'Wall query sends search, sorting, facets, and page with authentication',
+    () async {
+      late http.Request sent;
+      final client = ApiClient(
+        MockClient((request) async {
+          sent = request;
+          return http.Response(
+            jsonEncode({
+              'message': {
+                'items': [],
+                'categories': ['Family', 'Health'],
+                'total': 0,
+                'page': 2,
+                'pageSize': 50,
+              },
+            }),
+            200,
+          );
+        }),
+        baseUrl: 'https://example.test/api',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
 
-    final page = await repository.fetchWall(
-      const PrayerWallFilters(
-        search: 'healing',
-        sort: PrayerWallSort.endingSoon,
-        savedOnly: true,
-        notPrayedToday: true,
-        category: 'Health',
-        minimumPrayerCount: 5,
-        maximumPrayerCount: 70,
-        page: 2,
-      ),
-    );
+      final page = await repository.fetchWall(
+        const PrayerWallFilters(
+          search: 'healing',
+          sort: PrayerWallSort.endingSoon,
+          savedOnly: true,
+          notPrayedToday: true,
+          category: 'Health',
+          minimumPrayerCount: 5,
+          maximumPrayerCount: 70,
+          page: 2,
+        ),
+      );
 
-    expect(sent.url.path, '/api/v1/prayers/wall');
-    expect(sent.url.queryParameters, {
-      'q': 'healing',
-      'sort': 'endingSoon',
-      'saved': 'true',
-      'notPrayedToday': 'true',
-      'category': 'Health',
-      'minPrayerCount': '5',
-      'maxPrayerCount': '70',
-      'page': '2',
-      'pageSize': '50',
-    });
-    expect(sent.headers['authorization'], 'Bearer demo-token');
-    expect(page.categories, ['Family', 'Health']);
-    expect(page.page, 2);
-  });
+      expect(sent.url.path, '/api/v1/prayers/wall');
+      expect(sent.url.queryParameters, {
+        'q': 'healing',
+        'sort': 'endingSoon',
+        'saved': 'true',
+        'notPrayedToday': 'true',
+        'category': 'Health',
+        'minPrayerCount': '5',
+        'maxPrayerCount': '70',
+        'page': '2',
+        'pageSize': '50',
+      });
+      expect(sent.headers['authorization'], 'Bearer demo-token');
+      expect(page.categories, ['Family', 'Health']);
+      expect(page.page, 2);
+    },
+  );
 
   test('create text and toggle saved use the Prayer API routes', () async {
     final calls = <http.Request>[];
     final client = ApiClient(
       MockClient((request) async {
         calls.add(request);
-        final response = request.method == 'PUT' ? {'requestId': 'request-1', 'saved': true} : _textRequest;
-        return http.Response(jsonEncode({'message': response}), request.method == 'POST' ? 201 : 200);
+        final response = request.method == 'PUT'
+            ? {'requestId': 'request-1', 'saved': true}
+            : _textRequest;
+        return http.Response(
+          jsonEncode({'message': response}),
+          request.method == 'POST' ? 201 : 200,
+        );
       }),
       baseUrl: 'https://example.test',
     )..tokens = _Tokens();
@@ -285,7 +487,12 @@ void main() {
       read: () async => Uint8List.fromList([1, 2, 3, 4]),
     );
 
-    await repository.sendPrayer('request-1', clip.length, roundId: 'round-1', clip: clip);
+    await repository.sendPrayer(
+      'request-1',
+      clip.length,
+      roundId: 'round-1',
+      clip: clip,
+    );
 
     expect(sent.method, 'POST');
     expect(sent.url.path, '/v1/prayers/requests/request-1/prayers');
@@ -339,8 +546,54 @@ void main() {
     });
     expect(sent.bodyBytes, [9, 8, 7]);
     expect(request.kind, RequestKind.voice);
-    expect(request.requestAudioUrl, 'https://example.test/v1/prayers/requests/request-1/audio');
+    expect(
+      request.requestAudioUrl,
+      'https://example.test/v1/prayers/requests/request-1/audio',
+    );
+    expect(request.requestAudioRequiresAuthentication, isTrue);
   });
+
+  test(
+    'public signed request audio does not require API authentication',
+    () async {
+      const signedUrl =
+          'https://cdn.example.test/request-audio.wav?signature=abc';
+      final client = ApiClient(
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'message': {
+                ..._textRequest,
+                'kind': 'voice',
+                'text': null,
+                'requestAudioUrl': signedUrl,
+                'requestDurationMs': 8000,
+              },
+            }),
+            201,
+          ),
+        ),
+        baseUrl: 'https://example.test',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
+
+      final request = await repository.postRequest(
+        title: 'Strength today',
+        kind: RequestKind.voice,
+        category: 'Faith',
+        anonymous: false,
+        authorName: 'Reader',
+        place: 'Davao',
+        clip: RecordedClip(
+          length: const Duration(seconds: 8),
+          read: () async => Uint8List.fromList([9, 8, 7]),
+        ),
+      );
+
+      expect(request.requestAudioUrl, signedUrl);
+      expect(request.requestAudioRequiresAuthentication, isFalse);
+    },
+  );
 }
 
 Map<String, Object?> _historyItem({
@@ -384,8 +637,13 @@ Map<String, Object?> _historyItem({
   ],
 };
 
-Map<String, Object?> _mineRequest({required String id, String status = 'active'}) {
-  final startedAt = DateTime.now().toUtc().subtract(const Duration(minutes: 10));
+Map<String, Object?> _mineRequest({
+  required String id,
+  String status = 'active',
+}) {
+  final startedAt = DateTime.now().toUtc().subtract(
+    const Duration(minutes: 10),
+  );
   final expiresAt = startedAt.add(const Duration(hours: 24));
   return {
     'id': id,
