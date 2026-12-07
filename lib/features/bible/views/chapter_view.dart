@@ -129,7 +129,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
         final label = edition == null
             ? 'Downloaded'
             : '${edition.language} · ${edition.translation}';
-        final query = widget.version == bible.version
+        final query = bible.isLoaded && widget.version == bible.version
             ? ''
             : '?version=${widget.version}';
         return TabScreen(
@@ -185,7 +185,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
             _Pager(
               bookId: widget.bookId,
               number: widget.number,
-              chapters: chapters,
+              chapters: chapters ?? store.downloadedChapterCount,
               query: query,
             ),
             if (edition != null)

@@ -104,6 +104,13 @@ void main() {
               {'verse': 1, 'text': 'And it came to pass in the days when the judges judged, that there was a famine in the land.'},
             ],
           },
+          for (var chapter = 2; chapter <= 4; chapter++)
+            {
+              'chapter': chapter,
+              'verses': [
+                {'verse': 1, 'text': 'Text from downloaded chapter $chapter.'},
+              ],
+            },
         ],
       }),
     );
@@ -132,5 +139,13 @@ void main() {
     expect(find.text('Marked as read'), findsOneWidget);
     expect(find.text('Saved on this device. It reaches your account when you are back online.'), findsOneWidget);
     expect(services.bible.reading.hasPending, isTrue);
+
+    for (var chapter = 2; chapter <= 4; chapter++) {
+      await tapKey(tester, 'next-chapter');
+      expect(find.text('Text from downloaded chapter $chapter.'), findsOneWidget);
+    }
+    expect(find.byKey(const Key('next-chapter')), findsNothing);
+    await tapKey(tester, 'previous-chapter');
+    expect(find.text('Text from downloaded chapter 3.'), findsOneWidget);
   });
 }
