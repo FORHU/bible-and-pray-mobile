@@ -33,7 +33,7 @@ class ChapterStore extends LoadableStore {
 
   Chapter? _chapter;
   Map<int, Reading> _readings = const {};
-  bool _fromDownload = false;
+  int? _downloadedChapterCount;
   bool _voicesUnavailable = false;
   TextDirection _textDirection = TextDirection.ltr;
 
@@ -41,7 +41,7 @@ class ChapterStore extends LoadableStore {
   Future<void> fetch() async {
     final book = await _offline?.read(version, bookId);
     final downloaded = book?.chapter(number);
-    _fromDownload = downloaded != null;
+    _downloadedChapterCount = downloaded == null ? null : book!.chapters.length;
     _textDirection = book?.textDirection ?? _translationDirection();
     if (downloaded != null) {
       _chapter = downloaded;
@@ -69,7 +69,9 @@ class ChapterStore extends LoadableStore {
   Chapter get chapter => _chapter!;
 
   /// Read from the copy saved on this device.
-  bool get isFromDownload => _fromDownload;
+  bool get isFromDownload => _downloadedChapterCount != null;
+
+  int? get downloadedChapterCount => _downloadedChapterCount;
 
   /// Offline: the text is here but the voices are not.
   bool get voicesUnavailable => _voicesUnavailable;
