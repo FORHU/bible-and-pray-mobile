@@ -40,6 +40,13 @@ class ServerError extends ApiException {
   const ServerError(super.message, [super.code]);
 }
 
+/// 429: the server may specify the earliest time for a manual retry.
+class RateLimited extends ServerError {
+  const RateLimited(super.message, super.code, this.retryAt);
+
+  final DateTime? retryAt;
+}
+
 /// The server could not be reached or did not answer in time.
 class NetworkError extends ApiException {
   const NetworkError(super.message, [super.code]);

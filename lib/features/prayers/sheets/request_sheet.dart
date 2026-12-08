@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +8,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/audio/recorder.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -40,29 +44,55 @@ class _RequestSheetState extends State<RequestSheet> {
   bool _sent = false;
   bool _sending = false;
   String? _error;
+  RecordedClip? _failedClip;
+  DateTime? _retryAt;
+  Timer? _retryTimer;
+
+  int get _secondsUntilRetry {
+    final remaining = _retryAt?.difference(clock.now()).inMicroseconds ?? 0;
+    if (remaining <= 0) return 0;
+    return (remaining + Duration.microsecondsPerSecond - 1) ~/
+        Duration.microsecondsPerSecond;
+  }
+
+  void _setRetryDeadline(DateTime? deadline) {
+    _retryTimer?.cancel();
+    _retryAt = deadline;
+    if (_secondsUntilRetry == 0) return;
+    _retryTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_secondsUntilRetry == 0) timer.cancel();
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _recorder.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    if (_sending || _sent) return;
+    final clip = _recorder.clip;
+    if (_sending || _sent || clip == null || _secondsUntilRetry > 0) return;
     setState(() {
       _sending = true;
       _error = null;
     });
     try {
-      await services.prayers.pray(
-        widget.requestId,
-        _recorder.clip!.length,
-        clip: _recorder.clip,
-      );
+      await services.prayers.pray(widget.requestId, clip.length, clip: clip);
       if (mounted) setState(() => _sent = true);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
+        _failedClip = clip;
+        if (error is RateLimited) {
+          _setRetryDeadline(error.retryAt);
+          _error = error.retryAt == null
+              ? 'Please wait a moment, then tap Send again.'
+              : 'Your recording is still here. You can send the same take again.';
+          return;
+        }
         _error = switch (error.code) {
           'already_prayed_today' =>
             'You have already prayed for this request today.',
@@ -74,9 +104,10 @@ class _RequestSheetState extends State<RequestSheet> {
       });
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Could not send your prayer. Check your connection and try again.',
-        );
+        setState(() {
+          _failedClip = clip;
+          _error = 'Could not send your prayer. Check your connection and try again.';
+        });
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -118,6 +149,7 @@ class _RequestSheetState extends State<RequestSheet> {
             ],
           );
         }
+        final waitSeconds = _secondsUntilRetry;
         final full = request.isFull;
         final n = prayers.prayedCount(request);
         final voices = request.voices.take(RequestSheet.shownVoices).toList();
@@ -181,7 +213,7 @@ class _RequestSheetState extends State<RequestSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: gapped([
                   const Text('Pray for them', style: AppText.h2),
-                  if (_error != null)
+                  if (_error != null && identical(_failedClip, _recorder.clip))
                     Text(
                       _error!,
                       style: const TextStyle(
@@ -195,10 +227,16 @@ class _RequestSheetState extends State<RequestSheet> {
                     playbackText: 'Lord, please be with them today. Amen.',
                   ),
                   AppButton(
-                    label: _sending ? 'Sending…' : 'Send my prayer',
+                    label: _sending
+                        ? 'Sending…'
+                        : waitSeconds > 0 &&
+                              _recorder.phase == RecorderPhase.done
+                        ? 'Send in ${formatClock(waitSeconds)}'
+                        : 'Send my prayer',
                     expand: true,
                     onPressed:
                         !_sending &&
+                            waitSeconds == 0 &&
                             _recorder.phase == RecorderPhase.done &&
                             _recorder.clip != null
                         ? _send
