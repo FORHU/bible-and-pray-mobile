@@ -9,7 +9,11 @@ import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../../shared/components/top_bar.dart';
-import '../api/sample_circles.dart';
+import '../models/circle.dart';
+import '../sheets/circle_detail_sheet.dart';
+import '../sheets/create_circle_sheet.dart';
+import '../sheets/discover_circles_sheet.dart';
+import '../sheets/join_by_code_sheet.dart';
 
 /// The Circles tab, following the V3 prototype's "Your circles" screen: the title block, the line
 /// about who a circle is for, Create / Find public / Code, then one card per circle, then the note
@@ -19,73 +23,112 @@ import '../api/sample_circles.dart';
 /// the note at the foot of the screen states it. Circles are compared only by how many times they
 /// have finished the Bible.
 ///
-/// There is no circles endpoint, so the cards are example data and the controls say so when tapped
-/// rather than appearing to work.
+/// Backed by `services.circles`: live via bible-and-pray-api's Phase 1 Circles API in the shipped
+/// app, or the prototype's example circles in [Services.mock].
 class CirclesView extends StatelessWidget {
   const CirclesView({super.key});
 
-  static const _unavailable = 'Circles are a preview in this demo.';
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: services.circles,
+      builder: (context, _) => TabScreen(
+        children: [
+          const TopBar(title: 'Circles'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: gapped([
+              const TitleBlock(kicker: 'Churches, fellowships, friends', title: 'Your circles'),
+              const Text(
+                'Any group can make a circle: a church, a Bible study or a group of friends. Each '
+                'reads its own Bible and prays together, with no limits inside.',
+                style: AppText.muted,
+              ),
+            ], 6),
+          ),
+          Row(
+            children: gapped([
+              Expanded(
+                child: AppButton(
+                  key: const Key('circle-create'),
+                  label: 'Create',
+                  icon: LucideIcons.plus,
+                  onPressed: () => showCreateCircleSheet(context),
+                ),
+              ),
+              Expanded(
+                child: AppButton(
+                  key: const Key('circle-find'),
+                  label: 'Find public',
+                  variant: AppButtonVariant.white,
+                  onPressed: () => showDiscoverCirclesSheet(context),
+                ),
+              ),
+              Expanded(
+                child: AppButton(
+                  key: const Key('circle-code'),
+                  label: 'Code',
+                  variant: AppButtonVariant.white,
+                  onPressed: () => showJoinByCodeSheet(context),
+                ),
+              ),
+            ], 10, axis: Axis.horizontal),
+          ),
+          _CircleList(),
+          const KeepNote(
+            'Member counts are never shown, so a big church and a small group are equal. Circles are '
+            'compared by how many times they have finished the Bible.',
+          ),
+          if (services.isMockMode)
+            const FinePrint(
+              'These circles are example data for the demo. Nothing here is saved or shared.',
+              center: false,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleList extends StatelessWidget {
+  const _CircleList();
 
   @override
   Widget build(BuildContext context) {
-    return TabScreen(
-      children: [
-        const TopBar(title: 'Circles'),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: gapped([
-            const TitleBlock(kicker: 'Churches, fellowships, friends', title: 'Your circles'),
-            const Text(
-              'Any group can make a circle: a church, a Bible study or a group of friends. Each '
-              'reads its own Bible and prays together, with no limits inside.',
-              style: AppText.muted,
-            ),
-          ], 6),
-        ),
-        Row(
-          children: gapped([
-            Expanded(
-              child: AppButton(
-                key: const Key('circle-create'),
-                label: 'Create',
-                icon: LucideIcons.plus,
-                onPressed: () => services.toasts.show('Creating a circle is not built yet.'),
-              ),
-            ),
-            Expanded(
-              child: AppButton(
-                key: const Key('circle-find'),
-                label: 'Find public',
-                variant: AppButtonVariant.white,
-                onPressed: () => services.toasts.show('$_unavailable Public circles are not listed yet.'),
-              ),
-            ),
-            Expanded(
-              child: AppButton(
-                key: const Key('circle-code'),
-                label: 'Code',
-                variant: AppButtonVariant.white,
-                onPressed: () => services.toasts.show('$_unavailable Invite codes are not built yet.'),
-              ),
-            ),
-          ], 10, axis: Axis.horizontal),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: gapped([
-            for (var i = 0; i < sampleCircles.length; i++)
-              _CircleCard(circle: sampleCircles[i], seed: i + 4),
-          ], 10),
-        ),
-        const KeepNote(
-          'Member counts are never shown, so a big church and a small group are equal. Circles are '
-          'compared by how many times they have finished the Bible.',
-        ),
-        const FinePrint(
-          'These circles are example data for the demo. Nothing here is saved or shared.',
-          center: false,
-        ),
-      ],
+    final store = services.circles;
+    if (!store.isLoaded && store.isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (store.error != null && store.circles.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: gapped([
+          const Text('Could not load your circles.', style: AppText.muted),
+          AppButton(label: 'Retry', variant: AppButtonVariant.white, onPressed: () => store.load(force: true)),
+        ], 8),
+      );
+    }
+    if (store.circles.isEmpty) {
+      return const Text(
+        'You have not joined a circle yet. Create one, find a public circle, or join with a code.',
+        style: AppText.muted,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: gapped([
+        for (var i = 0; i < store.circles.length; i++) _CircleCard(circle: store.circles[i], seed: i + 4),
+        if (store.hasMore)
+          AppButton(
+            label: store.loadingMore ? 'Loading…' : 'Load more',
+            variant: AppButtonVariant.white,
+            expand: true,
+            onPressed: store.loadingMore ? null : store.loadMore,
+          ),
+      ], 10),
     );
   }
 }
@@ -109,9 +152,7 @@ class _CircleCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        // The prototype opens the circle's own page here. That page is not built, so rather than
-        // look broken or look finished, it says what it is.
-        onTap: () => services.toasts.show('${circle.name} is example data in this demo.'),
+        onTap: () => showCircleDetailSheet(context, circle.id),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 14, 12),
           child: Row(
@@ -167,7 +208,7 @@ class _CircleCard extends StatelessWidget {
                                 style: AppText.h3,
                               ),
                               Text(
-                                circle.progressLabel,
+                                circle.progressLabel ?? 'Progress not tracked yet',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.small.copyWith(fontFeatures: AppText.tabular),
@@ -178,15 +219,17 @@ class _CircleCard extends StatelessWidget {
                         const SizedBox(width: 10),
                         if (circle.newCount > 0)
                           CountBadge('${circle.newCount}')
-                        else
+                        else if (circle.percent != null)
                           Text(
                             '${circle.percent}%',
                             style: AppText.small.copyWith(fontFeatures: AppText.tabular),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    ProgressBar(value: circle.percent / 100),
+                    if (circle.percent != null) ...[
+                      const SizedBox(height: 8),
+                      ProgressBar(value: circle.percent! / 100),
+                    ],
                   ],
                 ),
               ),

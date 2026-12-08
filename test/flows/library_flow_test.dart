@@ -6,6 +6,7 @@ import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/edition.dart';
 import 'package:biblenprayer/features/bible/models/reading.dart';
 import 'package:biblenprayer/features/bible/models/verse.dart';
+import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
 import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
@@ -114,6 +115,7 @@ void main() {
       libraryRepository: MockLibraryRepository(latency: Duration.zero),
       offlineLibrary: offline,
       prayerRepository: MockPrayerRepository(latency: Duration.zero),
+      circleRepository: MockCircleRepository(latency: Duration.zero),
       pointsRepository: MockPointsRepository(latency: Duration.zero),
       playback: SimulatedPlaybackEngine(),
       newRecorder: SimulatedRecorder.new,

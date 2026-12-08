@@ -10,6 +10,9 @@ import '../features/bible/api/mock_bible_repository.dart';
 import '../features/bible/api/read_chapters_journal.dart';
 import '../features/bible/stores/bible_store.dart';
 import '../features/bible/stores/read_chapters_store.dart';
+import '../features/circles/api/api_circle_repository.dart';
+import '../features/circles/api/mock_circle_repository.dart';
+import '../features/circles/stores/circle_store.dart';
 import '../features/library/api/api_library_repository.dart';
 import '../features/library/api/mock_library_repository.dart';
 import '../features/library/offline/device_offline_library.dart';
@@ -44,6 +47,11 @@ PrayerRepository selectPrayerRepository({
   required ApiClient client,
 }) => demo ? MockPrayerRepository() : ApiPrayerRepository(client);
 
+/// Circles are always live API-backed in [Services.live] and [Services.demo], like the Bible and
+/// library; only [Services.mock] uses the example repository. A plain function for the same reason
+/// as [selectPrayerRepository].
+CircleRepository selectCircleRepository({required ApiClient client}) => ApiCircleRepository(client);
+
 /// The composition root: the one place that decides which implementations the app uses.
 ///
 /// Each feature's selected repository is passed here, so screens and stores do not depend on the
@@ -56,6 +64,7 @@ class Services {
     required LibraryRepository libraryRepository,
     required OfflineLibrary offlineLibrary,
     required PrayerRepository prayerRepository,
+    required CircleRepository circleRepository,
     required PointsRepository pointsRepository,
     required PlaybackEngine playback,
     required this.newRecorder,
@@ -73,6 +82,7 @@ class Services {
          prayerRepository,
          refreshOnTabChange: prayerRepository is ApiPrayerRepository,
        ),
+       circles = CircleStore(circleRepository),
        points = PointsStore(pointsRepository),
        player = PlayerStore(playback) {
     bible = BibleStore(
@@ -109,7 +119,7 @@ class Services {
     _signedInAs = who;
     prayers.load(force: true);
     if (!switched) return;
-    for (final store in [bible, library]) {
+    for (final store in [bible, library, circles]) {
       if (store.isLoaded || store.error != null) store.load(force: true);
     }
   }
@@ -133,6 +143,7 @@ class Services {
       ),
       offlineLibrary: offline ?? MemoryOfflineLibrary(),
       prayerRepository: MockPrayerRepository(latency: latency),
+      circleRepository: MockCircleRepository(latency: latency),
       pointsRepository: MockPointsRepository(latency: latency),
       playback: SimulatedPlaybackEngine(),
       newRecorder: SimulatedRecorder.new,
@@ -164,6 +175,7 @@ class Services {
       biblePreferences: DeviceBiblePreferences(),
       readChaptersJournal: DeviceReadChaptersJournal(),
       prayerRepository: selectPrayerRepository(demo: demo, client: client),
+      circleRepository: selectCircleRepository(client: client),
       pointsRepository: MockPointsRepository(),
       playback: playback,
       newRecorder: MicRecorder.new,
@@ -178,6 +190,7 @@ class Services {
   late final BibleStore bible;
   final LibraryStore library;
   final PrayerStore prayers;
+  final CircleStore circles;
   final PointsStore points;
   final PlayerStore player;
 
@@ -188,6 +201,7 @@ class Services {
     bible.load();
     library.load();
     prayers.load();
+    circles.load();
     points.load();
   }
 }

@@ -78,9 +78,11 @@ void main() {
       await tapKey(tester, 'nav-circles');
 
       for (final circle in sampleCircles) {
+        final progressLabel = circle.progressLabel;
+        expect(progressLabel, isNotNull, reason: circle.id);
         expect(find.byKey(Key('circle-${circle.id}')), findsOneWidget, reason: circle.id);
         expect(find.text(circle.name), findsOneWidget, reason: circle.name);
-        expect(find.text(circle.progressLabel), findsOneWidget, reason: circle.progressLabel);
+        expect(find.text(progressLabel!), findsOneWidget, reason: progressLabel);
       }
 
       // Public and private are told apart, and the admin circle says so.
@@ -119,20 +121,93 @@ void main() {
       }
     });
 
-    testWidgets('offers no working create, join or leave, and marks itself as example data', (
+    testWidgets('marks the example circles as example data for the demo', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-circles');
+
+      expect(find.textContaining('example data for the demo'), findsOneWidget);
+    });
+
+    testWidgets('Create opens a form that adds a new circle you own', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-circles');
+
+      await tapKey(tester, 'circle-create');
+      expect(find.text('Create a circle'), findsOneWidget);
+
+      await enterField(tester, 'create-circle-name', 'Friday Prayer Group');
+      await tapKey(tester, 'create-circle-submit');
+
+      expect(find.text('Circle created'), findsOneWidget);
+      await tapText(tester, 'Done');
+
+      expect(find.text('Friday Prayer Group'), findsOneWidget);
+    });
+
+    testWidgets('Find public opens Discover, where an unjoined public circle can be joined', (
       tester,
     ) async {
       await startApp(tester);
       await tapKey(tester, 'nav-circles');
 
-      expect(find.textContaining('example data for the demo'), findsOneWidget);
-      for (final label in ['Join', 'Leave', 'New circle']) {
-        expect(find.text(label), findsNothing, reason: label);
-      }
+      await tapKey(tester, 'circle-find');
+      expect(find.text('Find a public circle'), findsOneWidget);
 
-      // The designed controls are present, and tapping one says plainly that it is not built.
+      // Davao Victory Church is already joined; the two seeded Discover-only circles are not.
+      expect(find.text('Joined'), findsWidgets);
+      expect(find.text('Join'), findsWidgets);
+
+      await tapText(tester, 'Join');
+      expect(find.text('Joined'), findsWidgets);
+    });
+
+    testWidgets('Code opens a form, and an unknown code is rejected', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-circles');
+
+      await tapKey(tester, 'circle-code');
+      expect(find.text('Join with a code'), findsOneWidget);
+
+      await enterField(tester, 'join-code-field', 'not-a-real-invitation-code');
+      await tapKey(tester, 'join-code-submit');
+
+      expect(find.textContaining('invalid or no longer available'), findsOneWidget);
+    });
+
+    testWidgets('opening a circle shows its own page, and a member can leave it', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-circles');
+
+      await tapKey(tester, 'circle-c3'); // Tuesday Bible Study: an ordinary member, not the owner.
+      expect(find.text('Tuesday Bible Study'), findsWidgets);
+      expect(find.byKey(const Key('circle-leave')), findsOneWidget);
+
+      await tapKey(tester, 'circle-leave');
+
+      expect(find.text('Tuesday Bible Study'), findsNothing);
+    });
+
+    testWidgets('an admin can both manage a circle and leave it; the owner cannot leave', (
+      tester,
+    ) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-circles');
+
+      // Santos Family: the example data's admin circle.
+      await tapKey(tester, 'circle-c2');
+      expect(find.byKey(const Key('circle-edit')), findsOneWidget);
+      expect(find.byKey(const Key('circle-leave')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close'));
+      await settle(tester);
+
+      // A circle you just created makes you its owner, who cannot leave.
       await tapKey(tester, 'circle-create');
-      expect(find.textContaining('not built yet'), findsWidgets);
+      await enterField(tester, 'create-circle-name', 'My New Circle');
+      await tapKey(tester, 'create-circle-submit');
+      await tapText(tester, 'Done');
+      await tapText(tester, 'My New Circle');
+      expect(find.byKey(const Key('circle-edit')), findsOneWidget);
+      expect(find.byKey(const Key('circle-leave')), findsNothing);
     });
   });
 }
