@@ -40,6 +40,8 @@ Serve the complete `build/web` directory over HTTPS or loopback HTTP. Use revali
 
 To verify a fresh profile, open the preview online, sign in, and choose **Bible → Numbers → Download ASV**. Wait for **Downloaded**, close the browser, disconnect networking and reopen the same preview in that profile. Open **Bible → Your downloaded books → Numbers → Chapter 36** and scroll to verse 13.
 
+To automate this check with local test data, build against the local API and serve `build/web` with `python -m http.server 32242 --bind 127.0.0.1 --directory build/web`. With Chrome and Python Playwright installed, set `NUMBERS_QA_LOGIN` and `NUMBERS_QA_PASSWORD` in your environment for a disposable reader who owns Numbers. Run `python tool/check_numbers_web.py` from the repository root. It uses a temporary browser profile and starts a second Chrome process offline.
+
 The Apple, Google and Facebook buttons still sign in as the example reader without the API (that
 reader can browse and listen, but recording, reporting and buying need an email account).
 
