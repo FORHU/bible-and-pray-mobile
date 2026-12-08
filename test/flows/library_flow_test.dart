@@ -45,6 +45,28 @@ Future<void> _openBook(WidgetTester tester, String id) async {
 }
 
 void main() {
+  testWidgets('offline sandbox action requires an opted-in local build and saves the selected book', (tester) async {
+    await startApp(tester);
+    await _openBook(tester, 'ruth');
+    await tapKey(tester, 'buy-book');
+
+    final action = find.text('Test download (no charge)');
+    // The local sandbox test command in the README supplies both of these defines.
+    const enabled = bool.fromEnvironment('OFFLINE_SANDBOX');
+    const url = String.fromEnvironment('API_BASE_URL');
+    if (enabled && Uri.tryParse(url)?.host == '127.0.0.1') {
+      expect(find.byKey(const Key('purchase-continue')), findsNothing);
+      await tapText(tester, 'Test download (no charge)');
+      expect(services.library.owns('ruth'), isTrue);
+      expect(services.library.isDownloaded('ruth', 'en-asv'), isTrue);
+      expect(find.text('Downloaded'), findsOneWidget);
+    } else {
+      expect(action, findsNothing);
+      expect(find.byKey(const Key('purchase-continue')), findsOneWidget);
+      expect(services.library.owns('ruth'), isFalse);
+    }
+  });
+
   testWidgets('buying a book, downloading it, and removing the copy keeps it yours', (tester) async {
     await startApp(tester);
     await _openBook(tester, 'ruth');

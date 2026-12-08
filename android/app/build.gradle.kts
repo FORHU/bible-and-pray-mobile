@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -18,6 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.forhu.biblenprayer"
+        manifestPlaceholders["appLabel"] = "biblenprayer"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -51,6 +53,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            val defines = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
+            val sandboxFlag = Base64.getEncoder().encodeToString("OFFLINE_SANDBOX=true".toByteArray())
+            if (sandboxFlag in defines) {
+                applicationIdSuffix = ".offlinetest"
+                manifestPlaceholders["appLabel"] = "Bible Offline Test"
+            }
+        }
         release {
             signingConfig = signingConfigs.getByName("upload")
         }

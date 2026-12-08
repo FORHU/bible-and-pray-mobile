@@ -127,6 +127,27 @@ persisted as read/unread state.
 
 ## Android internal testing
 
+### Try a no-charge offline download over USB
+
+Start the staging API locally against a disposable development database using its normal setup, with `NODE_ENV=development`, `PAYMENT_PROVIDER=sandbox`, and `PORT=32123`. The host needs internet access for the first scripture download. Enable USB debugging, connect the Android device, and accept its debugging prompt. From this mobile checkout run the following, replacing `PHONE_SERIAL` with the identifier printed by `adb devices -l`.
+
+```sh
+flutter build apk --debug --dart-define=OFFLINE_SANDBOX=true --dart-define=API_BASE_URL=http://127.0.0.1:32123/api
+adb devices -l
+adb -s PHONE_SERIAL reverse tcp:32123 tcp:32123
+adb -s PHONE_SERIAL install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Open **Bible Offline Test** and create an email account on the local API. Tap **Bible**, choose a book, scroll to **Read offline**, and tap **Buy for … → Test download (no charge)**. Wait for **Downloaded**. Unplug the phone, turn on airplane mode with Wi-Fi off, force-stop **Bible Offline Test**, and reopen it. Under **Bible → Your downloaded books**, open the saved book and a chapter. Repeat `adb reverse` after reconnecting for another download.
+
+The test APK installs alongside the ordinary app. The test action requires a debug build, the explicit flag and a `127.0.0.1` API URL. The API must return a sandbox checkout and confirm ownership before the authenticated download succeeds. Run the focused widget check with the same build settings:
+
+```sh
+flutter test --dart-define=OFFLINE_SANDBOX=true --dart-define=API_BASE_URL=http://127.0.0.1:32123/api test/flows/library_flow_test.dart --plain-name "offline sandbox action"
+```
+
+### Play internal track
+
 GitHub Actions runs Flutter analysis and tests on pull requests and pushes to `staging` and `main`.
 Once the workflows are on `main`, open **Actions → Deploy to Play internal testing → Run workflow** and choose `main`.
 The build produces a signed AAB for `com.forhu.biblenprayer`, assigns a new version code, and verifies the package and upload certificate. The publish job checks the artifact checksum and uploads the same bundle to the internal track.
