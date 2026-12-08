@@ -1,0 +1,228 @@
+import '../../../app/api/api_client.dart';
+import 'circle_repository.dart';
+
+/// Circle calls backed by bible-and-pray-api's Phase 1 Circles API (`/v1/circles`).
+class ApiCircleRepository implements CircleRepository {
+  ApiCircleRepository(this._client);
+
+  final ApiClient _client;
+
+  @override
+  Future<CirclePage> fetchMyCircles({int page = 1, int pageSize = 20}) => _page(
+    '/v1/circles?${Uri(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}).query}',
+  );
+
+  @override
+  Future<CirclePage> discover({String q = '', int page = 1, int pageSize = 20}) => _page(
+    '/v1/circles/discover?${Uri(queryParameters: {
+          'q': q,
+          'page': '$page',
+          'pageSize': '$pageSize',
+        }).query}',
+  );
+
+  Future<CirclePage> _page(String path) async {
+    final response = _map(await _client.get(path, auth: true));
+    final rawItems = response['items'];
+    final total = response['total'];
+    final page = response['page'];
+    final pageSize = response['pageSize'];
+    if (rawItems is! List || total is! num || page is! num || pageSize is! num) {
+      throw const FormatException(
+        'Circle list response is missing items or pagination details.',
+      );
+    }
+    return CirclePage(
+      items: rawItems.map((item) => Circle.fromApi(_map(item))).toList(),
+      total: total.toInt(),
+      page: page.toInt(),
+      pageSize: pageSize.toInt(),
+    );
+  }
+
+  @override
+  Future<Circle> create({
+    required String name,
+    String? description,
+    required CircleVisibility visibility,
+    String? language,
+    String? country,
+  }) async {
+    final response = await _client.post(
+      '/v1/circles',
+      auth: true,
+      body: {
+        'name': name,
+        'description': description,
+        'visibility': _visibility(visibility),
+        'language': language,
+        'country': country,
+      },
+    );
+    return Circle.fromApi(_map(response));
+  }
+
+  @override
+  Future<Circle> fetchDetail(String id) async =>
+      Circle.fromApi(_map(await _client.get('/v1/circles/$id', auth: true)));
+
+  @override
+  Future<CircleJoinResult> joinPublic(String id) async =>
+      _joinResult(await _client.post('/v1/circles/$id/membership', auth: true));
+
+  @override
+  Future<void> leave(String id) async {
+    final response = _map(await _client.delete('/v1/circles/$id/membership', auth: true));
+    if (response['left'] != true) {
+      throw const FormatException('Leave Circle response did not confirm the change.');
+    }
+  }
+
+  @override
+  Future<CircleJoinResult> redeemInvite(String code) async => _joinResult(
+    await _client.post(
+      '/v1/circles/invitations/redeem',
+      auth: true,
+      body: {'code': code},
+    ),
+  );
+
+  CircleJoinResult _joinResult(Object? raw) {
+    final response = _map(raw);
+    final circle = response['circle'];
+    final joined = response['joined'];
+    if (circle is! Map || joined is! bool) {
+      throw const FormatException('Join Circle response is missing its Circle or joined flag.');
+    }
+    return CircleJoinResult(circle: Circle.fromApi(_map(circle)), joined: joined);
+  }
+
+  @override
+  Future<CircleInvite> createInvite({
+    required String circleId,
+    required CircleInviteType type,
+    DateTime? expiresAt,
+    int? maxUses,
+    bool rotate = false,
+  }) async {
+    final response = _map(
+      await _client.post(
+        '/v1/circles/$circleId/invitations',
+        auth: true,
+        body: {
+          'type': type == CircleInviteType.singleUse ? 'single_use' : 'reusable',
+          'expiresAt': expiresAt?.toUtc().toIso8601String(),
+          'maxUses': maxUses,
+          'rotate': rotate,
+        },
+      ),
+    );
+    final id = response['id'];
+    final code = response['code'];
+    final typeRaw = response['type'];
+    if (id is! String || code is! String || typeRaw is! String) {
+      throw const FormatException('Invitation response is missing its id, code or type.');
+    }
+    return CircleInvite(
+      id: id,
+      code: code,
+      type: typeRaw == 'single_use' ? CircleInviteType.singleUse : CircleInviteType.reusable,
+      expiresAt: DateTime.tryParse(_string(response['expiresAt'])),
+      maxUses: response['maxUses'] is num ? (response['maxUses'] as num).toInt() : null,
+    );
+  }
+
+  @override
+  Future<void> revokeInvite({required String circleId, required String inviteId}) async {
+    final response = _map(
+      await _client.delete('/v1/circles/$circleId/invitations/$inviteId', auth: true),
+    );
+    if (response['revoked'] != true) {
+      throw const FormatException('Revoke invitation response did not confirm the change.');
+    }
+  }
+
+  @override
+  Future<CircleMembersPage> fetchMembers({
+    required String circleId,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final query = Uri(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}).query;
+    final response = _map(
+      await _client.get('/v1/circles/$circleId/members?$query', auth: true),
+    );
+    final rawItems = response['items'];
+    final responsePage = response['page'];
+    final responsePageSize = response['pageSize'];
+    final hasMore = response['hasMore'];
+    if (rawItems is! List ||
+        responsePage is! num ||
+        responsePageSize is! num ||
+        hasMore is! bool) {
+      throw const FormatException(
+        'Circle members response is missing items or pagination details.',
+      );
+    }
+    return CircleMembersPage(
+      items: rawItems.map((item) => _member(_map(item))).toList(),
+      page: responsePage.toInt(),
+      pageSize: responsePageSize.toInt(),
+      hasMore: hasMore,
+    );
+  }
+
+  CircleMember _member(Map<String, dynamic> json) {
+    final userId = json['userId'];
+    final displayName = json['displayName'];
+    final role = json['role'];
+    final joinedAt = DateTime.tryParse(_string(json['joinedAt']));
+    if (userId is! String || displayName is! String || role is! String || joinedAt == null) {
+      throw const FormatException('Circle member is missing required fields.');
+    }
+    return CircleMember(
+      userId: userId,
+      displayName: displayName,
+      role: switch (role) {
+        'owner' => CircleRole.owner,
+        'admin' => CircleRole.admin,
+        _ => CircleRole.member,
+      },
+      joinedAt: joinedAt,
+    );
+  }
+
+  @override
+  Future<Circle> update({
+    required String circleId,
+    required String name,
+    String description = '',
+    required CircleVisibility visibility,
+    String language = '',
+    String country = '',
+  }) async {
+    final response = await _client.patch(
+      '/v1/circles/$circleId',
+      auth: true,
+      body: {
+        'name': name,
+        'description': description,
+        'visibility': _visibility(visibility),
+        'language': language,
+        'country': country,
+      },
+    );
+    return Circle.fromApi(_map(response));
+  }
+
+  static String _visibility(CircleVisibility visibility) =>
+      visibility == CircleVisibility.private ? 'private' : 'public';
+
+  static Map<String, dynamic> _map(Object? value) => value is Map<String, dynamic>
+      ? value
+      : value is Map
+      ? value.cast<String, dynamic>()
+      : <String, dynamic>{};
+
+  static String _string(Object? value) => value is String ? value : '';
+}

@@ -6,6 +6,7 @@ import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/edition.dart';
 import 'package:biblenprayer/features/bible/models/reading.dart';
 import 'package:biblenprayer/features/bible/models/verse.dart';
+import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
 import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
@@ -44,6 +45,28 @@ Future<void> _openBook(WidgetTester tester, String id) async {
 }
 
 void main() {
+  testWidgets('offline sandbox action requires an opted-in local build and saves the selected book', (tester) async {
+    await startApp(tester);
+    await _openBook(tester, 'ruth');
+    await tapKey(tester, 'buy-book');
+
+    final action = find.text('Test download (no charge)');
+    // The local sandbox test command in the README supplies both of these defines.
+    const enabled = bool.fromEnvironment('OFFLINE_SANDBOX');
+    const url = String.fromEnvironment('API_BASE_URL');
+    if (enabled && Uri.tryParse(url)?.host == '127.0.0.1') {
+      expect(find.byKey(const Key('purchase-continue')), findsNothing);
+      await tapText(tester, 'Test download (no charge)');
+      expect(services.library.owns('ruth'), isTrue);
+      expect(services.library.isDownloaded('ruth', 'en-asv'), isTrue);
+      expect(find.text('Downloaded'), findsOneWidget);
+    } else {
+      expect(action, findsNothing);
+      expect(find.byKey(const Key('purchase-continue')), findsOneWidget);
+      expect(services.library.owns('ruth'), isFalse);
+    }
+  });
+
   testWidgets('buying a book, downloading it, and removing the copy keeps it yours', (tester) async {
     await startApp(tester);
     await _openBook(tester, 'ruth');
@@ -104,6 +127,13 @@ void main() {
               {'verse': 1, 'text': 'And it came to pass in the days when the judges judged, that there was a famine in the land.'},
             ],
           },
+          for (var chapter = 2; chapter <= 4; chapter++)
+            {
+              'chapter': chapter,
+              'verses': [
+                {'verse': 1, 'text': 'Text from downloaded chapter $chapter.'},
+              ],
+            },
         ],
       }),
     );
@@ -114,6 +144,7 @@ void main() {
       libraryRepository: MockLibraryRepository(latency: Duration.zero),
       offlineLibrary: offline,
       prayerRepository: MockPrayerRepository(latency: Duration.zero),
+      circleRepository: MockCircleRepository(latency: Duration.zero),
       pointsRepository: MockPointsRepository(latency: Duration.zero),
       playback: SimulatedPlaybackEngine(),
       newRecorder: SimulatedRecorder.new,
@@ -132,5 +163,13 @@ void main() {
     expect(find.text('Marked as read'), findsOneWidget);
     expect(find.text('Saved on this device. It reaches your account when you are back online.'), findsOneWidget);
     expect(services.bible.reading.hasPending, isTrue);
+
+    for (var chapter = 2; chapter <= 4; chapter++) {
+      await tapKey(tester, 'next-chapter');
+      expect(find.text('Text from downloaded chapter $chapter.'), findsOneWidget);
+    }
+    expect(find.byKey(const Key('next-chapter')), findsNothing);
+    await tapKey(tester, 'previous-chapter');
+    expect(find.text('Text from downloaded chapter 3.'), findsOneWidget);
   });
 }

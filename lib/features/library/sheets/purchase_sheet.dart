@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/api/api_config.dart';
 import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
@@ -28,10 +30,49 @@ class PurchaseSheet extends StatefulWidget {
 }
 
 class _PurchaseSheetState extends State<PurchaseSheet> {
+  bool get _localTest => kDebugMode && const bool.fromEnvironment('OFFLINE_SANDBOX') && Uri.parse(ApiConfig.baseUrl).host == '127.0.0.1';
+
   _Step _step = _Step.intro;
   PurchaseStart? _start;
   Purchase? _result;
   String? _problem;
+
+  Future<void> _testDownload() async {
+    final version = services.bible.version;
+    final library = services.library;
+    setState(() {
+      _step = _Step.starting;
+      _problem = null;
+    });
+    try {
+      if (!library.owns(widget.bookId)) {
+        try {
+          final start = await library.buy(widget.bookId);
+          if (!start.checkout.isSandbox) {
+            throw StateError('The local API must use the sandbox provider.');
+          }
+          final purchase = await library.pay(start, PaymentOutcome.succeeded);
+          if (purchase.status != PurchaseStatus.completed) {
+            throw StateError('The sandbox has not confirmed this book. Try again.');
+          }
+        } on Conflict catch (e) {
+          if (e.code != 'already_owned') rethrow;
+        }
+      }
+      await library.download(widget.bookId, version);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _step = _Step.intro;
+        _problem = e is ApiException
+            ? _explain(e)
+            : e is StateError
+            ? e.message
+            : 'Could not save this book. Try again.';
+      });
+    }
+  }
 
   Future<void> _begin() async {
     setState(() {
@@ -94,6 +135,21 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
       children: [
         SheetHeader(kicker: 'Read offline', title: widget.bookName),
         ...switch (_step) {
+          _Step.intro || _Step.starting when _localTest => [
+            Text(
+              'Save ${widget.bookName} (${services.bible.edition.translation}) on this device using the local sandbox.',
+              style: AppText.small,
+            ),
+            if (_problem != null) _Problem(_problem!),
+            AppButton(
+              key: const Key('test-download'),
+              label: _step == _Step.starting
+                  ? 'Saving book…'
+                  : 'Test download (no charge)',
+              expand: true,
+              onPressed: _step == _Step.starting ? null : _testDownload,
+            ),
+          ],
           _Step.intro || _Step.starting => [
             Panel(
               gap: 4,

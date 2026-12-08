@@ -4,6 +4,7 @@ import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/progress.dart';
+import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
 import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
@@ -48,6 +49,7 @@ Services homeServices({
     ),
     offlineLibrary: MemoryOfflineLibrary(),
     prayerRepository: prayers ?? MockPrayerRepository(latency: Duration.zero),
+    circleRepository: MockCircleRepository(latency: Duration.zero),
     pointsRepository: MockPointsRepository(latency: Duration.zero),
     playback: SimulatedPlaybackEngine(),
     newRecorder: SimulatedRecorder.new,
