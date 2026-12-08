@@ -28,6 +28,18 @@ emulator. Point it elsewhere with `--dart-define=API_BASE_URL=https://…/api`. 
 Wi-Fi needs your computer's LAN address; over USB, `adb reverse tcp:3001 tcp:3001` makes
 `localhost` work.
 
+### Offline web preview
+
+Build the web reader with the pinned Flutter SDK. Replace `<test-api-base>` with the verified API URL ending in `/api`.
+
+```sh
+flutter build web --release --web-content-hash --no-web-resources-cdn "--dart-define=API_BASE_URL=<test-api-base>"
+```
+
+Serve the complete `build/web` directory over HTTPS or loopback HTTP. Use revalidation for `index.html`, `flutter_bootstrap.js`, `offline-worker.js`, `precache_manifest.json` and the unversioned `canvaskit/` files. The browser uses the Flutter asset manifest to cache the application and its renderer. The existing authenticated Download action saves each owned book separately in that browser profile.
+
+To verify a fresh profile, open the preview online, sign in, and choose **Bible → Numbers → Download ASV**. Wait for **Downloaded**, close the browser, disconnect networking and reopen the same preview in that profile. Open **Bible → Your downloaded books → Numbers → Chapter 36** and scroll to verse 13.
+
 The Apple, Google and Facebook buttons still sign in as the example reader without the API (that
 reader can browse and listen, but recording, reporting and buying need an email account).
 
