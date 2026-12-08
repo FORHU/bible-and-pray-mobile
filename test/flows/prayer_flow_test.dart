@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
@@ -15,6 +16,7 @@ import 'package:biblenprayer/features/prayers/components/request_body.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -261,6 +263,52 @@ void main() {
       expect(find.text('Prayer sent'), findsOneWidget);
     },
   );
+
+  for (final recordAgain in [false, true]) {
+    testWidgets('rate-limited Send can retry with recordAgain=$recordAgain', (
+      tester,
+    ) async {
+      final repository = _InFlightPrayerRepository();
+      await startApp(tester, using: _withPrayerRepository(repository));
+      await tapKey(tester, 'nav-prayers');
+      await tapText(tester, 'Healing for my 6-year-old daughter');
+      await recordFor(tester, const Duration(seconds: 3));
+      await tapText(tester, 'Send my prayer');
+      repository.submission.completeError(
+        RateLimited(
+          'Try again later.',
+          null,
+          clock.now().add(const Duration(seconds: 30)),
+        ),
+      );
+      await settle(tester);
+      final firstClip = repository.sentClip;
+      final retained = find.textContaining('Your recording is still here');
+      expect(retained, findsOneWidget);
+      expect(find.textContaining('Send in 0:'), findsOneWidget);
+      if (recordAgain) {
+        await tapText(tester, 'Record again');
+        expect(retained, findsNothing);
+        await recordFor(tester, const Duration(seconds: 2));
+        expect(retained, findsNothing);
+        expect(find.textContaining('Send in 0:'), findsOneWidget);
+      }
+      await tapText(
+        tester,
+        tester.widget<Text>(find.textContaining('Send in 0:')).data!,
+      );
+      expect(repository.submissionCount, 1);
+      await tester.pump(const Duration(seconds: 31));
+      expect(repository.submissionCount, 1);
+      repository.submission = Completer<void>();
+      await tapText(tester, 'Send my prayer');
+      expect(repository.submissionCount, 2);
+      expect(identical(repository.sentClip, firstClip), !recordAgain);
+      repository.submission.complete();
+      await settle(tester);
+      expect(find.text('Prayer sent'), findsOneWidget);
+    });
+  }
 
   testWidgets('written requests show their text on the wall', (tester) async {
     await startApp(tester);
@@ -655,7 +703,8 @@ class _HistoryRetryRepository extends MockPrayerRepository {
 class _InFlightPrayerRepository extends MockPrayerRepository {
   _InFlightPrayerRepository() : super(latency: Duration.zero);
 
-  final submission = Completer<void>();
+  var submission = Completer<void>();
+  RecordedClip? sentClip;
   int submissionCount = 0;
 
   @override
@@ -667,6 +716,7 @@ class _InFlightPrayerRepository extends MockPrayerRepository {
     String? responderId,
     String? responderName,
   }) {
+    sentClip = clip;
     submissionCount++;
     return submission.future;
   }

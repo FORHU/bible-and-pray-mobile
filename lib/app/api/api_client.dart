@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show CaseInsensitiveMap, parseHttpDate;
 
 import 'api_diagnostics.dart';
 import 'api_exception.dart';
@@ -494,6 +496,26 @@ class ApiClient {
     );
   }
 
+  static DateTime? _retryAt(Map<String, String> headers) {
+    final header = CaseInsensitiveMap.from(headers)['retry-after'];
+    if (header == null) return null;
+    final value = header.trim();
+    if (RegExp(r'^\d+$').hasMatch(value)) {
+      final seconds = int.tryParse(value);
+      // Ignore delays outside DateTime's representable range.
+      final now = clock.now().toUtc();
+      final maxSeconds =
+          (8640000000000000 - now.millisecondsSinceEpoch) ~/ 1000;
+      if (seconds == null || seconds > maxSeconds) return null;
+      return now.add(Duration(seconds: seconds));
+    }
+    try {
+      return parseHttpDate(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
   Object? _unwrap(http.Response response, {bool envelope = true}) {
     Object? decoded;
     Object? message;
@@ -516,6 +538,11 @@ class ApiClient {
       403 => Forbidden(text, code),
       404 => NotFound(text, code),
       409 => Conflict(text, code),
+      429 => RateLimited(
+        message is String ? message : 'Please wait a moment and try again.',
+        code,
+        _retryAt(response.headers),
+      ),
       _ => ServerError(text, code),
     };
   }
