@@ -39,10 +39,11 @@ class BookView extends StatelessWidget {
           if (bible.isLoaded && (version == null || version == bible.version)) {
             final book = bible.bookById(bookId);
             if (book != null) return _Online(book: book);
-            if (bible.booksLoading)
+            if (bible.booksLoading) {
               return const Center(
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               );
+            }
             return const _Missing();
           }
           final download = _download();
@@ -58,8 +59,9 @@ class BookView extends StatelessWidget {
 
   OfflineBookInfo? _download() {
     for (final d in services.library.downloads) {
-      if (d.bookId == bookId && (version == null || d.version == version))
+      if (d.bookId == bookId && (version == null || d.version == version)) {
         return d;
+      }
     }
     return null;
   }
