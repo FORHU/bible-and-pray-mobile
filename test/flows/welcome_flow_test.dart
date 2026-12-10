@@ -97,7 +97,7 @@ void main() {
     await tapKey(tester, 'nav-prayers');
     expect(find.text('Someone needs your voice'), findsOneWidget);
 
-    await tapKey(tester, 'nav-points');
+    await goToRoute(tester, '/points');
     expect(find.text('Add points'), findsOneWidget);
 
     await tapKey(tester, 'nav-home');

@@ -23,6 +23,16 @@ class MockPrayerRepository implements PrayerRepository {
   final Map<String, List<VoicePrayer>> _submittedPrayers = {};
   final List<PrayerRequest> _createdRequests = [];
 
+  /// Ids withdrawn via [cancelRequest]. Checked by every fetch below instead of deleting the
+  /// underlying fixture/created data, so a cancelled request stays gone on refresh without
+  /// disturbing the sample content it came from.
+  final Set<String> _cancelled = {};
+
+  /// The written request actually typed for a created request, keyed by its id. Absent (not just
+  /// null) for requests that never went through the written-request-required form, such as a
+  /// "Pray again" repost, so those keep showing no written-request block, exactly as before.
+  final Map<String, String> _createdRequestText = {};
+
   @override
   bool get supportsHistory => true;
 
@@ -117,6 +127,7 @@ class MockPrayerRepository implements PrayerRepository {
     hoursLeft: hoursLeft,
     prayedCount: count,
     transcript: said,
+    text: kind == RequestKind.text ? said : null,
     kind: kind,
     voices: [
       for (var k = 0; k < prayers.length; k++)
@@ -241,7 +252,7 @@ class MockPrayerRepository implements PrayerRepository {
         67,
         'I took the bar exam and results come next week. Pray for peace whatever the outcome.',
         [0, 5],
-        category: 'Work',
+        category: 'Exams',
       ),
       _request(
         'r5',
@@ -256,8 +267,9 @@ class MockPrayerRepository implements PrayerRepository {
         category: 'Family',
       ),
     ];
-    items.sort(_newestRequestFirst);
-    return items;
+    final open = items.where((request) => !_cancelled.contains(request.id)).toList();
+    open.sort(_newestRequestFirst);
+    return open;
   });
 
   @override
@@ -355,6 +367,7 @@ class MockPrayerRepository implements PrayerRepository {
     hoursLeft: request.hoursLeft,
     prayedCount: request.prayedCount + (_prayed.contains(request.id) ? 1 : 0),
     transcript: request.transcript,
+    text: request.text,
     voices: [...request.voices, ...?_submittedPrayers[request.id]],
     requestSeconds: request.requestSeconds,
     kind: request.kind,
@@ -422,7 +435,7 @@ class MockPrayerRepository implements PrayerRepository {
           title: request.title,
           anonymous: request.author == 'Anonymous',
           originalRequest: _withState(request),
-          text: request.kind == RequestKind.text ? request.transcript : null,
+          text: _createdRequestText[request.id],
           category: request.category,
           createdAt: request.createdAt,
           round: request.round,
@@ -436,7 +449,10 @@ class MockPrayerRepository implements PrayerRepository {
           artwork: Scene.lake,
         ),
     ];
-    final all = [...created, ...fixtures];
+    final all = [
+      ...created,
+      ...fixtures,
+    ].where((m) => !_cancelled.contains(m.id)).toList();
     all.sort((a, b) {
       final byCreatedAt =
           (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
@@ -518,6 +534,7 @@ class MockPrayerRepository implements PrayerRepository {
       hoursLeft: PrayerRequest.openHours,
       prayedCount: 0,
       transcript: text ?? title,
+      text: text,
       kind: kind,
       voices: const [],
       requestSeconds: length?.inSeconds ?? 0,
@@ -528,12 +545,18 @@ class MockPrayerRepository implements PrayerRepository {
       roundId: 'demo-new-round-$_nextId',
       requestAudioLocalPath: kind == RequestKind.voice ? clip?.path : null,
     );
+    if (text != null) _createdRequestText[request.id] = text;
     _createdRequests.insert(0, request);
     return request;
   });
 
   @override
   Future<void> markAnswered(String requestId) => _respond(() {});
+
+  @override
+  Future<void> cancelRequest(String requestId) => _respond(() {
+    _cancelled.add(requestId);
+  });
 
   @override
   Future<PrayerRequest> prayAgain(

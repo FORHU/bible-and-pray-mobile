@@ -96,6 +96,67 @@ void main() {
     },
   );
 
+  test(
+    'History parses a cancelled round without throwing, and keeps its audio accessible by time',
+    () async {
+      final now = DateTime.now().toUtc();
+      final startedAt = now.subtract(const Duration(hours: 2)).toIso8601String();
+      final expiresAt = now.add(const Duration(hours: 22)).toIso8601String();
+      final client = ApiClient(
+        MockClient((request) async {
+          final item = _historyItem(
+            id: 'request-1',
+            roundId: 'round-1',
+            roundNumber: 1,
+            status: 'cancelled',
+            startedAt: startedAt,
+            expiresAt: expiresAt,
+            audioUrl: '/v1/prayers/audio/1',
+          );
+          return http.Response(
+            jsonEncode({
+              'message': {
+                'items': [item],
+                'total': 1,
+                'page': 1,
+                'pageSize': 1,
+              },
+            }),
+            200,
+          );
+        }),
+        baseUrl: 'https://example.test',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
+
+      final page = await repository.fetchHistoryPage(page: 1, pageSize: 1);
+
+      expect(page.items.single.rounds.single.status, PrayerRoundStatus.cancelled);
+      // Not purged by its own cancellation, same as any other non-expired round: the recording
+      // remains reachable until its own natural deadline passes.
+      expect(page.items.single.rounds.single.canPlayAudio, isTrue);
+      expect(page.items.single.canPrayAgain, isFalse);
+    },
+  );
+
+  test('Cancel request uses the approved PUT route', () async {
+    final calls = <http.Request>[];
+    final client = ApiClient(
+      MockClient((request) async {
+        calls.add(request);
+        return http.Response(jsonEncode({'message': {'cancelled': true}}), 200);
+      }),
+      baseUrl: 'https://example.test',
+    )..tokens = _Tokens();
+    final repository = ApiPrayerRepository(client);
+
+    await repository.cancelRequest('request-1');
+
+    expect(calls.single.method, 'PUT');
+    expect(calls.single.url.path, '/v1/prayers/requests/request-1/cancelled');
+    expect(calls.single.headers['authorization'], 'Bearer demo-token');
+  });
+
   test('My requests loads all owned pages and the full active round', () async {
     final calls = <http.Request>[];
     final client = ApiClient(
@@ -545,6 +606,7 @@ void main() {
       'anonymous': 'false',
     });
     expect(sent.bodyBytes, [9, 8, 7]);
+    expect(sent.headers.containsKey('x-prayer-text'), isFalse);
     expect(request.kind, RequestKind.voice);
     expect(
       request.requestAudioUrl,
@@ -552,6 +614,95 @@ void main() {
     );
     expect(request.requestAudioRequiresAuthentication, isTrue);
   });
+
+  test(
+    'create voice request with written text sends it percent-encoded in the x-prayer-text header, never the URL',
+    () async {
+      late http.Request sent;
+      final client = ApiClient(
+        MockClient((request) async {
+          sent = request;
+          return http.Response(
+            jsonEncode({
+              'message': {
+                ..._textRequest,
+                'kind': 'voice',
+                'text': ' 가족을 위해 기도해주세요 🙏 ',
+                'requestAudioUrl': '/v1/prayers/requests/request-1/audio',
+                'requestDurationMs': 8000,
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+        baseUrl: 'https://example.test',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
+      final clip = RecordedClip(
+        length: const Duration(seconds: 8),
+        read: () async => Uint8List.fromList([9, 8, 7]),
+      );
+
+      await repository.postRequest(
+        title: 'Strength today',
+        kind: RequestKind.voice,
+        category: 'Faith',
+        anonymous: false,
+        authorName: 'Reader',
+        place: 'Davao',
+        text: ' 가족을 위해 기도해주세요 🙏 ',
+        clip: clip,
+      );
+
+      expect(sent.url.queryParameters, {
+        'title': 'Strength today',
+        'category': 'Faith',
+        'anonymous': 'false',
+      });
+      expect(sent.url.toString(), isNot(contains('가족')));
+      expect(
+        sent.headers['x-prayer-text'],
+        Uri.encodeComponent('가족을 위해 기도해주세요 🙏'),
+      );
+    },
+  );
+
+  test(
+    'create voice request with only whitespace text sends no x-prayer-text header',
+    () async {
+      late http.Request sent;
+      final client = ApiClient(
+        MockClient((request) async {
+          sent = request;
+          return http.Response(
+            jsonEncode({
+              'message': {..._textRequest, 'kind': 'voice', 'text': null},
+            }),
+            201,
+          );
+        }),
+        baseUrl: 'https://example.test',
+      )..tokens = _Tokens();
+      final repository = ApiPrayerRepository(client);
+
+      await repository.postRequest(
+        title: 'Strength today',
+        kind: RequestKind.voice,
+        category: 'Faith',
+        anonymous: false,
+        authorName: 'Reader',
+        place: 'Davao',
+        text: '   ',
+        clip: RecordedClip(
+          length: const Duration(seconds: 8),
+          read: () async => Uint8List.fromList([9, 8, 7]),
+        ),
+      );
+
+      expect(sent.headers.containsKey('x-prayer-text'), isFalse);
+    },
+  );
 
   test(
     'public signed request audio does not require API authentication',

@@ -2,6 +2,7 @@ import 'package:biblenprayer/app/app.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 /// Starts the app on a phone-sized screen with fresh mock services that answer instantly, or
 /// with [using] when a test needs different example data.
@@ -37,6 +38,14 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.ensureVisible(target);
   await tester.pump();
   await tester.tap(target);
+  await settle(tester);
+}
+
+/// Test-only: navigates straight to [path] through the router, for a route with no visible nav
+/// entry (Points, since the V3 UI revision drops its bottom-bar shortcut but keeps the route).
+Future<void> goToRoute(WidgetTester tester, String path) async {
+  final context = tester.element(find.byKey(const Key('nav-home')));
+  GoRouter.of(context).go(path);
   await settle(tester);
 }
 

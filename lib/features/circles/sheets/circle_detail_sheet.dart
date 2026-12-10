@@ -7,6 +7,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -14,6 +15,7 @@ import '../../../shared/components/photo_card.dart';
 import '../../../shared/components/segmented.dart';
 import '../../../shared/components/sheet.dart';
 import '../api/circle_repository.dart';
+import '../views/circles_view.dart' show circleKindLabel;
 
 Future<void> showCircleDetailSheet(BuildContext context, String circleId) =>
     showAppSheet<void>(context, (_) => CircleDetailSheet(circleId: circleId));
@@ -141,11 +143,13 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         _circle = updated;
         _editing = false;
       });
-      services.toasts.show('Circle settings updated.');
+      services.toasts.show(AppLocalizations.of(context).circleSettingsUpdatedToast);
+    } on NetworkError {
+      if (mounted) setState(() => _editError = AppLocalizations.of(context).offlineConnectRetry);
     } on ApiException catch (error) {
       if (mounted) setState(() => _editError = error.message);
     } catch (_) {
-      if (mounted) setState(() => _editError = 'Could not save. Check your connection and try again.');
+      if (mounted) setState(() => _editError = AppLocalizations.of(context).circleSaveFailedError);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -164,10 +168,12 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         type: CircleInviteType.reusable,
       );
       if (mounted) setState(() => _invites.insert(0, invite));
+    } on NetworkError {
+      if (mounted) setState(() => _inviteError = AppLocalizations.of(context).offlineConnectRetry);
     } on ApiException catch (error) {
       if (mounted) setState(() => _inviteError = error.message);
     } catch (_) {
-      if (mounted) setState(() => _inviteError = 'Could not create an invitation. Try again.');
+      if (mounted) setState(() => _inviteError = AppLocalizations.of(context).circleCreateInviteFailedError);
     } finally {
       if (mounted) setState(() => _creatingInvite = false);
     }
@@ -176,29 +182,34 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
   Future<void> _revokeInvite(CircleInvite invite) async {
     final circle = _circle;
     if (circle == null) return;
+    final l10n = AppLocalizations.of(context);
     try {
       await services.circles.revokeInvite(circleId: circle.id, inviteId: invite.id);
       if (mounted) setState(() => _invites.removeWhere((i) => i.id == invite.id));
-      services.toasts.show('Invitation revoked.');
+      services.toasts.show(l10n.circleInviteRevokedToast);
+    } on NetworkError {
+      services.toasts.show(l10n.offlineConnectRetry);
     } on ApiException catch (error) {
       services.toasts.show(error.message);
     } catch (_) {
-      services.toasts.show('Could not revoke the invitation.');
+      services.toasts.show(l10n.circleRevokeInviteFailedError);
     }
   }
 
   Future<void> _copyInvite(CircleInvite invite) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await Clipboard.setData(ClipboardData(text: invite.code));
-      services.toasts.show('Invitation code copied.');
+      services.toasts.show(l10n.circleInviteCodeCopiedToast);
     } catch (_) {
-      services.toasts.show('Could not copy the code.');
+      services.toasts.show(l10n.circleCopyCodeFailedError);
     }
   }
 
   Future<void> _leave() async {
     final circle = _circle;
     if (circle == null || _leaving) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _leaving = true;
       _leaveError = null;
@@ -206,19 +217,21 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
     try {
       await services.circles.leave(circle.id);
       if (mounted) {
-        services.toasts.show('Left ${circle.name}.');
+        services.toasts.show(l10n.circleLeftToast(circle.name));
         Navigator.of(context).pop();
       }
+    } on NetworkError {
+      if (mounted) setState(() => _leaveError = l10n.offlineConnectRetry);
     } on ApiException catch (error) {
       if (mounted) {
         setState(() {
           _leaveError = error.code == 'owner_transfer_required'
-              ? 'Transfer ownership before leaving this circle.'
+              ? l10n.circleTransferOwnershipError
               : error.message;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _leaveError = 'Could not leave. Check your connection and try again.');
+      if (mounted) setState(() => _leaveError = l10n.circleLeaveFailedError);
     } finally {
       if (mounted) setState(() => _leaving = false);
     }
@@ -226,13 +239,14 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final circle = _circle;
     if (circle == null) {
       return SheetBody(
         children: [
-          const SheetHeader(kicker: 'Churches, fellowships, friends', title: 'Circle'),
+          SheetHeader(kicker: l10n.circlesKicker, title: l10n.circleDetailTitle),
           if (_loadError != null)
-            const Text('Could not load this circle.', style: AppText.muted)
+            Text(l10n.circleLoadFailedError, style: AppText.muted)
           else
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -241,7 +255,7 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         ],
       );
     }
-    if (_editing) return _buildEditing(circle);
+    if (_editing) return _buildEditing(context, circle);
     return SheetBody(
       children: [
         Row(
@@ -253,7 +267,7 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(circle.kind.toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .5, color: AppColors.muted)),
+                  Text(circleKindLabel(l10n, circle).toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .5, color: AppColors.muted)),
                   Text(circle.name, style: AppText.h2),
                 ],
               ),
@@ -261,7 +275,7 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
             const SizedBox(width: 12),
             CircleIconButton(
               icon: LucideIcons.x,
-              semanticLabel: 'Close',
+              semanticLabel: l10n.genericClose,
               size: 36,
               iconSize: 16,
               onPressed: () => Navigator.of(context).pop(),
@@ -273,8 +287,8 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         _ProgressSection(circle: circle),
         if (circle.joined) _MembersSection(members: _members, loading: _membersLoading, hasMore: _membersHasMore, onLoadMore: () => _loadMembers(more: true)),
         if (_canManage) ...[
-          const SectionHeader('Circle settings'),
-          AppButton(key: const Key('circle-edit'), label: 'Edit settings', variant: AppButtonVariant.white, onPressed: _startEditing),
+          SectionHeader(l10n.circleSettingsHeader),
+          AppButton(key: const Key('circle-edit'), label: l10n.circleEditSettingsButton, variant: AppButtonVariant.white, onPressed: _startEditing),
           if (circle.visibility == CircleVisibility.private) _InvitationsSection(
             invites: _invites,
             creating: _creatingInvite,
@@ -287,27 +301,28 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         // Owners cannot leave (Phase 1 has no ownership-transfer endpoint to require first); an
         // admin can both manage the circle above and leave it, same as any other member.
         if (circle.joined && circle.role != CircleRole.owner) ...[
-          AppButton(key: const Key('circle-leave'), label: _leaving ? 'Leaving…' : 'Leave circle', variant: AppButtonVariant.white, expand: true, onPressed: _leaving ? null : _leave),
+          AppButton(key: const Key('circle-leave'), label: _leaving ? l10n.circleLeavingEllipsis : l10n.circleLeaveCircleButton, variant: AppButtonVariant.white, expand: true, onPressed: _leaving ? null : _leave),
           if (_leaveError != null) Text(_leaveError!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
         ],
       ],
     );
   }
 
-  Widget _buildEditing(Circle circle) {
+  Widget _buildEditing(BuildContext context, Circle circle) {
+    final l10n = AppLocalizations.of(context);
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Circle settings', title: 'Edit circle'),
-        _EditField(fieldKey: const Key('edit-circle-name'), controller: _editName, hint: 'Circle name'),
-        _EditField(fieldKey: const Key('edit-circle-description'), controller: _editDescription, hint: 'Description (optional)', lines: 3),
+        SheetHeader(kicker: l10n.circleSettingsHeader, title: l10n.circleEditCircleTitle),
+        _EditField(fieldKey: const Key('edit-circle-name'), controller: _editName, hint: l10n.circleNameHint),
+        _EditField(fieldKey: const Key('edit-circle-description'), controller: _editDescription, hint: l10n.circleDescriptionHintPlainOptional, lines: 3),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: gapped([
-            const Text('Who can find this circle?', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(l10n.circleWhoCanFindLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
             SegmentedTabs<CircleVisibility>(
-              segments: const [
-                Segment(value: CircleVisibility.private, label: 'Private'),
-                Segment(value: CircleVisibility.public, label: 'Public'),
+              segments: [
+                Segment(value: CircleVisibility.private, label: l10n.circleVisibilityPrivate),
+                Segment(value: CircleVisibility.public, label: l10n.circleVisibilityPublic),
               ],
               selected: _editVisibility,
               onChanged: (v) => setState(() => _editVisibility = v),
@@ -316,20 +331,20 @@ class _CircleDetailSheetState extends State<CircleDetailSheet> {
         ),
         Row(
           children: gapped([
-            Expanded(child: _EditField(fieldKey: const Key('edit-circle-language'), controller: _editLanguage, hint: 'Language')),
-            Expanded(child: _EditField(fieldKey: const Key('edit-circle-country'), controller: _editCountry, hint: 'Country')),
+            Expanded(child: _EditField(fieldKey: const Key('edit-circle-language'), controller: _editLanguage, hint: l10n.circleLanguageHintPlain)),
+            Expanded(child: _EditField(fieldKey: const Key('edit-circle-country'), controller: _editCountry, hint: l10n.circleCountryHintPlain)),
           ], 10, axis: Axis.horizontal),
         ),
         if (_editError != null) Text(_editError!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
         Row(
           children: gapped([
             Expanded(
-              child: AppButton(label: 'Cancel', variant: AppButtonVariant.white, expand: true, onPressed: _saving ? null : () => setState(() => _editing = false)),
+              child: AppButton(label: l10n.genericCancel, variant: AppButtonVariant.white, expand: true, onPressed: _saving ? null : () => setState(() => _editing = false)),
             ),
             Expanded(
               child: AppButton(
                 key: const Key('edit-circle-save'),
-                label: _saving ? 'Saving…' : 'Save',
+                label: _saving ? l10n.circleSavingEllipsis : l10n.genericSave,
                 expand: true,
                 onPressed: _saving || _editName.text.trim().isEmpty ? null : _saveSettings,
               ),
@@ -351,7 +366,7 @@ class _ProgressSection extends StatelessWidget {
     final percent = circle.percent;
     final label = circle.progressLabel;
     if (percent == null || label == null) {
-      return const KeepNote('Circle Bible progress is not tracked yet.');
+      return KeepNote(AppLocalizations.of(context).circleProgressNotTrackedNote);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -373,11 +388,12 @@ class _MembersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final dateFormat = DateFormat('MMM d, yyyy');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        const SectionHeader('Members'),
+        SectionHeader(l10n.circleMembersHeader),
         if (members.isEmpty && loading)
           const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator()))
         else
@@ -392,7 +408,7 @@ class _MembersSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(member.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('Joined ${dateFormat.format(member.joinedAt.toLocal())}', style: AppText.small),
+                        Text(l10n.circleJoinedOnLabel(dateFormat.format(member.joinedAt.toLocal())), style: AppText.small),
                       ],
                     ),
                   ),
@@ -401,7 +417,7 @@ class _MembersSection extends StatelessWidget {
               ),
             ),
         if (hasMore)
-          AppButton(label: loading ? 'Loading…' : 'Load more', variant: AppButtonVariant.white, expand: true, onPressed: loading ? null : onLoadMore),
+          AppButton(label: loading ? l10n.loadingEllipsis : l10n.genericLoadMore, variant: AppButtonVariant.white, expand: true, onPressed: loading ? null : onLoadMore),
       ], 8),
     );
   }
@@ -414,10 +430,11 @@ class _RoleBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final label = switch (role) {
-      CircleRole.owner => 'Owner',
-      CircleRole.admin => 'Admin',
-      CircleRole.member => 'Member',
+      CircleRole.owner => l10n.circleRoleOwnerBadge,
+      CircleRole.admin => l10n.circleRoleAdminBadge,
+      CircleRole.member => l10n.circleRoleMemberBadge,
     };
     return DecoratedBox(
       decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
@@ -448,10 +465,11 @@ class _InvitationsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        const SectionHeader('Invitations'),
+        SectionHeader(l10n.circleInvitationsHeader),
         for (final invite in invites)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -461,15 +479,15 @@ class _InvitationsSection extends StatelessWidget {
                 Expanded(
                   child: Text(invite.code, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small.copyWith(fontFeatures: AppText.tabular)),
                 ),
-                CircleIconButton(icon: LucideIcons.copy, semanticLabel: 'Copy invitation code', size: 32, iconSize: 15, onPressed: () => onCopy(invite)),
+                CircleIconButton(icon: LucideIcons.copy, semanticLabel: l10n.circleCopyInviteCodeSemantics, size: 32, iconSize: 15, onPressed: () => onCopy(invite)),
                 const SizedBox(width: 4),
-                CircleIconButton(icon: LucideIcons.x, semanticLabel: 'Revoke invitation', size: 32, iconSize: 15, onPressed: () => onRevoke(invite)),
+                CircleIconButton(icon: LucideIcons.x, semanticLabel: l10n.circleRevokeInviteSemantics, size: 32, iconSize: 15, onPressed: () => onRevoke(invite)),
               ],
             ),
           ),
         AppButton(
           key: const Key('circle-create-invite'),
-          label: creating ? 'Creating…' : 'Create invitation code',
+          label: creating ? l10n.circleCreatingEllipsis : l10n.circleCreateInviteCodeButton,
           variant: AppButtonVariant.white,
           expand: true,
           onPressed: creating ? null : onCreate,

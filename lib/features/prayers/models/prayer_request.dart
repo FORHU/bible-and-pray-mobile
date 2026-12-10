@@ -3,6 +3,11 @@ import '../../../shared/scene.dart';
 /// How a request was shared: in the asker's own voice, or written. Prayers back are always voice.
 enum RequestKind { voice, text }
 
+/// The fixed set of categories offered when asking for prayer, matching the artifact's `CATS`.
+/// The wall's filter chips are a separate, data-derived list (only categories already in use),
+/// but a new request always offers the full set, used or not.
+const kPrayerCategories = ['Health', 'Family', 'Work', 'Exams', 'Faith', 'Other'];
+
 /// A short voice prayer someone recorded.
 class VoicePrayer {
   const VoicePrayer({
@@ -75,6 +80,7 @@ class PrayerRequest {
     this.roundId,
     this.roundStartedAt,
     this.expiresAt,
+    this.text,
   });
 
   static const openHours = 24;
@@ -93,8 +99,14 @@ class PrayerRequest {
   /// People who prayed before you opened the app.
   final int prayedCount;
 
-  /// What the request says: the recording's words, or the written text.
+  /// What the request says: the recording's words, or the written text. Never empty, falling
+  /// back to the title: used for search and as the audio player's caption, not for display.
   final String transcript;
+
+  /// The written request the author actually typed, independent of [kind]: null when they gave
+  /// none. Unlike [transcript], this never falls back to the title, so it is safe to render as
+  /// its own block only when present, alongside voice playback when [kind] is voice.
+  final String? text;
 
   /// The response preview returned with Wall; More Prayers loads the complete round separately.
   final List<VoicePrayer> voices;
@@ -260,10 +272,13 @@ class HistoryEntry {
       ? null
       : rounds.reduce((a, b) => a.roundNumber >= b.roundNumber ? a : b);
 
+  // A cancelled round is withdrawn by its owner's own choice, so (mirroring the server's own
+  // reopen guard) it must stay excluded here too, never just falling out of "not active".
   bool get canPrayAgain =>
       !postedToday &&
       !hasActiveRound &&
-      (latestRound?.status != PrayerRoundStatus.active);
+      latestRound?.status != PrayerRoundStatus.active &&
+      latestRound?.status != PrayerRoundStatus.cancelled;
 
   HistoryEntry copyWith({
     String? title,
@@ -298,7 +313,9 @@ class HistoryEntry {
   );
 }
 
-enum PrayerRoundStatus { active, answered, expired }
+/// `cancelled` is permanent: unlike `expired`, a cancelled round can never be reopened, even once
+/// its own expiry time has passed.
+enum PrayerRoundStatus { active, answered, expired, cancelled }
 
 /// One historical round. Names remain after expired response audio is removed.
 class HistoryRound {

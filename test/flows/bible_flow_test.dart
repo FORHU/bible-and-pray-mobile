@@ -34,8 +34,10 @@ void main() {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
 
-      await tapKey(tester, 'bible-language-dropdown');
-      await tapText(tester, 'Deutsch');
+      await tapKey(tester, 'top-bar-region');
+      await tapKey(tester, 'region-bible-language-field');
+      await tapKey(tester, 'lang-Deutsch');
+      await tapText(tester, 'Done');
 
       expect(find.text('Deutsch · TKW · Round 1'), findsOneWidget);
       expect(find.text('1. Mose'), findsOneWidget);
@@ -45,11 +47,42 @@ void main() {
       expect(services.bible.version, 'de-tkw');
     });
 
+    testWidgets('choosing a country never changes the profile country or the Bible language', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-bible');
+      expect(find.text('English · ASV · Round 1'), findsOneWidget);
+
+      await tapKey(tester, 'top-bar-region');
+      await tapKey(tester, 'region-country-field');
+      await enterField(tester, 'country-picker-search', 'Japan');
+      await tapKey(tester, 'region-JP');
+      await tapText(tester, 'Done');
+
+      expect(services.region.country.code, 'JP');
+      expect(services.bible.language, 'English');
+      expect(find.text('English · ASV · Round 1'), findsOneWidget);
+    });
+
+    testWidgets('choosing a language never changes the country', (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-bible');
+
+      await tapKey(tester, 'top-bar-region');
+      final before = services.region.country.code;
+      await tapKey(tester, 'region-bible-language-field');
+      await tapKey(tester, 'lang-Deutsch');
+      await tapText(tester, 'Done');
+
+      expect(services.region.country.code, before);
+    });
+
     testWidgets('Arabic reads right to left: verses, the verse sheet and the verse of the day', (tester) async {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
-      await tapKey(tester, 'bible-language-dropdown');
-      await tapText(tester, 'العربية');
+      await tapKey(tester, 'top-bar-region');
+      await tapKey(tester, 'region-bible-language-field');
+      await tapKey(tester, 'lang-العربية');
+      await tapText(tester, 'Done');
       expect(find.text('العربية · KEHM · Round 1'), findsOneWidget);
 
       await tapKey(tester, 'book-genesis');
@@ -67,8 +100,10 @@ void main() {
     testWidgets('the verse of the day follows the chosen translation’s direction', (tester) async {
       await startApp(tester);
       await tapKey(tester, 'nav-bible');
-      await tapKey(tester, 'bible-language-dropdown');
-      await tapText(tester, 'العربية');
+      await tapKey(tester, 'top-bar-region');
+      await tapKey(tester, 'region-bible-language-field');
+      await tapKey(tester, 'lang-العربية');
+      await tapText(tester, 'Done');
       await tapKey(tester, 'nav-home');
 
       final verse = find.byWidgetPredicate(
@@ -190,6 +225,30 @@ void main() {
       expect(find.text('You · Davao'), findsOneWidget);
       expect(find.text('You voiced Genesis 1:12'), findsOneWidget);
       services.player.stop();
+    });
+
+    testWidgets('the chapter holding your voiced verse shows the completion mark, live and after navigating away', (tester) async {
+      await startApp(tester);
+      await _openGenesis1(tester);
+      await tapText(tester, 'Voice Genesis 1:12');
+      await recordFor(tester, const Duration(seconds: 3));
+      await tapKey(tester, 'upload-verse');
+      expect(find.text('Uploaded'), findsOneWidget);
+
+      await tapText(tester, 'Done');
+      final back = find.bySemanticsLabel('Back to Genesis');
+      await tester.ensureVisible(back);
+      await tester.tap(back);
+      await settle(tester);
+      // Back on the book view, no restart needed: chapter 1 already shows as voiced.
+      expect(find.bySemanticsLabel('Chapter 1, voiced'), findsOneWidget);
+      expect(find.bySemanticsLabel('Chapter 2'), findsOneWidget, reason: 'an untouched chapter is not marked complete');
+      expect(services.bible.reading.isRead('en-asv', 'genesis', 1), isFalse, reason: 'voicing a verse is not the same as marking the chapter read');
+
+      await tapKey(tester, 'nav-prayers');
+      await tapKey(tester, 'nav-bible');
+      await tapKey(tester, 'book-genesis');
+      expect(find.bySemanticsLabel('Chapter 1, voiced'), findsOneWidget, reason: 'the mark persists across navigation');
     });
 
     testWidgets('you can pick any open verse, not only the next in line', (tester) async {

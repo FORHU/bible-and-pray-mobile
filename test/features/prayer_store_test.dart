@@ -555,6 +555,114 @@ void main() {
       },
     );
 
+    test('cancelling against the plain mock repository removes the request from your list', () async {
+      expect(store.myRequests.map((r) => r.id), contains('m1'));
+
+      await store.cancelRequest('m1');
+
+      expect(store.myRequests.map((r) => r.id), isNot(contains('m1')));
+    });
+
+    test('a cancelled request does not come back from the plain mock repository on refresh', () async {
+      expect(store.myRequests.map((r) => r.id), contains('m1'));
+
+      await store.cancelRequest('m1');
+      await store.load(force: true);
+
+      expect(store.myRequests.map((r) => r.id), isNot(contains('m1')));
+    });
+
+    test('cancelling through the plain mock repository updates its own state, not just the store copy', () async {
+      final repository = MockPrayerRepository(latency: Duration.zero);
+      final before = await repository.fetchMyRequests();
+      expect(before.map((r) => r.id), contains('m1'));
+
+      await repository.cancelRequest('m1');
+
+      final after = await repository.fetchMyRequests();
+      expect(after.map((r) => r.id), isNot(contains('m1')));
+    });
+
+    test('cancelling a created request removes it from the mock Wall on refetch', () async {
+      final repository = MockPrayerRepository(latency: Duration.zero);
+      final created = await repository.postRequest(
+        title: 'Test request',
+        kind: RequestKind.text,
+        anonymous: true,
+        authorName: 'Tester',
+        place: 'Nowhere',
+        text: 'Please pray for this.',
+      );
+      expect(
+        (await repository.fetchOpenRequests()).map((r) => r.id),
+        contains(created.id),
+      );
+
+      await repository.cancelRequest(created.id);
+
+      expect(
+        (await repository.fetchOpenRequests()).map((r) => r.id),
+        isNot(contains(created.id)),
+      );
+    });
+
+    test('cancelling removes the request from Wall and For me, then retains its History round as cancelled', () async {
+      final cancelledStore = PrayerStore(_OwnedWallRepository());
+      await cancelledStore.load();
+      expect(cancelledStore.findRequestById('m1'), isNotNull);
+      expect(cancelledStore.wallTotal, 6);
+
+      await cancelledStore.cancelRequest('m1');
+
+      expect(cancelledStore.findRequestById('m1'), isNull);
+      expect(cancelledStore.wallTotal, 5);
+      expect(
+        cancelledStore.myRequests.map((request) => request.id),
+        isNot(contains('m1')),
+      );
+      expect(cancelledStore.canPost, isTrue);
+      final entry = cancelledStore.historyById('m1');
+      expect(entry.answered, isFalse);
+      expect(entry.rounds.single.status, PrayerRoundStatus.cancelled);
+      expect(entry.canPrayAgain, isFalse);
+    });
+
+    test(
+      'failed cancellation preserves the Wall request and allows retry',
+      () async {
+        final repository = _OwnedWallRepository()..failCancelRequest = true;
+        final retryStore = PrayerStore(repository);
+        await retryStore.load();
+
+        await expectLater(retryStore.cancelRequest('m1'), throwsStateError);
+
+        expect(retryStore.findRequestById('m1'), isNotNull);
+        expect(retryStore.wallTotal, 6);
+        expect(
+          retryStore.myRequests.map((request) => request.id),
+          contains('m1'),
+        );
+        expect(retryStore.history.any((entry) => entry.id == 'm1'), isFalse);
+
+        repository.failCancelRequest = false;
+        await retryStore.cancelRequest('m1');
+        expect(retryStore.findRequestById('m1'), isNull);
+        expect(retryStore.historyById('m1').rounds.single.status, PrayerRoundStatus.cancelled);
+      },
+    );
+
+    test('cancelling the request you are viewing moves you to History, not a stale detail page', () async {
+      final cancelledStore = PrayerStore(_OwnedWallRepository());
+      await cancelledStore.load();
+      cancelledStore.openMyRequest('m1');
+      expect(cancelledStore.openRequestId, 'm1');
+
+      await cancelledStore.cancelRequest('m1');
+
+      expect(cancelledStore.openRequestId, isNull);
+      expect(cancelledStore.tab, PrayerTab.history);
+    });
+
     test(
       'opening a request shows its page until you go back or switch tabs',
       () {
@@ -595,6 +703,28 @@ void main() {
       expect(two.myRequests.first.title, 'Healing for my mother');
       expect(two.canPost, isFalse);
       expect(two.tab, PrayerTab.wall);
+    });
+
+    test('you cannot pray on your own posted request', () async {
+      final two = PrayerStore(
+        MockPrayerRepository(latency: Duration.zero, myRequestCount: 2),
+      );
+      await two.load();
+      await two.postRequest(
+        title: 'Healing for my mother',
+        kind: RequestKind.text,
+        text: 'She has surgery on Monday.',
+        anonymous: true,
+        authorName: 'Joel D.',
+        place: 'Davao, Philippines',
+      );
+      final own = two.requests.first;
+      expect(own.isMine, isTrue);
+
+      await two.pray(own.id, const Duration(seconds: 12));
+
+      expect(two.hasPrayed(own.id), isFalse);
+      expect(two.prayedCount(two.requestById(own.id)), 0);
     });
 
     test('a request that is not anonymous shows your name', () async {
@@ -838,6 +968,7 @@ class _OwnedWallRepository extends MockPrayerRepository {
   _OwnedWallRepository() : super(latency: Duration.zero);
 
   bool failMarkAnswered = false;
+  bool failCancelRequest = false;
 
   @override
   Future<PrayerWallPage> fetchWall(PrayerWallFilters filters) async {
@@ -866,6 +997,11 @@ class _OwnedWallRepository extends MockPrayerRepository {
   @override
   Future<void> markAnswered(String requestId) async {
     if (failMarkAnswered) throw StateError('Could not mark request answered');
+  }
+
+  @override
+  Future<void> cancelRequest(String requestId) async {
+    if (failCancelRequest) throw StateError('Could not cancel request');
   }
 }
 

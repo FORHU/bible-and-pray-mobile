@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/layout.dart';
 import '../stores/bible_store.dart';
 
@@ -14,6 +15,7 @@ class TextSizeControl extends StatelessWidget {
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     return Container(
       padding: const EdgeInsets.all(3),
@@ -29,7 +31,7 @@ class TextSizeControl extends StatelessWidget {
             Semantics(
               button: true,
               selected: bible.textSize == size,
-              label: '${_label(size)} text',
+              label: l10n.textSizeSemantics(_label(l10n, size)),
               excludeSemantics: true,
               child: Material(
                 key: Key('text-size-${size.name}'),
@@ -62,9 +64,9 @@ class TextSizeControl extends StatelessWidget {
     );
   }
 
-  static String _label(TextSize size) => switch (size) {
-    TextSize.small => 'Small',
-    TextSize.medium => 'Medium',
-    TextSize.large => 'Large',
+  static String _label(AppLocalizations l10n, TextSize size) => switch (size) {
+    TextSize.small => l10n.textSizeSmall,
+    TextSize.medium => l10n.textSizeMedium,
+    TextSize.large => l10n.textSizeLarge,
   };
 }

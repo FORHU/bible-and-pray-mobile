@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/services.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../audio/playback.dart';
 import '../audio/recorder_controller.dart';
 import 'app_button.dart';
@@ -30,14 +31,14 @@ class RecorderPanel extends StatelessWidget {
 
   static const _playbackKey = 'recorder-take';
 
-  void _listenBack() {
+  void _listenBack(AppLocalizations l10n) {
     final clip = controller.clip;
     if (clip != null && clip.hasAudio) {
       services.player.play(
         PlaybackItem(
           key: _playbackKey,
-          label: 'Your recording',
-          subtitle: 'Listen before you upload',
+          label: l10n.recorderYourRecordingLabel,
+          subtitle: l10n.recorderListenBeforeUploadSubtitle,
           text: playbackText ?? '',
           localPath: clip.path,
         ),
@@ -46,14 +47,14 @@ class RecorderPanel extends StatelessWidget {
     }
     final text = playbackText;
     if (text == null) {
-      services.toasts.show('Simulated take: nothing to play back');
+      services.toasts.show(l10n.recorderSimulatedTakeNothingToPlayToast);
       return;
     }
     services.player.play(
       PlaybackItem(
         key: _playbackKey,
-        label: 'Your recording',
-        subtitle: 'Simulated playback',
+        label: l10n.recorderYourRecordingLabel,
+        subtitle: l10n.recorderSimulatedPlaybackSubtitle,
         text: text,
       ),
     );
@@ -61,6 +62,7 @@ class RecorderPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([controller, services.player]),
       builder: (context, _) {
@@ -68,13 +70,10 @@ class RecorderPanel extends StatelessWidget {
         final playing = services.player.isPlaying(_playbackKey);
         final paused = services.player.isPaused(_playbackKey);
         final note = switch (phase) {
-          RecorderPhase.idle =>
-            '$label · up to ${controller.maxSeconds} seconds',
-          RecorderPhase.recording => 'Recording… tap to stop',
+          RecorderPhase.idle => l10n.recorderIdleNote(label, controller.maxSeconds),
+          RecorderPhase.recording => l10n.recorderRecordingNote,
           RecorderPhase.done =>
-            controller.isSimulated
-                ? 'Simulated take (no microphone yet). Listen back, then upload.'
-                : 'Listen back, then upload.',
+            controller.isSimulated ? l10n.recorderSimulatedDoneNote : l10n.recorderDoneNote,
         };
         return Container(
           padding: const EdgeInsets.all(16),
@@ -131,7 +130,7 @@ class RecorderPanel extends StatelessWidget {
                   children: [
                     if (playing)
                       AppButton(
-                        label: 'Pause',
+                        label: l10n.recorderPauseButton,
                         icon: Icons.pause_rounded,
                         variant: AppButtonVariant.white,
                         small: true,
@@ -139,7 +138,7 @@ class RecorderPanel extends StatelessWidget {
                       )
                     else if (paused)
                       AppButton(
-                        label: 'Resume',
+                        label: l10n.recorderResumeButton,
                         icon: Icons.play_arrow_rounded,
                         variant: AppButtonVariant.white,
                         small: true,
@@ -147,22 +146,22 @@ class RecorderPanel extends StatelessWidget {
                       )
                     else
                       AppButton(
-                        label: 'Listen back',
+                        label: l10n.recorderListenBackButton,
                         icon: Icons.play_arrow_rounded,
                         variant: AppButtonVariant.white,
                         small: true,
-                        onPressed: _listenBack,
+                        onPressed: () => _listenBack(l10n),
                       ),
                     if (playing || paused)
                       AppButton(
-                        label: 'Stop',
+                        label: l10n.recorderStopButton,
                         icon: Icons.stop_rounded,
                         variant: AppButtonVariant.white,
                         small: true,
                         onPressed: services.player.stop,
                       ),
                     AppButton(
-                      label: 'Record again',
+                      label: l10n.recorderRecordAgainButton,
                       variant: AppButtonVariant.white,
                       small: true,
                       onPressed: controller.reset,
@@ -189,7 +188,7 @@ class _MicButton extends StatelessWidget {
     final recording = controller.phase == RecorderPhase.recording;
     return Semantics(
       button: true,
-      label: recording ? 'Stop recording' : label,
+      label: recording ? AppLocalizations.of(context).recorderStopRecordingSemantics : label,
       child: SizedBox(
         width: 96,
         height: 96,

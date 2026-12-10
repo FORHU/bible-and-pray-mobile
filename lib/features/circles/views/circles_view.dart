@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -14,6 +15,24 @@ import '../sheets/circle_detail_sheet.dart';
 import '../sheets/create_circle_sheet.dart';
 import '../sheets/discover_circles_sheet.dart';
 import '../sheets/join_by_code_sheet.dart';
+
+/// "{language} · {country}", with "· owner" or "· admin" in the interface language. [Circle.kind]
+/// itself stays English (a stable value the Circles unit tests pin), so the display form is built
+/// here instead of touching the model.
+String circleKindLabel(AppLocalizations l10n, Circle circle) {
+  final suffix = switch (circle.role) {
+    CircleRole.owner => ' · ${l10n.circleRoleOwnerSuffix}',
+    CircleRole.admin => ' · ${l10n.circleRoleAdminSuffix}',
+    CircleRole.member || null => '',
+  };
+  return '${circle.language} · ${circle.country}$suffix';
+}
+
+/// "Public"/"Private" in the interface language. [CircleVisibility.label] itself stays English.
+String circleVisibilityLabel(AppLocalizations l10n, CircleVisibility visibility) => switch (visibility) {
+  CircleVisibility.public => l10n.circleVisibilityPublic,
+  CircleVisibility.private => l10n.circleVisibilityPrivate,
+};
 
 /// The Circles tab, following the V3 prototype's "Your circles" screen: the title block, the line
 /// about who a circle is for, Create / Find public / Code, then one card per circle, then the note
@@ -32,60 +51,56 @@ class CirclesView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: services.circles,
-      builder: (context, _) => TabScreen(
-        children: [
-          const TopBar(title: 'Circles'),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: gapped([
-              const TitleBlock(kicker: 'Churches, fellowships, friends', title: 'Your circles'),
-              const Text(
-                'Any group can make a circle: a church, a Bible study or a group of friends. Each '
-                'reads its own Bible and prays together, with no limits inside.',
-                style: AppText.muted,
-              ),
-            ], 6),
-          ),
-          Row(
-            children: gapped([
-              Expanded(
-                child: AppButton(
-                  key: const Key('circle-create'),
-                  label: 'Create',
-                  icon: LucideIcons.plus,
-                  onPressed: () => showCreateCircleSheet(context),
+      builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
+        return TabScreen(
+          children: [
+            TopBar(title: l10n.navCircles),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: gapped([
+                TitleBlock(kicker: l10n.circlesKicker, title: l10n.circlesTitle),
+                Text(
+                  l10n.circlesIntro,
+                  style: AppText.muted,
                 ),
-              ),
-              Expanded(
-                child: AppButton(
-                  key: const Key('circle-find'),
-                  label: 'Find public',
-                  variant: AppButtonVariant.white,
-                  onPressed: () => showDiscoverCirclesSheet(context),
-                ),
-              ),
-              Expanded(
-                child: AppButton(
-                  key: const Key('circle-code'),
-                  label: 'Code',
-                  variant: AppButtonVariant.white,
-                  onPressed: () => showJoinByCodeSheet(context),
-                ),
-              ),
-            ], 10, axis: Axis.horizontal),
-          ),
-          _CircleList(),
-          const KeepNote(
-            'Member counts are never shown, so a big church and a small group are equal. Circles are '
-            'compared by how many times they have finished the Bible.',
-          ),
-          if (services.isMockMode)
-            const FinePrint(
-              'These circles are example data for the demo. Nothing here is saved or shared.',
-              center: false,
+              ], 6),
             ),
-        ],
-      ),
+            Row(
+              children: gapped([
+                Expanded(
+                  child: AppButton(
+                    key: const Key('circle-create'),
+                    label: l10n.circlesCreateButton,
+                    icon: LucideIcons.plus,
+                    onPressed: () => showCreateCircleSheet(context),
+                  ),
+                ),
+                Expanded(
+                  child: AppButton(
+                    key: const Key('circle-find'),
+                    label: l10n.circlesFindPublicButton,
+                    variant: AppButtonVariant.white,
+                    onPressed: () => showDiscoverCirclesSheet(context),
+                  ),
+                ),
+                Expanded(
+                  child: AppButton(
+                    key: const Key('circle-code'),
+                    label: l10n.circlesCodeButton,
+                    variant: AppButtonVariant.white,
+                    onPressed: () => showJoinByCodeSheet(context),
+                  ),
+                ),
+              ], 10, axis: Axis.horizontal),
+            ),
+            _CircleList(),
+            KeepNote(l10n.circlesMemberCountNote),
+            if (services.isMockMode)
+              FinePrint(l10n.circlesDemoNote, center: false),
+          ],
+        );
+      },
     );
   }
 }
@@ -95,6 +110,7 @@ class _CircleList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final store = services.circles;
     if (!store.isLoaded && store.isLoading) {
       return const Padding(
@@ -106,14 +122,14 @@ class _CircleList extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: gapped([
-          const Text('Could not load your circles.', style: AppText.muted),
-          AppButton(label: 'Retry', variant: AppButtonVariant.white, onPressed: () => store.load(force: true)),
+          Text(l10n.circlesLoadFailed, style: AppText.muted),
+          AppButton(label: l10n.bibleActionRetry, variant: AppButtonVariant.white, onPressed: () => store.load(force: true)),
         ], 8),
       );
     }
     if (store.circles.isEmpty) {
-      return const Text(
-        'You have not joined a circle yet. Create one, find a public circle, or join with a code.',
+      return Text(
+        l10n.circlesEmptyNote,
         style: AppText.muted,
       );
     }
@@ -123,7 +139,7 @@ class _CircleList extends StatelessWidget {
         for (var i = 0; i < store.circles.length; i++) _CircleCard(circle: store.circles[i], seed: i + 4),
         if (store.hasMore)
           AppButton(
-            label: store.loadingMore ? 'Loading…' : 'Load more',
+            label: store.loadingMore ? l10n.loadingEllipsis : l10n.genericLoadMore,
             variant: AppButtonVariant.white,
             expand: true,
             onPressed: store.loadingMore ? null : store.loadMore,
@@ -143,6 +159,7 @@ class _CircleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Material(
       key: Key('circle-${circle.id}'),
       color: AppColors.card,
@@ -186,7 +203,7 @@ class _CircleCard extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      circle.kind.toUpperCase(),
+                                      circleKindLabel(l10n, circle).toUpperCase(),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -208,7 +225,7 @@ class _CircleCard extends StatelessWidget {
                                 style: AppText.h3,
                               ),
                               Text(
-                                circle.progressLabel ?? 'Progress not tracked yet',
+                                circle.progressLabel ?? l10n.circleProgressNotTrackedShort,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.small.copyWith(fontFeatures: AppText.tabular),
@@ -249,6 +266,7 @@ class _VisibilityPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isPublic = visibility == CircleVisibility.public;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -258,7 +276,7 @@ class _VisibilityPill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Text(
-          visibility.label,
+          circleVisibilityLabel(l10n, visibility),
           style: TextStyle(
             fontSize: 10.5,
             height: 1.2,

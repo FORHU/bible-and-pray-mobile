@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../bible/models/edition.dart';
@@ -16,11 +17,12 @@ class LanguageRacePanel extends StatelessWidget {
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     final editions = bible.editions;
     return Panel(
       children: [
-        const SectionHeader('Language race', trailing: Text('Bibles finished', style: AppText.small)),
+        SectionHeader(l10n.languageRaceTitle, trailing: Text(l10n.languageRaceBiblesFinished, style: AppText.small)),
         Column(
           children: [
             for (var i = 0; i < editions.length; i++)
@@ -32,10 +34,7 @@ class LanguageRacePanel extends StatelessWidget {
               ),
           ],
         ),
-        const Text(
-          'When every verse has a voice, that Bible is finished and a new round starts from Genesis 1:1.',
-          style: AppText.small,
-        ),
+        Text(l10n.languageRaceNote, style: AppText.small),
       ],
     );
   }
@@ -87,7 +86,9 @@ class _LanguageRow extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  'Round ${formatCount(edition.round)} is ${edition.percentVoiced}% voiced',
+                  AppLocalizations.of(
+                    context,
+                  ).languageRaceRound(formatCount(edition.round), edition.percentVoiced),
                   style: const TextStyle(fontSize: 11.5, color: AppColors.muted, fontFeatures: AppText.tabular),
                 ),
                 const SizedBox(height: 6),
@@ -119,9 +120,10 @@ class ChurchRacePanel extends StatelessWidget {
     // Leave the panel out rather than draw a titled, empty board that reads like a loading bug.
     // Mock mode still supplies standings, so the race keeps appearing there.
     if (race.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
     return Panel(
       children: [
-        const SectionHeader('Church race', trailing: Text('This month', style: AppText.small)),
+        SectionHeader(l10n.churchRaceTitle, trailing: Text(l10n.churchRaceThisMonth, style: AppText.small)),
         Column(
           children: [
             for (var i = 0; i < race.length; i++) _RaceRow(rank: i + 1, standing: race[i], last: i == race.length - 1),

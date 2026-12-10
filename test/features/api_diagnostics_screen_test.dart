@@ -1,5 +1,6 @@
 import 'package:biblenprayer/app/api/api_diagnostics.dart';
 import 'package:biblenprayer/features/auth/sheets/api_diagnostics_screen.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +24,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: ApiDiagnosticsAction(enabled: true, onPressed: () {}),
         ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -13,6 +14,7 @@ import '../models/prayer_request.dart';
 import '../sheets/love_gift_sheet.dart';
 import '../sheets/pray_again_sheet.dart';
 import 'prayer_voice_row.dart';
+import 'request_card.dart';
 
 /// Your past requests: the text, God answered or still praying, and everyone who prayed.
 class HistorySection extends StatelessWidget {
@@ -23,16 +25,14 @@ class HistorySection extends StatelessWidget {
       Watch([services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (!services.prayers.supportsHistory) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KeepNote(
-            'The Prayer API currently provides active requests only. '
-            'Previous requests and expired rounds are not available here yet.',
-          ),
-          SizedBox(height: 24),
-          _HistoryUnavailable(),
+          KeepNote(l10n.historyApiUnavailableNote),
+          const SizedBox(height: 24),
+          const _HistoryUnavailable(),
         ],
       );
     }
@@ -46,10 +46,7 @@ class HistorySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        const KeepNote(
-          'Voice prayers are deleted after 24 hours. What stays here is the text, its status, and the names of '
-          'everyone who prayed, across every round.',
-        ),
+        KeepNote(l10n.historyActiveKeepNote),
         if (prayers.historyLoading && history.isEmpty)
           const Padding(
             padding: EdgeInsets.all(24),
@@ -82,8 +79,8 @@ class HistorySection extends StatelessWidget {
           if (prayers.hasMoreHistory || prayers.loadingMoreHistory)
             AppButton(
               label: prayers.loadingMoreHistory
-                  ? 'Loading…'
-                  : 'Load more history',
+                  ? l10n.loadingEllipsis
+                  : l10n.historyLoadMoreButton,
               variant: AppButtonVariant.white,
               expand: true,
               onPressed: prayers.loadingMoreHistory
@@ -100,52 +97,58 @@ class _HistoryUnavailable extends StatelessWidget {
   const _HistoryUnavailable();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: AppColors.line),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('History is not available yet', style: AppText.h3),
-        SizedBox(height: 6),
-        Text(
-          'Your previous requests and their prayer rounds will appear here when the API supports History.',
-          style: AppText.muted,
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.historyUnavailableTitle, style: AppText.h3),
+          const SizedBox(height: 6),
+          Text(
+            l10n.historyUnavailableBody,
+            style: AppText.muted,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _HistoryEmpty extends StatelessWidget {
   const _HistoryEmpty();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: AppColors.line),
-    ),
-    child: const Column(
-      children: [
-        Icon(LucideIcons.heart, size: 26, color: AppColors.warm),
-        SizedBox(height: 8),
-        Text('No past requests yet', style: AppText.h3),
-        SizedBox(height: 4),
-        Text(
-          'Requests you create will appear here after their first round ends.',
-          textAlign: TextAlign.center,
-          style: AppText.muted,
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(LucideIcons.heart, size: 26, color: AppColors.warm),
+          const SizedBox(height: 8),
+          Text(l10n.historyEmptyTitle, style: AppText.h3),
+          const SizedBox(height: 4),
+          Text(
+            l10n.historyEmptyBody,
+            textAlign: TextAlign.center,
+            style: AppText.muted,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _HistoryLoadError extends StatelessWidget {
@@ -169,7 +172,7 @@ class _HistoryLoadError extends StatelessWidget {
             style: const TextStyle(color: AppColors.noteText, fontSize: 13),
           ),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Retry')),
+        TextButton(onPressed: onRetry, child: Text(AppLocalizations.of(context).bibleActionRetry)),
       ],
     ),
   );
@@ -187,14 +190,15 @@ class _HistoryCard extends StatefulWidget {
 class _HistoryCardState extends State<_HistoryCard> {
   bool _answering = false;
 
-  Future<void> _markAnswered() async {
+  Future<void> _markAnswered(BuildContext context) async {
     if (_answering) return;
     setState(() => _answering = true);
+    final l10n = AppLocalizations.of(context);
     try {
       await services.prayers.markAnswered(widget.entry.id);
-      services.toasts.show('Praise God! You can now send a love gift.');
+      services.toasts.show(l10n.historyMarkedAnsweredToast);
     } catch (_) {
-      services.toasts.show('Could not update this request. Try again.');
+      services.toasts.show(l10n.requestUpdateFailedToast);
     } finally {
       if (mounted) setState(() => _answering = false);
     }
@@ -202,13 +206,16 @@ class _HistoryCardState extends State<_HistoryCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final h = widget.entry;
     final latest = h.latestRound;
     final status = h.answered
-        ? 'God answered'
+        ? l10n.godAnsweredLabel
+        : latest?.status == PrayerRoundStatus.cancelled
+        ? l10n.historyRequestCancelledStatus
         : latest?.status == PrayerRoundStatus.expired
-        ? 'Round ended'
-        : 'Still praying';
+        ? l10n.historyRoundEndedStatus
+        : l10n.historyStillPrayingStatus;
     final people = [
       for (final id in h.prayerIds.take(4)) _historyPerson(id, h),
     ];
@@ -233,14 +240,14 @@ class _HistoryCardState extends State<_HistoryCard> {
           if (h.category != null || h.kind == RequestKind.text)
             Text(
               [
-                if (h.category != null) h.category!,
+                if (h.category != null) prayerCategoryLabel(l10n, h.category!),
                 h.kind == RequestKind.text
-                    ? 'Written request'
-                    : 'Voice request',
+                    ? l10n.writtenRequestLabel
+                    : l10n.voiceRequestLabel,
               ].join(' · '),
               style: AppText.small,
             ),
-          if (h.kind == RequestKind.text && h.text != null)
+          if (h.text != null)
             Text(
               h.text!,
               maxLines: 3,
@@ -264,7 +271,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                           color: AppColors.ink,
                         ),
                       ),
-                      const TextSpan(text: ' people prayed'),
+                      TextSpan(text: l10n.historyPeoplePrayedSuffix),
                     ],
                   ),
                   style: AppText.small.copyWith(fontFeatures: AppText.tabular),
@@ -276,12 +283,12 @@ class _HistoryCardState extends State<_HistoryCard> {
             spacing: 10,
             runSpacing: 4,
             children: [
-              Text('Round ${h.round}', style: AppText.small),
-              Text('Since ${h.since}', style: AppText.small),
+              Text(l10n.historyRoundLabel(h.round), style: AppText.small),
+              Text(l10n.historySinceLabel(h.since), style: AppText.small),
               Text(
                 h.postedToday
-                    ? 'On the wall now'
-                    : 'Last posted ${h.lastPosted}',
+                    ? l10n.historyOnWallNow
+                    : l10n.historyLastPosted(h.lastPosted),
                 style: AppText.small,
               ),
             ],
@@ -299,7 +306,7 @@ class _HistoryCardState extends State<_HistoryCard> {
             children: [
               if (h.answered)
                 AppButton(
-                  label: h.gifted ? 'Gift sent' : 'Love gift',
+                  label: h.gifted ? l10n.giftSentLabel : l10n.loveGiftLabel,
                   icon: LucideIcons.gift,
                   small: true,
                   variant: h.gifted
@@ -312,14 +319,14 @@ class _HistoryCardState extends State<_HistoryCard> {
               if (h.canPrayAgain)
                 AppButton(
                   key: Key('pray-again-${h.id}'),
-                  label: 'Pray again',
+                  label: l10n.prayAgainButton,
                   icon: LucideIcons.refreshCw,
                   small: true,
                   onPressed: () => showPrayAgainSheet(context, h.id),
                 )
               else if (h.postedToday)
-                const AppButton(
-                  label: 'Posted today',
+                AppButton(
+                  label: l10n.historyPostedTodayButton,
                   icon: LucideIcons.refreshCw,
                   small: true,
                   onPressed: null,
@@ -327,7 +334,7 @@ class _HistoryCardState extends State<_HistoryCard> {
               if (!h.answered)
                 AppButton(
                   key: Key('mark-answered-history-${h.id}'),
-                  label: _answering ? 'Marking' : 'God answered',
+                  label: _answering ? l10n.markingLabel : l10n.godAnsweredLabel,
                   small: true,
                   variant: AppButtonVariant.white,
                   trailing: _answering
@@ -337,7 +344,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : null,
-                  onPressed: _answering ? null : _markAnswered,
+                  onPressed: _answering ? null : () => _markAnswered(context),
                 ),
             ],
           ),
@@ -355,10 +362,12 @@ class _HistoryRoundTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final status = switch (round.status) {
-      PrayerRoundStatus.active => 'Open',
-      PrayerRoundStatus.answered => 'God answered',
-      PrayerRoundStatus.expired => 'Expired',
+      PrayerRoundStatus.active => l10n.historyRoundOpenStatus,
+      PrayerRoundStatus.answered => l10n.godAnsweredLabel,
+      PrayerRoundStatus.expired => l10n.historyRoundExpiredStatus,
+      PrayerRoundStatus.cancelled => l10n.historyRoundCancelledStatus,
     };
     final prayers = round.prayers;
     return Material(
@@ -371,10 +380,10 @@ class _HistoryRoundTile extends StatelessWidget {
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 12),
         title: Text(
-          'Round ${round.roundNumber}',
+          l10n.historyRoundLabel(round.roundNumber),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        subtitle: Text('$status · ${formatCount(round.prayerCount)} prayers'),
+        subtitle: Text(l10n.historyRoundSubtitle(status, round.prayerCount)),
         children: [
           for (var i = 0; i < prayers.length; i++)
             if ((prayers[i].audioExpiresAt?.isAfter(DateTime.now()) ??
@@ -399,16 +408,16 @@ class _HistoryRoundTile extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '+ ${formatCount(round.prayerCount - prayers.length)} more prayers',
+                  l10n.morePrayersLinkLabel(round.prayerCount - prayers.length),
                   style: AppText.small,
                 ),
               ),
             ),
           if (prayers.isEmpty)
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'No prayer recordings are available for this round.',
+                l10n.noRecordingsForRound,
                 style: AppText.small,
               ),
             ),
@@ -425,30 +434,36 @@ class _HistoryPrayerName extends StatelessWidget {
   final bool expired;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(
-      children: [
-        const Icon(LucideIcons.userRound, size: 17, color: AppColors.muted),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                voice.name ?? 'Prayer partner',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              Text(
-                '${voice.city ?? 'Location not shared'} · ${expired ? 'Recording expired' : 'Recording unavailable'}',
-                style: AppText.small,
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.userRound, size: 17, color: AppColors.muted),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  voice.name ?? prayerPartnerFallbackName(services.locale.language.code),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  l10n.historyPrayerLocationStatus(
+                    voice.city ?? l10n.locationNotShared,
+                    expired ? l10n.recordingExpiredLabel : l10n.recordingUnavailableLabel,
+                  ),
+                  style: AppText.small,
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 Person _historyPerson(String id, HistoryEntry entry) {
@@ -462,7 +477,7 @@ Person _historyPerson(String id, HistoryEntry entry) {
         }
         return Person(
           id: id,
-          name: prayer.displayName ?? 'Prayer partner',
+          name: prayer.displayName ?? prayerPartnerFallbackName(services.locale.language.code),
           city: prayer.city ?? '',
           church: '',
           color: AppColors.warm,
@@ -477,7 +492,7 @@ Person _historyPerson(String id, HistoryEntry entry) {
   }
   return Person(
     id: id,
-    name: 'Prayer partner',
+    name: prayerPartnerFallbackName(services.locale.language.code),
     city: '',
     church: '',
     color: AppColors.warm,

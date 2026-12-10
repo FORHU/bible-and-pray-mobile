@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../loadable_store.dart';
 
 /// [children] with [gap] of space between each.
@@ -114,15 +115,16 @@ class _LoadFailed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Could not load this screen', style: AppText.h3),
+            Text(l10n.loadFailedTitle, style: AppText.h3),
             const SizedBox(height: 6),
-            const Text('Check your connection and try again.', style: AppText.muted, textAlign: TextAlign.center),
+            Text(l10n.loadFailedBody, style: AppText.muted, textAlign: TextAlign.center),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: onRetry,
@@ -131,7 +133,7 @@ class _LoadFailed extends StatelessWidget {
                 side: const BorderSide(color: AppColors.line),
                 shape: const StadiumBorder(),
               ),
-              child: const Text('Try again'),
+              child: Text(l10n.loadFailedRetry),
             ),
           ],
         ),

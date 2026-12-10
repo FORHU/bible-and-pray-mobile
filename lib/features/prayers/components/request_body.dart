@@ -4,25 +4,56 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/voice.dart';
 import '../models/prayer_request.dart';
+import 'prayer_voice_row.dart';
 
-/// What a request says: the asker's voice (play it), or their written words.
+/// What a request says: their written words, their voice (play it), or both, shown as independent
+/// blocks since [PrayerRequest.text] and [PrayerRequest.kind] are no longer mutually exclusive.
 class RequestBody extends StatelessWidget {
-  const RequestBody({super.key, required this.request, this.big = false});
+  const RequestBody({super.key, required this.request, this.big = false, this.textLabel});
 
   final PrayerRequest request;
 
   /// The larger version at the top of the request sheet.
   final bool big;
 
+  /// Overrides the written block's default "Written request" tag, e.g. for the owner's own view.
+  final String? textLabel;
+
   @override
   Widget build(BuildContext context) {
-    if (request.kind == RequestKind.text) {
-      return WrittenRequest(text: request.transcript, big: big);
+    final text = request.text;
+    if (request.kind != RequestKind.voice) {
+      return WrittenRequest(text: text ?? request.transcript, big: big, label: textLabel);
     }
+    final voice = _VoiceBody(request: request, big: big);
+    if (text == null) return voice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        WrittenRequest(text: text, big: big, label: textLabel),
+        SizedBox(height: big ? 12 : 8),
+        voice,
+      ],
+    );
+  }
+}
+
+class _VoiceBody extends StatelessWidget {
+  const _VoiceBody({required this.request, required this.big});
+
+  final PrayerRequest request;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final localeCode = services.locale.language.code;
+    final title = requesterLabelFor(l10n, localeCode, request);
     final key = 'req-${request.id}';
     final hasAudio =
         (request.requestAudioUrl?.isNotEmpty ?? false) ||
@@ -48,17 +79,17 @@ class RequestBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Their request',
-                    style: TextStyle(
+                  Text(
+                    title,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink,
                     ),
                   ),
                   Text(
-                    'Request recording unavailable or expired',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                    l10n.requestRecordingUnavailable,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                   ),
                 ],
               ),
@@ -74,18 +105,18 @@ class RequestBody extends StatelessWidget {
         final failed = services.player.hasError(key);
         final playing = services.player.isPlaying(key);
         return VoiceRow(
-          title: request.isMine ? 'Your request' : 'Their request',
+          title: title,
           subtitle: failed
-              ? 'Could not play - tap to retry'
+              ? l10n.bibleCouldNotPlayRetry
               : loading
-              ? 'Loading recording...'
-              : 'Voice · ${formatClock(request.requestSeconds)}',
+              ? l10n.bibleLoadingRecording
+              : l10n.requestVoiceDuration(formatClock(request.requestSeconds)),
           textWidth: 92,
           compact: !big,
           playLabel: failed
-              ? 'Retry ${request.isMine ? 'your' : 'their'} request recording'
-              : 'Play ${request.isMine ? 'your' : 'their'} request',
-          stopLabel: 'Stop ${request.isMine ? 'your' : 'their'} request',
+              ? (request.isMine ? l10n.requestRetryYourRequestRecording : l10n.requestRetryTheirRequestRecording)
+              : (request.isMine ? l10n.requestPlayYourRequest : l10n.requestPlayTheirRequest),
+          stopLabel: request.isMine ? l10n.requestStopYourRequest : l10n.requestStopTheirRequest,
           showStop: playing,
           onStop: services.player.stop,
           onPlay: () => services.player.play(
@@ -118,15 +149,16 @@ class WrittenRequest extends StatelessWidget {
     super.key,
     required this.text,
     this.big = false,
-    this.label = 'Written request',
+    this.label,
   });
 
   final String text;
   final bool big;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedLabel = label ?? AppLocalizations.of(context).writtenRequestLabel;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
@@ -142,7 +174,7 @@ class WrittenRequest extends StatelessWidget {
               const Icon(LucideIcons.pencil, size: 12, color: AppColors.muted),
               const SizedBox(width: 5),
               Text(
-                label,
+                resolvedLabel,
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,

@@ -464,7 +464,7 @@ class PrayerStore extends LoadableStore {
     final revision = _accountRevision;
     final request = requestById(requestId);
     final roundKeys = _prayerRoundKeys(request);
-    if (hasPrayed(requestId) || request.isFull) return;
+    if (hasPrayed(requestId) || request.isFull || request.isMine) return;
     _prayed.addAll(roundKeys);
     notifyListeners();
     try {
@@ -517,6 +517,7 @@ class PrayerStore extends LoadableStore {
     hoursLeft: r.hoursLeft,
     prayedCount: r.prayedCount,
     transcript: r.transcript,
+    text: r.text,
     voices: r.voices,
     requestSeconds: r.requestSeconds,
     kind: r.kind,
@@ -723,6 +724,96 @@ class PrayerStore extends LoadableStore {
       id: request.id,
       title: request.title,
       answered: true,
+      round: request.round,
+      people: request.prayedCount,
+      since: DateFormat('MMM d').format(startedAt.toLocal()),
+      lastPosted: DateFormat('MMM d').format(startedAt.toLocal()),
+      prayerIds: request.voices.map((voice) => voice.personId).toSet().toList(),
+      rounds: [round],
+      category: request.category,
+      kind: request.kind,
+      text: request.text,
+      anonymous: request.anonymous,
+    );
+  }
+
+  /// Cancels one of your own active requests. Permanent: the round moves straight to History and
+  /// can never be reopened. Mirrors [markAnswered]'s local-state update, but (per that action's own
+  /// known limitation) always keeps History correct even when no local entry existed yet: in mock
+  /// mode by always synthesizing one from the request already in hand, and in live mode by always
+  /// reloading from the server rather than only when a request happened to already be tracked.
+  Future<void> cancelRequest(String requestId) async {
+    final revision = _accountRevision;
+    final ownedRequests = _mine.where((m) => m.id == requestId).toList();
+    final owned = ownedRequests.isEmpty ? null : ownedRequests.first;
+    await _repository.cancelRequest(requestId);
+    if (revision != _accountRevision) return;
+    _mineRevision++;
+    final cancelledAt = DateTime.now();
+    if (_requests.any((request) => request.id == requestId)) {
+      _requests = _requests
+          .where((request) => request.id != requestId)
+          .toList();
+      _wallTotal = math.max(0, _wallTotal - 1);
+    }
+    if (owned != null) {
+      _mine = _mine.where((m) => m.id != requestId).toList();
+      _availableNewPrayerIds.remove(requestId);
+      if (_openRequestId == requestId) {
+        _openRequestId = null;
+        _tab = PrayerTab.history;
+      }
+    }
+
+    final historyIndex = _history.indexWhere((h) => h.id == requestId);
+    if (historyIndex >= 0) {
+      final entry = _history[historyIndex];
+      final rounds = [
+        for (final round in entry.rounds)
+          if (round.roundNumber == entry.round)
+            round.copyWith(status: PrayerRoundStatus.cancelled)
+          else
+            round,
+      ];
+      _history = [
+        for (var i = 0; i < _history.length; i++)
+          if (i == historyIndex)
+            entry.copyWith(hasActiveRound: false, rounds: rounds)
+          else
+            _history[i],
+      ];
+    } else if (owned != null) {
+      _history = [..._history, _cancelledHistoryEntry(owned, cancelledAt)];
+    }
+    notifyListeners();
+    if (refreshOnTabChange) {
+      await _loadHistory(focusId: requestId);
+    }
+  }
+
+  HistoryEntry _cancelledHistoryEntry(MyRequest request, DateTime cancelledAt) {
+    final startedAt =
+        request.roundStartedAt ??
+        cancelledAt.subtract(
+          Duration(hours: PrayerRequest.openHours - request.hoursLeft),
+        );
+    final expiresAt =
+        request.expiresAt ??
+        startedAt.add(const Duration(hours: PrayerRequest.openHours));
+    final round = HistoryRound(
+      id: request.roundId ?? '${request.id}-round-${request.round}',
+      roundNumber: request.round,
+      startedAt: startedAt,
+      expiresAt: expiresAt,
+      prayerCount: request.prayedCount,
+      answeredAt: null,
+      status: PrayerRoundStatus.cancelled,
+      prayers: request.voices,
+    );
+    return HistoryEntry(
+      id: request.id,
+      title: request.title,
+      answered: false,
       round: request.round,
       people: request.prayedCount,
       since: DateFormat('MMM d').format(startedAt.toLocal()),

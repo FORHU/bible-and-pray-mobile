@@ -1,17 +1,17 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/recorder_panel.dart';
-import '../../../shared/components/segmented.dart';
 import '../../../shared/components/sheet.dart';
+import '../components/request_card.dart';
 import '../models/prayer_request.dart';
 import '../stores/prayer_store.dart';
 
@@ -19,7 +19,8 @@ import '../stores/prayer_store.dart';
 Future<void> showNewRequestSheet(BuildContext context) =>
     showAppSheet<void>(context, (_) => services.prayers.canPost ? const NewRequestSheet() : const RequestLimitSheet());
 
-/// Ask for prayer: a short title, then your voice or a written request, and whether to stay anonymous.
+/// Ask for prayer: a short title, then a written request and/or your own voice (at least one of the
+/// two), and whether to stay anonymous.
 class NewRequestSheet extends StatefulWidget {
   const NewRequestSheet({super.key});
 
@@ -35,11 +36,13 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
   late final _recorder = RecorderController(maxSeconds: NewRequestSheet.maxSeconds, recorder: services.newRecorder());
   final _title = TextEditingController();
   final _text = TextEditingController();
-  final _category = TextEditingController();
-  RequestKind _kind = RequestKind.voice;
+  /// Matches the artifact's `openNewRequest()`: a category is always pre-selected, so posting is
+  /// never blocked on one. Health, the first of [kPrayerCategories], is the default.
+  final _category = TextEditingController(text: kPrayerCategories.first);
   bool _anonymous = true;
   bool _posted = false;
   bool _posting = false;
+  bool _missingContentTouched = false;
   String? _error;
 
   @override
@@ -59,20 +62,16 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
     super.dispose();
   }
 
-  bool get _canPost =>
-      _title.text.trim().isNotEmpty &&
-      _category.text.trim().isNotEmpty &&
-      switch (_kind) {
-        RequestKind.voice => _recorder.phase == RecorderPhase.done && _recorder.clip != null,
-        RequestKind.text => _text.text.trim().isNotEmpty,
-      };
+  /// Everything but whether there's a written request or a recording, which is validated (with
+  /// its own message) on submit, rather than just disabling Post with no explanation.
+  bool get _canPost => _title.text.trim().isNotEmpty;
 
-  void _setKind(RequestKind kind) {
-    if (kind == RequestKind.text) _recorder.reset();
-    setState(() => _kind = kind);
-  }
-
-  Future<void> _post() async {
+  Future<void> _post(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    if (_text.text.trim().isEmpty && _recorder.clip == null) {
+      setState(() => _missingContentTouched = true);
+      return;
+    }
     setState(() {
       _posting = true;
       _error = null;
@@ -81,10 +80,10 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
     try {
       await services.prayers.postRequest(
         title: _title.text.trim(),
-        kind: _kind,
-        text: _kind == RequestKind.text ? _text.text.trim() : null,
-        length: _kind == RequestKind.voice ? _recorder.clip!.length : null,
-        clip: _kind == RequestKind.voice ? _recorder.clip : null,
+        kind: _recorder.clip != null ? RequestKind.voice : RequestKind.text,
+        text: _text.text.trim(),
+        length: _recorder.clip?.length,
+        clip: _recorder.clip,
         category: _category.text.trim(),
         anonymous: _anonymous,
         authorName: user.name,
@@ -93,11 +92,13 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
       if (mounted) setState(() => _posted = true);
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.code == 'open_request_limit'
-          ? 'You already have three requests open.'
-          : error.message);
+      setState(() => _error = switch (error) {
+        NetworkError() => l10n.offlineConnectRetry,
+        _ when error.code == 'open_request_limit' => l10n.openRequestLimitError,
+        _ => error.message,
+      });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not post your request. Check your connection and try again.');
+      if (mounted) setState(() => _error = l10n.postRequestFailedError);
     } finally {
       if (mounted) setState(() => _posting = false);
     }
@@ -105,13 +106,13 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (_posted) {
-      return const SheetBody(
+      return SheetBody(
         children: [
           SuccessView(
-            title: 'Request posted',
-            body:
-                'People can pray for you for the next 24 hours. Today’s prayer recordings appear under “For me”.',
+            title: l10n.requestPostedTitle,
+            body: l10n.requestPostedBody,
           ),
         ],
       );
@@ -120,11 +121,11 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
       listenable: _recorder,
       builder: (context, _) => SheetBody(
         children: [
-          const SheetHeader(kicker: 'Ask for prayer', title: 'What can we pray for?'),
+          SheetHeader(kicker: l10n.askForPrayerKicker, title: l10n.whatCanWePrayForTitle),
           _Field(
             fieldKey: const Key('new-request-title'),
             controller: _title,
-            hint: 'Short title, e.g. Healing for my mother',
+            hint: l10n.titleFieldHint,
             maxLength: NewRequestSheet.maxTitleLength,
           ),
           Column(
@@ -133,72 +134,67 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
               _Field(
                 fieldKey: const Key('new-request-category'),
                 controller: _category,
-                hint: 'Category',
+                hint: l10n.genericCategory,
                 maxLength: 60,
               ),
-              if (services.prayers.categories.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final category in services.prayers.categories)
-                      _CategoryOption(
-                        category,
-                        selected: _category.text.trim() == category,
-                        onTap: () => _category.text = category,
-                      ),
-                  ],
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final category in kPrayerCategories)
+                    _CategoryOption(
+                      prayerCategoryLabel(l10n, category),
+                      selected: _category.text.trim() == category,
+                      onTap: () => _category.text = category,
+                    ),
+                ],
+              ),
             ], 8),
+          ),
+          Text(l10n.howToShareLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: gapped([
+              Text(l10n.writeRequestLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+              _Field(
+                fieldKey: const Key('new-request-body'),
+                controller: _text,
+                hint: l10n.writeRequestBodyHint,
+                maxLength: NewRequestSheet.maxTextLength,
+                lines: 5,
+              ),
+              Text(
+                l10n.charCountLabel(_text.text.length, NewRequestSheet.maxTextLength),
+                textAlign: TextAlign.right,
+                style: AppText.small.copyWith(fontFeatures: AppText.tabular),
+              ),
+            ], 4),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: gapped([
-              const Text('How do you want to share it?', style: TextStyle(fontWeight: FontWeight.w700)),
-              SegmentedTabs<RequestKind>(
-                segments: const [
-                  Segment(value: RequestKind.voice, label: 'Voice', icon: LucideIcons.mic),
-                  Segment(value: RequestKind.text, label: 'Text', icon: LucideIcons.pencil),
-                ],
-                selected: _kind,
-                onChanged: _setKind,
-              ),
+              Text(l10n.addVoiceLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+              RecorderPanel(controller: _recorder, label: l10n.tellUsInYourVoiceLabel),
+              if (_missingContentTouched && _text.text.trim().isEmpty && _recorder.clip == null)
+                Text(
+                  l10n.writeOrVoiceRequiredError,
+                  key: const Key('new-request-missing-content-error'),
+                  style: const TextStyle(color: AppColors.flag, fontSize: 13),
+                ),
             ], 8),
           ),
-          if (_kind == RequestKind.voice)
-            RecorderPanel(controller: _recorder, label: 'Tell us in your own voice')
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Field(
-                  fieldKey: const Key('new-request-body'),
-                  controller: _text,
-                  hint: 'Write what you would like people to pray for. Strangers will answer with their voice.',
-                  maxLength: NewRequestSheet.maxTextLength,
-                  lines: 5,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_text.text.length} / ${NewRequestSheet.maxTextLength}',
-                  textAlign: TextAlign.right,
-                  style: AppText.small.copyWith(fontFeatures: AppText.tabular),
-                ),
-              ],
-            ),
           _ToggleRow(
-            title: 'Post anonymously',
-            subtitle: 'Only your city is shown',
+            title: l10n.postAnonymouslyLabel,
+            subtitle: l10n.onlyCityShownSubtitle,
             value: _anonymous,
             onChanged: (v) => setState(() => _anonymous = v),
           ),
-          const Text(
-            'Your request stays open for 24 hours and takes up to 100 voice prayers. When the day ends, both '
-            'request and prayer recordings are deleted; request details and prayer names are retained.',
+          Text(
+            l10n.newRequestRetentionNote,
             style: AppText.small,
           ),
           if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
-          AppButton(label: _posting ? 'Posting…' : 'Post request', expand: true, onPressed: _canPost && !_posting ? _post : null),
+          AppButton(label: _posting ? l10n.postingEllipsis : l10n.postRequestButton, expand: true, onPressed: _canPost && !_posting ? () => _post(context) : null),
         ],
       ),
     );
@@ -236,13 +232,13 @@ class RequestLimitSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     const max = PrayerStore.maxOpenRequests;
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Ask for prayer', title: 'You have $max open requests'),
-        const Text(
-          'To keep the wall fair, each person can have up to $max requests open at once. A new one can be '
-          'posted as soon as one of yours ends.',
+        SheetHeader(kicker: l10n.askForPrayerKicker, title: l10n.requestLimitTitle(max)),
+        Text(
+          l10n.requestLimitBody(max),
           style: AppText.muted,
         ),
         Column(
@@ -262,13 +258,13 @@ class RequestLimitSheet extends StatelessWidget {
                       child: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(width: 12),
-                    CapChip('${m.hoursLeft}h left'),
+                    CapChip(l10n.hoursLeftChip(m.hoursLeft)),
                   ],
                 ),
               ),
           ], 6),
         ),
-        AppButton(label: 'OK', expand: true, onPressed: () => Navigator.of(context).pop()),
+        AppButton(label: l10n.genericOk, expand: true, onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }

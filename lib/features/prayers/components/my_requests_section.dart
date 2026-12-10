@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/action_card.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/voice.dart';
-import '../../../shared/people.dart';
 import '../models/prayer_request.dart';
 import '../stores/prayer_store.dart';
 import 'prayer_voice_row.dart';
@@ -39,6 +39,7 @@ class MyRequestsSection extends StatelessWidget {
       Watch([services.prayers, services.player], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final prayers = services.prayers;
     final mine = prayers.myRequests;
     final newCount = prayers.newPrayerCount;
@@ -54,8 +55,8 @@ class MyRequestsSection extends StatelessWidget {
       children: gapped([
         if (newCount > 0)
           ActionCard(
-            kicker: 'Across your requests',
-            title: 'Play $newCount new ${newCount == 1 ? 'prayer' : 'prayers'}',
+            kicker: l10n.myRequestsAcrossKicker,
+            title: l10n.myRequestsPlayNewTitle(newCount),
             icon: Icons.play_arrow_rounded,
             onTap: playNew,
           ),
@@ -66,9 +67,9 @@ class MyRequestsSection extends StatelessWidget {
           ], 10),
         ),
         KeepNote(
-          'You can have up to ${PrayerStore.maxOpenRequests} requests open at once'
-          '${atLimit ? '. You are at the limit, so a new request can be posted when one ends' : ''}. '
-          '${prayers.supportsHistoryActions ? 'When a request’s 24 hours end, its voices are deleted and it moves to History with the names of everyone who prayed.' : 'When a request’s 24 hours end, its recordings are deleted and its status and prayer names are retained.'}',
+          '${l10n.myRequestsLimitNote(PrayerStore.maxOpenRequests)}'
+          '${atLimit ? l10n.myRequestsAtLimitSuffix : ''}. '
+          '${prayers.supportsHistoryActions ? l10n.myRequestsHistoryDeletedNote : l10n.myRequestsHistoryRetainedNote}',
         ),
       ], 24),
     );
@@ -78,12 +79,16 @@ class MyRequestsSection extends StatelessWidget {
 class _MyRequestCard extends StatelessWidget {
   const _MyRequestCard({required this.request});
 
+  static const shownVoices = 3;
+
   final MyRequest request;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final prayers = services.prayers;
     final hasNew = request.newCount > 0;
+    final shown = request.voices.take(shownVoices).toList();
     void open() => prayers.openMyRequest(request.id);
     void play() {
       final queue = myPrayerQueue(request, onlyNew: hasNew);
@@ -102,7 +107,7 @@ class _MyRequestCard extends StatelessWidget {
         children: [
           Semantics(
             button: true,
-            label: 'Open ${request.title}',
+            label: l10n.myRequestOpenSemantics(request.title),
             child: InkWell(
               onTap: open,
               borderRadius: BorderRadius.circular(12),
@@ -130,8 +135,8 @@ class _MyRequestCard extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    '${request.kind == RequestKind.text ? 'Text' : 'Voice'} · '
-                                    '${request.anonymous ? 'Anonymous' : 'Your name'}',
+                                    '${request.kind == RequestKind.text ? l10n.requestKindText : l10n.requestKindVoice} · '
+                                    '${request.anonymous ? l10n.requestAnonymousLabel : l10n.requestYourNameLabel}',
                                     style: AppText.small,
                                   ),
                                 ),
@@ -150,19 +155,16 @@ class _MyRequestCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      FaceStack(
-                        people: [
-                          for (final v in request.voices.take(4)) _personFor(v),
-                        ],
+                      Expanded(
+                        child: Text(l10n.requestWhoPrayedToday, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       ),
-                      if (request.voices.isNotEmpty) const SizedBox(width: 10),
                       CapChip(
-                        '${request.prayedCount} / ${PrayerRequest.maxPrayers} prayed',
+                        l10n.myRequestsPrayedCountChip(request.prayedCount, PrayerRequest.maxPrayers),
                         full: request.isFull,
                       ),
                       if (hasNew) ...[
                         const SizedBox(width: 8),
-                        CountBadge('${request.newCount} new'),
+                        CountBadge(l10n.myRequestsNewBadge(request.newCount)),
                       ],
                     ],
                   ),
@@ -170,11 +172,51 @@ class _MyRequestCard extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          if (shown.isEmpty)
+            Text(l10n.requestNoOnePrayedYet, style: AppText.small)
+          else
+            Container(
+              margin: const EdgeInsets.only(left: 16),
+              padding: const EdgeInsets.only(left: 12),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: AppColors.line, width: 2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: gapped([
+                  for (var k = 0; k < shown.length; k++)
+                    PrayerVoiceRow(
+                      voice: shown[k],
+                      playKey: 'mine-${request.id}-$k',
+                      requestTitle: request.title,
+                      waveSeed: k + request.title.length,
+                      bars: 12,
+                      textWidth: 104,
+                      compact: true,
+                      responseTint: true,
+                      onStarted: () => services.prayers.heardPrayer(request.id, k),
+                    ),
+                ], 6),
+              ),
+            ),
+          if (request.voices.length > shown.length)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: open,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: LinkLabel(l10n.morePrayersLinkLabel(request.voices.length - shown.length), chevron: true),
+                ),
+              ),
+            ),
           const SizedBox(height: 12),
           Row(
             children: [
               AppButton(
-                label: hasNew ? 'Play new' : 'Play all',
+                label: hasNew ? l10n.myRequestsPlayNew : l10n.myRequestsPlayAll,
                 icon: Icons.play_arrow_rounded,
                 small: true,
                 onPressed: request.prayedCount > 0 && request.voices.isNotEmpty
@@ -185,9 +227,9 @@ class _MyRequestCard extends StatelessWidget {
               InkWell(
                 onTap: open,
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                  child: LinkLabel('Open', chevron: true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                  child: LinkLabel(l10n.genericOpen, chevron: true),
                 ),
               ),
             ],
@@ -196,29 +238,4 @@ class _MyRequestCard extends StatelessWidget {
       ),
     );
   }
-}
-
-Person _personFor(VoicePrayer voice) {
-  final displayName = voice.displayName;
-  if (displayName != null) {
-    return Person(
-      id: voice.personId,
-      name: displayName,
-      city: voice.city ?? '',
-      church: '',
-      color: AppColors.warm,
-    );
-  }
-  if (voice.isExamplePerson) {
-    for (final person in mockPeople) {
-      if (person.id == voice.personId) return person;
-    }
-  }
-  return Person(
-    id: voice.personId,
-    name: 'Prayer partner',
-    city: voice.city ?? '',
-    church: '',
-    color: AppColors.warm,
-  );
 }

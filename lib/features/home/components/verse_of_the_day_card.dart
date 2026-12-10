@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
@@ -21,6 +22,7 @@ class VerseOfTheDayCard extends StatelessWidget {
   Widget _build(BuildContext context) {
     final votd = services.bible.verseOfTheDay;
     if (votd == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
     final verse = votd.verse;
     final reading = votd.reading;
     final reader = reading == null ? null : Reader.of(reading);
@@ -35,7 +37,7 @@ class VerseOfTheDayCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: reading == null ? 'Open the verse of the day' : 'Play the verse of the day',
+      label: reading == null ? l10n.homeOpenVerseOfTheDay : l10n.homePlayVerseOfTheDay,
       child: PhotoCard(
         scene: Scene.lake,
         seed: 7,
@@ -46,8 +48,10 @@ class VerseOfTheDayCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             PillRow(
-              left: const Pill('Verse of the day'),
-              right: reading == null ? const Pill('Open for a voice', light: true) : const Pill('Listen', icon: Icons.play_arrow_rounded, light: true),
+              left: Pill(l10n.votdPill),
+              right: reading == null
+                  ? Pill(l10n.votdOpenForVoice, light: true)
+                  : Pill(l10n.votdListen, icon: Icons.play_arrow_rounded, light: true),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,7 +73,9 @@ class VerseOfTheDayCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  reader == null ? '${verse.reference} · Waiting for a voice' : '${verse.reference} · Read by ${reader.label}',
+                  reader == null
+                      ? l10n.votdReferenceWaiting(verse.reference)
+                      : l10n.votdReferenceReadBy(verse.reference, reader.label),
                   style: TextStyle(fontSize: 12.5, color: AppColors.card.withValues(alpha: .85)),
                 ),
               ],

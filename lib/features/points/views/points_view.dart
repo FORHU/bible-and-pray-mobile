@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
@@ -23,10 +24,11 @@ class PointsView extends StatelessWidget {
       stores: [services.points, services.bible],
       alsoListenTo: [services.library],
       builder: (context) {
+        final l10n = AppLocalizations.of(context);
         final points = services.points;
         return TabScreen(
           children: [
-            const TopBar(title: 'Points'),
+            TopBar(title: l10n.navPoints),
             PhotoCard(
               scene: Scene.olive,
               seed: 4,
@@ -36,9 +38,9 @@ class PointsView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const PillRow(
-                    left: Pill('Your balance'),
-                    right: Pill('${PointsStore.pointsPerDollar} pts = \$1', light: true),
+                  PillRow(
+                    left: Pill(l10n.pointsBalancePill),
+                    right: Pill(l10n.pointsPerDollarPill(PointsStore.pointsPerDollar), light: true),
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +51,7 @@ class PointsView extends StatelessWidget {
                         style: AppText.bigNumber.copyWith(fontSize: 46, color: AppColors.card),
                       ),
                       Text(
-                        'Points stay inside the app',
+                        l10n.pointsStayInsideAppNote,
                         style: TextStyle(fontSize: 13, color: AppColors.card.withValues(alpha: .9)),
                       ),
                     ],
@@ -60,7 +62,7 @@ class PointsView extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: gapped([
-                const Text('Add points', style: AppText.h2),
+                Text(l10n.pointsAddPointsTitle, style: AppText.h2),
                 Row(
                   children: gapped(
                     [for (final pack in points.packs) Expanded(child: _PackButton(pack: pack))],
@@ -68,17 +70,13 @@ class PointsView extends StatelessWidget {
                     axis: Axis.horizontal,
                   ),
                 ),
-                const FinePrint(
-                  'Demo only: tapping a pack adds points without charging anything. '
-                  'The real app would use App Store / Google Play in-app purchase.',
-                  center: false,
-                ),
+                FinePrint(l10n.pointsDemoPackNote, center: false),
               ], 12),
             ),
             const _OfflineBooks(),
             Panel(
               children: [
-                const Text('Activity', style: AppText.h2),
+                Text(l10n.pointsActivityTitle, style: AppText.h2),
                 Column(
                   children: [
                     for (var i = 0; i < points.activity.length; i++)
@@ -101,6 +99,7 @@ class _PackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Material(
       key: Key('pack-${pack.points}'),
       color: AppColors.card,
@@ -112,7 +111,7 @@ class _PackButton extends StatelessWidget {
       child: InkWell(
         onTap: () async {
           await services.points.buy(pack);
-          services.toasts.show('+${formatCount(pack.points)} points (demo)');
+          services.toasts.show(l10n.pointsPackPurchaseToast(formatCount(pack.points)));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
@@ -127,7 +126,7 @@ class _PackButton extends StatelessWidget {
                   fontFeatures: AppText.tabular,
                 ),
               ),
-              const Text('points', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+              Text(l10n.pointsSuffix, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -188,30 +187,31 @@ class _OfflineBooks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final library = services.library;
     final bible = services.bible;
     final owned = [for (final b in bible.books) if (library.owns(b.id)) b];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        SectionHeader('Your offline books', trailing: Text('${owned.length} owned', style: AppText.small)),
+        SectionHeader(l10n.pointsOfflineBooksHeader, trailing: Text(l10n.pointsOwnedCountSuffix(owned.length), style: AppText.small)),
         if (library.needsAccount)
-          const FinePrint('Sign in with your email account to buy books and read them offline.', center: false)
+          FinePrint(l10n.pointsSignInForOfflineNote, center: false)
         else if (owned.isEmpty)
-          const FinePrint('Buy a book from its page in the Bible tab to read it without internet.', center: false)
+          FinePrint(l10n.pointsBuyBookNote, center: false)
         else
           for (final book in owned)
             BookRow(
               key: Key('owned-${book.id}'),
               book: book,
-              detail: '${book.chapters} chapters · ${bible.edition.translation}',
+              detail: l10n.pointsBookDetailLabel(book.chapters, bible.edition.translation),
               showProgress: false,
               trailing: library.isDownloaded(book.id, bible.version)
-                  ? const StatusTag('Downloaded', positive: true)
+                  ? StatusTag(l10n.tagDownloaded, positive: true)
                   : const Icon(LucideIcons.download, size: 18, color: AppColors.ink),
               onTap: () => context.go('/bible/${book.id}'),
             ),
-        const FinePrint('Bought once, yours on every device. Downloading again is always free.', center: false),
+        FinePrint(l10n.pointsBoughtOnceNote, center: false),
       ], 10),
     );
   }

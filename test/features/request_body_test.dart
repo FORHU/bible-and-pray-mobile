@@ -14,6 +14,7 @@ import 'package:biblenprayer/shared/components/voice.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -44,6 +45,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: RequestBody(request: request)),
         ),
       );
@@ -54,6 +57,67 @@ void main() {
       );
       expect(find.bySemanticsLabel('Play their request'), findsNothing);
       expect(find.byType(VoiceRow), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a request with both written text and a voice recording shows both, independently',
+    (tester) async {
+      const request = PrayerRequest(
+        id: 'combined-request',
+        title: 'Please pray for healing',
+        author: 'Anonymous',
+        place: 'Davao',
+        hoursLeft: 10,
+        prayedCount: 3,
+        transcript: 'She has surgery on Monday.',
+        text: 'She has surgery on Monday.',
+        voices: [],
+        requestSeconds: 18,
+        kind: RequestKind.voice,
+        requestAudioUrl: 'https://cdn.example.test/request-audio.wav',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RequestBody(request: request)),
+        ),
+      );
+
+      expect(find.text('She has surgery on Monday.'), findsOneWidget);
+      expect(find.byType(VoiceRow), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a voice-only request shows no written text block',
+    (tester) async {
+      const request = PrayerRequest(
+        id: 'voice-only-request',
+        title: 'Please pray for healing',
+        author: 'Anonymous',
+        place: 'Davao',
+        hoursLeft: 10,
+        prayedCount: 3,
+        transcript: 'Please pray for healing',
+        voices: [],
+        requestSeconds: 18,
+        kind: RequestKind.voice,
+        requestAudioUrl: 'https://cdn.example.test/request-audio.wav',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: RequestBody(request: request)),
+        ),
+      );
+
+      expect(find.byType(VoiceRow), findsOneWidget);
+      expect(find.textContaining('Written request'), findsNothing);
     },
   );
 
@@ -76,6 +140,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: RequestBody(request: request)),
         ),
       );
@@ -97,6 +163,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: PrayerVoiceRow(
               voice: const VoicePrayer(
@@ -133,6 +201,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: PrayerVoiceRow(
             voice: const VoicePrayer(
@@ -171,6 +241,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: PrayerVoiceRow(
             voice: const VoicePrayer(
@@ -197,6 +269,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: PrayerVoiceRow(
             voice: const VoicePrayer(
@@ -232,6 +306,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: PrayerVoiceRow(
               voice: const VoicePrayer(

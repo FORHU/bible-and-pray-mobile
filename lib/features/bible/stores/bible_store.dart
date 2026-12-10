@@ -204,6 +204,10 @@ class BibleStore extends LoadableStore {
   /// "Psalms 23:4" when you voiced a verse of [bookId] (named in the chosen translation).
   String? myVerseIn(String bookId) => bookById(bookId)?.myVerse;
 
+  /// The chapter holding the verse you voiced in [bookId] (still live), or null. Distinct from
+  /// [ReadChaptersStore.chaptersIn]: reading and voicing are different completion states.
+  int? myVoicedChapterIn(String bookId) => _liveIn(bookId)?.chapter;
+
   /// One verse per book: you can voice a verse of [bookId] until you have voiced one.
   /// (Voicing, not reading: the chapters you read are in [reading].)
   bool canRead(String bookId) => _liveIn(bookId) == null;

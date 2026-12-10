@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -19,19 +20,20 @@ class HomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return StoreGate(
       stores: [services.bible, services.prayers, services.points],
       alsoListenTo: [services.session],
-      builder: (context) => const TabScreen(
+      builder: (context) => TabScreen(
         children: [
-          TopBar(title: 'BibleNPrayer'),
-          VerseOfTheDayCard(),
-          FullBleed(child: JourneySection()),
-          LevelPanel(),
-          LanguageRacePanel(),
-          ChurchRacePanel(),
-          _AdminButton(),
-          FinePrint('Prayers, points and the church race are example data for now.'),
+          TopBar(title: l10n.appName),
+          const VerseOfTheDayCard(),
+          const FullBleed(child: JourneySection()),
+          const LevelPanel(),
+          const LanguageRacePanel(),
+          const ChurchRacePanel(),
+          const _AdminButton(),
+          FinePrint(l10n.homeExampleDataNote),
         ],
       ),
     );
@@ -49,7 +51,7 @@ class _AdminButton extends StatelessWidget {
       builder: (context) => !services.session.isStaff
           ? const SizedBox.shrink()
           : AppButton(
-              label: 'Admin: report queue',
+              label: AppLocalizations.of(context).homeAdminReportQueue,
               icon: LucideIcons.shield,
               variant: AppButtonVariant.white,
               expand: true,

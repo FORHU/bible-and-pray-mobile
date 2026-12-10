@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/gen/app_localizations.dart';
 import '../services.dart';
 import '../theme/app_colors.dart';
 import 'now_playing_bar.dart';
@@ -19,16 +20,25 @@ class AppShell extends StatefulWidget {
   /// The bottom bar, in order. Home, Bible and Prayers first, then Circles beside Prayers, with
   /// Points last, as in the V3 prototype's own tab bar. Public so the order can be asserted
   /// without reaching into the widget tree.
+  ///
+  /// Points keeps its place here and its full route, wallet, balance, activity and downloads;
+  /// only [visibleTabs] leaves it out of the rendered bar, per the V3 UI revision that drops its
+  /// shortcut. Reach it in a test with `goToRoute(tester, '/points')`.
   static const tabs = [
-    ('/home', 'Home', LucideIcons.house),
-    ('/bible', 'Bible', LucideIcons.bookOpen),
-    ('/prayers', 'Prayers', LucideIcons.heart),
-    ('/circles', 'Circles', LucideIcons.users),
-    ('/points', 'Points', LucideIcons.circleDollarSign),
+    ('/home', 'Home', LucideIcons.house, true),
+    ('/bible', 'Bible', LucideIcons.bookOpen, true),
+    ('/prayers', 'Prayers', LucideIcons.heart, true),
+    ('/circles', 'Circles', LucideIcons.users, true),
+    ('/points', 'Points', LucideIcons.circleDollarSign, false),
   ];
 
-  static List<String> get tabOrder => [for (final (_, label, _) in tabs) label];
-  static List<String> get tabPaths => [for (final (path, _, _) in tabs) path];
+  static List<String> get tabOrder => [for (final (_, label, _, _) in tabs) label];
+  static List<String> get tabPaths => [for (final (path, _, _, _) in tabs) path];
+
+  /// The tabs the bottom bar actually renders.
+  static List<(String, String, IconData)> get visibleTabs => [
+    for (final (path, label, icon, visible) in tabs) if (visible) (path, label, icon),
+  ];
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -62,8 +72,21 @@ class _TabBar extends StatelessWidget {
 
   final String location;
 
+  /// The label shown to the user, in the interface language. The key passed to [_TabButton] stays
+  /// in English (the identifier [AppShell.tabs] already carries), so `nav-home` etc. never change
+  /// when the interface language does.
+  static String _displayLabel(AppLocalizations l10n, String path) => switch (path) {
+    '/home' => l10n.navHome,
+    '/bible' => l10n.navBible,
+    '/prayers' => l10n.navPrayers,
+    '/circles' => l10n.navCircles,
+    '/points' => l10n.navPoints,
+    _ => path,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.card,
@@ -75,10 +98,11 @@ class _TabBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
           child: Row(
             children: [
-              for (final (path, label, icon) in AppShell.tabs)
+              for (final (path, label, icon) in AppShell.visibleTabs)
                 Expanded(
                   child: _TabButton(
                     label: label,
+                    displayLabel: _displayLabel(l10n, path),
                     icon: icon,
                     selected: location.startsWith(path),
                     onTap: () => context.go(path),
@@ -93,9 +117,19 @@ class _TabBar extends StatelessWidget {
 }
 
 class _TabButton extends StatelessWidget {
-  const _TabButton({required this.label, required this.icon, required this.selected, required this.onTap});
+  const _TabButton({
+    required this.label,
+    required this.displayLabel,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
 
+  /// The English identifier `nav-${label.toLowerCase()}` is derived from: stable across languages.
   final String label;
+
+  /// What is actually shown and announced, in the interface language.
+  final String displayLabel;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -106,7 +140,7 @@ class _TabButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: displayLabel,
       excludeSemantics: true,
       child: InkWell(
         key: Key('nav-${label.toLowerCase()}'),
@@ -120,7 +154,7 @@ class _TabButton extends StatelessWidget {
               Icon(icon, size: 22, color: color),
               const SizedBox(height: 3),
               Text(
-                label,
+                displayLabel,
                 style: TextStyle(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
               ),
             ],

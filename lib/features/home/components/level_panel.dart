@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../bible/models/progress.dart';
 import '../../../shared/components/layout.dart';
@@ -14,7 +15,17 @@ class LevelPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
 
+  static String _localizedName(AppLocalizations l10n, int number) => switch (number) {
+    1 => l10n.levelName1,
+    2 => l10n.levelName2,
+    3 => l10n.levelName3,
+    4 => l10n.levelName4,
+    5 => l10n.levelName5,
+    _ => '',
+  };
+
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     final level = bible.level;
     final toNext = bible.booksToNextLevel;
@@ -23,8 +34,8 @@ class LevelPanel extends StatelessWidget {
       children: [
         Column(
           children: [
-            Text('Level ${level.number}', style: AppText.kicker),
-            Text(level.name, style: AppText.h2.copyWith(fontSize: 26)),
+            Text(l10n.levelNumber(level.number), style: AppText.kicker),
+            Text(_localizedName(l10n, level.number), style: AppText.h2.copyWith(fontSize: 26)),
           ],
         ),
         Padding(
@@ -41,15 +52,15 @@ class LevelPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _Stat(label: 'Books you voiced', value: '${bible.booksVoiced} of ${Level.books}'),
+                  child: _Stat(label: l10n.levelBooksVoiced, value: l10n.levelBooksOfTotal(bible.booksVoiced, Level.books)),
                 ),
                 const VerticalDivider(width: 1, thickness: 1, color: AppColors.line),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 14),
                     child: _Stat(
-                      label: 'To next level',
-                      value: toNext == null ? 'Top level' : '$toNext ${toNext == 1 ? 'book' : 'books'}',
+                      label: l10n.levelToNext,
+                      value: toNext == null ? l10n.levelTopLevel : l10n.levelBooksCount(toNext),
                     ),
                   ),
                 ),

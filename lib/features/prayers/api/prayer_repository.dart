@@ -149,6 +149,10 @@ abstract interface class PrayerRepository {
   /// Marks one of your requests (open or in history) "God answered".
   Future<void> markAnswered(String requestId);
 
+  /// Cancels one of your own active requests. Permanent: a cancelled request cannot be reopened,
+  /// even once its original expiry time has passed; post a new request to ask again.
+  Future<void> cancelRequest(String requestId);
+
   /// Reposts the original request for another 24 hours as its next round.
   Future<PrayerRequest> prayAgain(
     String historyId, {

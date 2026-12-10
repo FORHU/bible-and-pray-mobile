@@ -12,18 +12,21 @@ import 'helpers.dart';
 /// that. There is no circles endpoint, so nothing is created, joined or left.
 void main() {
   group('the bottom bar', () {
-    testWidgets('runs Home, Bible, Prayers, Circles, Points, in that order', (tester) async {
+    testWidgets('runs Home, Bible, Prayers, Circles, Points, in that order, Points hidden from the bar', (
+      tester,
+    ) async {
       await startApp(tester);
 
       expect(AppShell.tabOrder, ['Home', 'Bible', 'Prayers', 'Circles', 'Points']);
       expect(AppShell.tabPaths, ['/home', '/bible', '/prayers', '/circles', '/points']);
 
-      // Circles is beside Prayers, and Points is last.
+      // Circles is beside Prayers, and Points is last, even though it is not in the rendered bar.
       expect(AppShell.tabOrder.indexOf('Circles'), AppShell.tabOrder.indexOf('Prayers') + 1);
       expect(AppShell.tabOrder.last, 'Points');
 
-      // Each tab is on screen exactly once: no duplicate entries.
-      for (final label in AppShell.tabOrder) {
+      // The visible bar holds only the four shown tabs: no Points button, no duplicates.
+      expect(find.byKey(const Key('nav-points')), findsNothing);
+      for (final label in ['Home', 'Bible', 'Prayers', 'Circles']) {
         expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
       }
     });
@@ -34,7 +37,8 @@ void main() {
       await tapKey(tester, 'nav-circles');
       expect(find.text('Your circles'), findsOneWidget);
 
-      await tapKey(tester, 'nav-points');
+      // Points has no bottom-bar button, but its route, wallet and balance still work.
+      await goToRoute(tester, '/points');
       expect(find.text('Add points'), findsOneWidget);
       expect(find.text('Your circles'), findsNothing);
 
