@@ -120,7 +120,86 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeAdminReportQueue => '관리자: 신고 대기열';
 
   @override
-  String get homeExampleDataNote => '기도, 포인트, 교회 경주는 현재 예시 데이터입니다.';
+  String get homeExampleDataNote =>
+      '예시 데이터로 만든 프로토타입입니다. 실제 앱에서는 관리자 대기열이 별도 대시보드로 분리되며, 포인트와 결제는 실제가 아닙니다.';
+
+  @override
+  String get homeFeedTabAll => '전체';
+
+  @override
+  String get homeFeedTabForYou => '나를 위해';
+
+  @override
+  String get homeFeedTabPrayerRequests => '기도 요청';
+
+  @override
+  String get homeFeedTabVoices => '목소리';
+
+  @override
+  String get homeFeedCaughtUp => '모두 확인했어요';
+
+  @override
+  String get timeAgoNow => '방금';
+
+  @override
+  String timeAgoMinutes(int count) {
+    return '$count분 전';
+  }
+
+  @override
+  String timeAgoHours(int count) {
+    return '$count시간 전';
+  }
+
+  @override
+  String timeAgoDays(int count) {
+    return '$count일 전';
+  }
+
+  @override
+  String get feedPrayerRequestLabel => '기도 요청';
+
+  @override
+  String feedAskedForPrayer(String name) {
+    return '$name님이 기도를 요청했습니다';
+  }
+
+  @override
+  String feedReadAVerse(String name) {
+    return '$name님이 구절을 읽었습니다';
+  }
+
+  @override
+  String feedPrayedCount(int count) {
+    return '오늘 100명 중 $count명이 기도했습니다';
+  }
+
+  @override
+  String get feedTapToHear => '▶ 눌러서 듣기';
+
+  @override
+  String feedNewVoicesForRequest(int count, String title) {
+    return '“$title”에 새 음성 기도 $count개';
+  }
+
+  @override
+  String get feedThankYouHeader => '당신을 위한 감사 인사';
+
+  @override
+  String feedLoveGiftPoints(int points) {
+    return '사랑의 선물 +$points포인트';
+  }
+
+  @override
+  String get feedLevelUpHeader => '새로운 레벨에 도달했습니다';
+
+  @override
+  String get feedOpenCircle => '서클 열기';
+
+  @override
+  String feedCircleYourCircle(String name) {
+    return '$name · 내 서클';
+  }
 
   @override
   String get homeOpenVerseOfTheDay => '오늘의 말씀 열기';
@@ -154,7 +233,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get journeyStepsCount => '3단계';
 
   @override
-  String get journeyVoiceTitle => '구절에 목소리 더하기';
+  String get journeyVoiceTitle => '구절 읽기';
 
   @override
   String get journeyVoiceAllDone => '66권 모두에 목소리를 더했습니다.';
@@ -1824,6 +1903,159 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get circleCreateInviteCodeButton => '초대 코드 만들기';
+
+  @override
+  String get circleTabUpdates => '소식';
+
+  @override
+  String get circleTabBible => '성경';
+
+  @override
+  String get circleTabPrayers => '기도';
+
+  @override
+  String get circleTabMembers => '멤버';
+
+  @override
+  String get circleInviteButton => '초대';
+
+  @override
+  String get circleListenButton => '듣기';
+
+  @override
+  String get circleBackToCirclesSemantics => '서클로 돌아가기';
+
+  @override
+  String get circleYouAreOwnerSuffix => '내가 소유자';
+
+  @override
+  String get circleYouAreAdminSuffix => '내가 관리자';
+
+  @override
+  String get circleStatBibleFinished => '성경 완독';
+
+  @override
+  String circleStatRoundLabel(int round) {
+    return '$round회차';
+  }
+
+  @override
+  String get circleStatPrayersThisWeek => '이번 주 기도';
+
+  @override
+  String get circleUpdatesHeader => '최신 소식';
+
+  @override
+  String get circleUpdatesDashboardLabel => '대시보드';
+
+  @override
+  String get circleUpdatesEmptyNote => '아직 이 서클에 활동이 없습니다.';
+
+  @override
+  String circleUpdateAskedLabel(String name, String title) {
+    return '$name님이 기도를 요청했습니다: “$title”';
+  }
+
+  @override
+  String circleUpdatePrayedLabel(String name, String message) {
+    return '$name님이 $message를 위해 기도했습니다';
+  }
+
+  @override
+  String circleBibleOverlineLabel(String language, int round) {
+    return '우리 성경 · $language · $round회차';
+  }
+
+  @override
+  String circleBibleFinishedBadge(int times) {
+    return '$times회 완독';
+  }
+
+  @override
+  String circleBibleVersesCounter(String read, String total) {
+    return '$total절 중 $read절';
+  }
+
+  @override
+  String get circleBibleRoundNote =>
+      '이 목소리는 멤버만 들을 수 있습니다. 원하는 책에서 원하는 만큼 읽으세요. 모든 절을 다 읽으면 서클이 다음 회차를 시작합니다.';
+
+  @override
+  String get circleBooksHeader => '책';
+
+  @override
+  String get circleBooksAllLabel => '전체 66권';
+
+  @override
+  String circleBookVersesLabel(String read, String total) {
+    return '$total절 중 $read절';
+  }
+
+  @override
+  String circlePrayersNote(String circleName) {
+    return '$circleName 멤버만 볼 수 있습니다. 기도 탭과 같은 벽, 나를 위한 기도, 기록을 사용합니다. 서클 기도 요청에는 일일 제한이 없습니다.';
+  }
+
+  @override
+  String get circlePrayerTabWall => '벽';
+
+  @override
+  String get circlePrayerTabForMe => '나를 위한 기도';
+
+  @override
+  String get circlePrayerTabHistory => '기록';
+
+  @override
+  String get circlePrayerSearchHint => '요청 검색';
+
+  @override
+  String get circlePrayerSortNewest => '최신순';
+
+  @override
+  String get circlePrayerSortEndingSoon => '마감 임박순';
+
+  @override
+  String get circlePrayerFilterSaved => '저장됨';
+
+  @override
+  String get circlePrayerFilterNotPrayedToday => '오늘 기도 안 함';
+
+  @override
+  String get circlePrayerAskButton => '기도 요청하기';
+
+  @override
+  String get circlePrayerEmptyNote => '아직 기도 요청이 없습니다.';
+
+  @override
+  String get circlePrayerForMeEmptyNote => '내 요청에 대한 새 음성 기도가 아직 없습니다.';
+
+  @override
+  String get circlePrayerHistoryEmptyNote => '지난 요청이 아직 없습니다.';
+
+  @override
+  String get circlePrayerComposeTitle => '기도 요청하기';
+
+  @override
+  String get circleAskForPrayerHint => '어떤 마음을 나누고 싶으신가요?';
+
+  @override
+  String get circlePrayerPostButton => '게시';
+
+  @override
+  String circleMembersVersesReadLabel(int count) {
+    return '$count절 읽음';
+  }
+
+  @override
+  String get circleRemoveMemberButton => '제거';
+
+  @override
+  String circleMemberRemovedToast(String name) {
+    return '$name님을 제거했습니다.';
+  }
+
+  @override
+  String get circleInvitePeopleButton => '사람들 초대하기';
 
   @override
   String get pointsBalancePill => '내 잔액';

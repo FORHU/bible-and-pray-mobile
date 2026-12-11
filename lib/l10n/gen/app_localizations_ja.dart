@@ -119,7 +119,86 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeAdminReportQueue => '管理者: 報告キュー';
 
   @override
-  String get homeExampleDataNote => '祈り、ポイント、教会レースは現在サンプルデータです。';
+  String get homeExampleDataNote =>
+      'サンプルデータによるプロトタイプです。実際のアプリでは管理者キューは別のダッシュボードになります。ポイントと支払いは実在のものではありません。';
+
+  @override
+  String get homeFeedTabAll => 'すべて';
+
+  @override
+  String get homeFeedTabForYou => 'あなたへ';
+
+  @override
+  String get homeFeedTabPrayerRequests => '祈りの要請';
+
+  @override
+  String get homeFeedTabVoices => '音声';
+
+  @override
+  String get homeFeedCaughtUp => 'すべて確認済みです';
+
+  @override
+  String get timeAgoNow => 'たった今';
+
+  @override
+  String timeAgoMinutes(int count) {
+    return '$count分前';
+  }
+
+  @override
+  String timeAgoHours(int count) {
+    return '$count時間前';
+  }
+
+  @override
+  String timeAgoDays(int count) {
+    return '$count日前';
+  }
+
+  @override
+  String get feedPrayerRequestLabel => '祈りの要請';
+
+  @override
+  String feedAskedForPrayer(String name) {
+    return '$nameさんが祈りを求めました';
+  }
+
+  @override
+  String feedReadAVerse(String name) {
+    return '$nameさんが聖句を読みました';
+  }
+
+  @override
+  String feedPrayedCount(int count) {
+    return '本日100人中$count人が祈りました';
+  }
+
+  @override
+  String get feedTapToHear => '▶をタップして聞く';
+
+  @override
+  String feedNewVoicesForRequest(int count, String title) {
+    return '「$title」に新しい音声の祈り$count件';
+  }
+
+  @override
+  String get feedThankYouHeader => 'あなたへの感謝の言葉';
+
+  @override
+  String feedLoveGiftPoints(int points) {
+    return '愛のギフト +$pointsポイント';
+  }
+
+  @override
+  String get feedLevelUpHeader => '新しいレベルに到達しました';
+
+  @override
+  String get feedOpenCircle => 'サークルを開く';
+
+  @override
+  String feedCircleYourCircle(String name) {
+    return '$name・あなたのサークル';
+  }
 
   @override
   String get homeOpenVerseOfTheDay => '今日の聖句を開く';
@@ -153,7 +232,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get journeyStepsCount => '3つのステップ';
 
   @override
-  String get journeyVoiceTitle => '聖句に声を加える';
+  String get journeyVoiceTitle => '聖句を読む';
 
   @override
   String get journeyVoiceAllDone => '66書すべてに声を加えました。';
@@ -1816,6 +1895,159 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get circleCreateInviteCodeButton => '招待コードを作成';
+
+  @override
+  String get circleTabUpdates => '更新情報';
+
+  @override
+  String get circleTabBible => '聖書';
+
+  @override
+  String get circleTabPrayers => '祈り';
+
+  @override
+  String get circleTabMembers => 'メンバー';
+
+  @override
+  String get circleInviteButton => '招待';
+
+  @override
+  String get circleListenButton => '聞く';
+
+  @override
+  String get circleBackToCirclesSemantics => 'サークルに戻る';
+
+  @override
+  String get circleYouAreOwnerSuffix => 'あなたはオーナーです';
+
+  @override
+  String get circleYouAreAdminSuffix => 'あなたは管理者です';
+
+  @override
+  String get circleStatBibleFinished => '聖書を読了';
+
+  @override
+  String circleStatRoundLabel(int round) {
+    return '第$round周';
+  }
+
+  @override
+  String get circleStatPrayersThisWeek => '今週の祈り';
+
+  @override
+  String get circleUpdatesHeader => '最新情報';
+
+  @override
+  String get circleUpdatesDashboardLabel => 'ダッシュボード';
+
+  @override
+  String get circleUpdatesEmptyNote => 'このサークルにはまだ活動がありません。';
+
+  @override
+  String circleUpdateAskedLabel(String name, String title) {
+    return '$nameさんが祈りをお願いしました:「$title」';
+  }
+
+  @override
+  String circleUpdatePrayedLabel(String name, String message) {
+    return '$nameさんが$messageのために祈りました';
+  }
+
+  @override
+  String circleBibleOverlineLabel(String language, int round) {
+    return '私たちの聖書 · $language · 第$round周';
+  }
+
+  @override
+  String circleBibleFinishedBadge(int times) {
+    return '$times回読了';
+  }
+
+  @override
+  String circleBibleVersesCounter(String read, String total) {
+    return '$total節中$read節';
+  }
+
+  @override
+  String get circleBibleRoundNote =>
+      'この声はメンバーだけが聞けます。好きな書から好きなだけ読んでください。すべての節が読まれると、サークルは次の周を始めます。';
+
+  @override
+  String get circleBooksHeader => '書';
+
+  @override
+  String get circleBooksAllLabel => '全66巻';
+
+  @override
+  String circleBookVersesLabel(String read, String total) {
+    return '$total節中$read節';
+  }
+
+  @override
+  String circlePrayersNote(String circleName) {
+    return '$circleNameのメンバーだけが見られます。祈りタブと同じウォール、For me、履歴を使います。サークルの祈りの依頼に1日の上限はありません。';
+  }
+
+  @override
+  String get circlePrayerTabWall => 'ウォール';
+
+  @override
+  String get circlePrayerTabForMe => 'For me';
+
+  @override
+  String get circlePrayerTabHistory => '履歴';
+
+  @override
+  String get circlePrayerSearchHint => '依頼を検索';
+
+  @override
+  String get circlePrayerSortNewest => '新しい順';
+
+  @override
+  String get circlePrayerSortEndingSoon => '終了間近';
+
+  @override
+  String get circlePrayerFilterSaved => '保存済み';
+
+  @override
+  String get circlePrayerFilterNotPrayedToday => '今日まだ祈っていない';
+
+  @override
+  String get circlePrayerAskButton => '祈りをお願いする';
+
+  @override
+  String get circlePrayerEmptyNote => 'まだ祈りの依頼はありません。';
+
+  @override
+  String get circlePrayerForMeEmptyNote => 'あなたの依頼への新しい音声の祈りはまだありません。';
+
+  @override
+  String get circlePrayerHistoryEmptyNote => '過去の依頼はまだありません。';
+
+  @override
+  String get circlePrayerComposeTitle => '祈りをお願いする';
+
+  @override
+  String get circleAskForPrayerHint => 'どんなことを祈ってほしいですか?';
+
+  @override
+  String get circlePrayerPostButton => '投稿';
+
+  @override
+  String circleMembersVersesReadLabel(int count) {
+    return '$count節を読みました';
+  }
+
+  @override
+  String get circleRemoveMemberButton => '削除';
+
+  @override
+  String circleMemberRemovedToast(String name) {
+    return '$nameさんを削除しました。';
+  }
+
+  @override
+  String get circleInvitePeopleButton => '人を招待';
 
   @override
   String get pointsBalancePill => 'あなたの残高';

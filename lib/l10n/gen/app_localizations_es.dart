@@ -123,7 +123,109 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeExampleDataNote =>
-      'Las oraciones, los puntos y la carrera de iglesias son datos de ejemplo por ahora.';
+      'Prototipo con datos de ejemplo. En la app real, la cola de administración es un panel aparte. Los puntos y los pagos no son reales.';
+
+  @override
+  String get homeFeedTabAll => 'Todo';
+
+  @override
+  String get homeFeedTabForYou => 'Para ti';
+
+  @override
+  String get homeFeedTabPrayerRequests => 'Peticiones';
+
+  @override
+  String get homeFeedTabVoices => 'Voces';
+
+  @override
+  String get homeFeedCaughtUp => 'Estás al día';
+
+  @override
+  String get timeAgoNow => 'Ahora mismo';
+
+  @override
+  String timeAgoMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hace $count minutos',
+      one: 'Hace 1 minuto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeAgoHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hace $count horas',
+      one: 'Hace 1 hora',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeAgoDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hace $count días',
+      one: 'Hace 1 día',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedPrayerRequestLabel => 'Petición de oración';
+
+  @override
+  String feedAskedForPrayer(String name) {
+    return '$name pidió oración';
+  }
+
+  @override
+  String feedReadAVerse(String name) {
+    return '$name leyó un versículo';
+  }
+
+  @override
+  String feedPrayedCount(int count) {
+    return '$count de 100 oraron hoy';
+  }
+
+  @override
+  String get feedTapToHear => 'Toca ▶ para escucharlo';
+
+  @override
+  String feedNewVoicesForRequest(int count, String title) {
+    return '$count nuevas oraciones de voz para “$title”';
+  }
+
+  @override
+  String get feedThankYouHeader => 'Un agradecimiento para ti';
+
+  @override
+  String feedLoveGiftPoints(int points) {
+    String _temp0 = intl.Intl.pluralLogic(
+      points,
+      locale: localeName,
+      other: 'Regalo de amor +$points puntos',
+      one: 'Regalo de amor +1 punto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedLevelUpHeader => 'Alcanzaste un nuevo nivel';
+
+  @override
+  String get feedOpenCircle => 'Abrir círculo';
+
+  @override
+  String feedCircleYourCircle(String name) {
+    return '$name · tu círculo';
+  }
 
   @override
   String get homeOpenVerseOfTheDay => 'Abrir el versículo del día';
@@ -157,7 +259,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get journeyStepsCount => '3 pasos';
 
   @override
-  String get journeyVoiceTitle => 'Pon tu voz a un versículo';
+  String get journeyVoiceTitle => 'Lee un versículo';
 
   @override
   String get journeyVoiceAllDone => 'Has puesto tu voz en los 66 libros.';
@@ -1895,6 +1997,160 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get circleCreateInviteCodeButton => 'Crear código de invitación';
+
+  @override
+  String get circleTabUpdates => 'Novedades';
+
+  @override
+  String get circleTabBible => 'Biblia';
+
+  @override
+  String get circleTabPrayers => 'Oraciones';
+
+  @override
+  String get circleTabMembers => 'Miembros';
+
+  @override
+  String get circleInviteButton => 'Invitar';
+
+  @override
+  String get circleListenButton => 'Escuchar';
+
+  @override
+  String get circleBackToCirclesSemantics => 'Volver a los círculos';
+
+  @override
+  String get circleYouAreOwnerSuffix => 'eres el propietario';
+
+  @override
+  String get circleYouAreAdminSuffix => 'eres administrador';
+
+  @override
+  String get circleStatBibleFinished => 'Biblia terminada';
+
+  @override
+  String circleStatRoundLabel(int round) {
+    return 'ronda $round';
+  }
+
+  @override
+  String get circleStatPrayersThisWeek => 'oraciones esta semana';
+
+  @override
+  String get circleUpdatesHeader => 'Lo último';
+
+  @override
+  String get circleUpdatesDashboardLabel => 'Panel';
+
+  @override
+  String get circleUpdatesEmptyNote => 'Aún no hay actividad en este círculo.';
+
+  @override
+  String circleUpdateAskedLabel(String name, String title) {
+    return '$name pidió oración: “$title”';
+  }
+
+  @override
+  String circleUpdatePrayedLabel(String name, String message) {
+    return '$name oró por $message';
+  }
+
+  @override
+  String circleBibleOverlineLabel(String language, int round) {
+    return 'Nuestra Biblia · $language · Ronda $round';
+  }
+
+  @override
+  String circleBibleFinishedBadge(int times) {
+    return 'Terminada $times×';
+  }
+
+  @override
+  String circleBibleVersesCounter(String read, String total) {
+    return '$read de $total versículos';
+  }
+
+  @override
+  String get circleBibleRoundNote =>
+      'Solo los miembros escuchan estas voces. Lee los versículos que quieras, en cualquier libro. Cuando se lea cada versículo, el círculo empieza la siguiente ronda.';
+
+  @override
+  String get circleBooksHeader => 'Libros';
+
+  @override
+  String get circleBooksAllLabel => 'Los 66';
+
+  @override
+  String circleBookVersesLabel(String read, String total) {
+    return '$read / $total versículos';
+  }
+
+  @override
+  String circlePrayersNote(String circleName) {
+    return 'Solo los miembros de $circleName ven esto. El mismo muro, Para mí e Historial que la pestaña Oraciones. Las peticiones del círculo no tienen límite diario.';
+  }
+
+  @override
+  String get circlePrayerTabWall => 'Muro';
+
+  @override
+  String get circlePrayerTabForMe => 'Para mí';
+
+  @override
+  String get circlePrayerTabHistory => 'Historial';
+
+  @override
+  String get circlePrayerSearchHint => 'Buscar peticiones';
+
+  @override
+  String get circlePrayerSortNewest => 'Recientes';
+
+  @override
+  String get circlePrayerSortEndingSoon => 'Por vencer';
+
+  @override
+  String get circlePrayerFilterSaved => 'Guardadas';
+
+  @override
+  String get circlePrayerFilterNotPrayedToday => 'Sin orar hoy';
+
+  @override
+  String get circlePrayerAskButton => 'Pedir oración';
+
+  @override
+  String get circlePrayerEmptyNote => 'Aún no hay peticiones de oración.';
+
+  @override
+  String get circlePrayerForMeEmptyNote =>
+      'Aún no hay nuevas oraciones de voz para tus peticiones.';
+
+  @override
+  String get circlePrayerHistoryEmptyNote => 'Aún no hay peticiones pasadas.';
+
+  @override
+  String get circlePrayerComposeTitle => 'Pedir oración';
+
+  @override
+  String get circleAskForPrayerHint => '¿Qué tienes en el corazón?';
+
+  @override
+  String get circlePrayerPostButton => 'Publicar';
+
+  @override
+  String circleMembersVersesReadLabel(int count) {
+    return '$count versículos leídos';
+  }
+
+  @override
+  String get circleRemoveMemberButton => 'Quitar';
+
+  @override
+  String circleMemberRemovedToast(String name) {
+    return '$name fue eliminado.';
+  }
+
+  @override
+  String get circleInvitePeopleButton => 'Invitar personas';
 
   @override
   String get pointsBalancePill => 'Tu saldo';

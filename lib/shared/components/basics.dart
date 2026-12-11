@@ -145,6 +145,8 @@ class StatusTag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.card),
         ),
       ),

@@ -267,7 +267,9 @@ class MockPrayerRepository implements PrayerRepository {
         category: 'Family',
       ),
     ];
-    final open = items.where((request) => !_cancelled.contains(request.id)).toList();
+    final open = items
+        .where((request) => !_cancelled.contains(request.id))
+        .toList();
     open.sort(_newestRequestFirst);
     return open;
   });
@@ -587,4 +589,17 @@ class MockPrayerRepository implements PrayerRepository {
     _createdRequests.insert(0, request);
     return request;
   });
+
+  @override
+  Future<List<ThankYouNotice>> fetchRecentThankYous() => _respond(
+    () => [
+      ThankYouNotice(
+        id: 'thanks-r3',
+        requestTitle: 'Father in surgery tomorrow',
+        message: 'Thank you all for praying. The surgery went well and my father is home. God is good.',
+        points: 12,
+        occurredAt: DateTime.now().subtract(const Duration(hours: 3)),
+      ),
+    ],
+  );
 }

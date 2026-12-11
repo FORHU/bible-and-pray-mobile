@@ -146,15 +146,24 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               back: '/bible/${widget.bookId}$query',
             ),
             Row(
+              // spaceBetween, not a Spacer: it still pins TextSizeControl to the far edge with
+              // the button at its natural width, but (unlike Spacer, which claims a fixed share
+              // of the row regardless) it leaves the Flexible button free to use all the space
+              // TextSizeControl doesn't need, so it only ellipsizes once truly out of room.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                AppButton(
-                  label: l10n.biblePlayChapter,
-                  icon: Icons.play_arrow_rounded,
-                  onPressed: store.voicesUnavailable
-                      ? null
-                      : () => _playChapter(ch),
+                // Flexible, not a bare child: in Spanish and Tagalog this label is long enough
+                // that, alongside the fixed-width TextSizeControl, it overflowed the row at
+                // narrow widths. AppButton already ellipsizes its label once given a bound.
+                Flexible(
+                  child: AppButton(
+                    label: l10n.biblePlayChapter,
+                    icon: Icons.play_arrow_rounded,
+                    onPressed: store.voicesUnavailable
+                        ? null
+                        : () => _playChapter(ch),
+                  ),
                 ),
-                const Spacer(),
                 const TextSizeControl(),
               ],
             ),

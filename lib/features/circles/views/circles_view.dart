@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,6 @@ import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../../shared/components/top_bar.dart';
 import '../models/circle.dart';
-import '../sheets/circle_detail_sheet.dart';
 import '../sheets/create_circle_sheet.dart';
 import '../sheets/discover_circles_sheet.dart';
 import '../sheets/join_by_code_sheet.dart';
@@ -169,7 +169,7 @@ class _CircleCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => showCircleDetailSheet(context, circle.id),
+        onTap: () => context.push('/circles/${circle.id}'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 14, 12),
           child: Row(

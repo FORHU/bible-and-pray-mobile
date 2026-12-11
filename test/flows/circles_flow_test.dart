@@ -184,6 +184,7 @@ void main() {
 
       await tapKey(tester, 'circle-c3'); // Tuesday Bible Study: an ordinary member, not the owner.
       expect(find.text('Tuesday Bible Study'), findsWidgets);
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-leave')), findsOneWidget);
 
       await tapKey(tester, 'circle-leave');
@@ -199,10 +200,10 @@ void main() {
 
       // Santos Family: the example data's admin circle.
       await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-edit')), findsOneWidget);
       expect(find.byKey(const Key('circle-leave')), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Close'));
-      await settle(tester);
+      await tapKey(tester, 'circle-detail-back');
 
       // A circle you just created makes you its owner, who cannot leave.
       await tapKey(tester, 'circle-create');
@@ -210,6 +211,7 @@ void main() {
       await tapKey(tester, 'create-circle-submit');
       await tapText(tester, 'Done');
       await tapText(tester, 'My New Circle');
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-edit')), findsOneWidget);
       expect(find.byKey(const Key('circle-leave')), findsNothing);
     });

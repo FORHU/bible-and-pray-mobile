@@ -3,6 +3,7 @@ import 'package:biblenprayer/app/theme/app_theme.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_data.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/report.dart';
+import 'package:biblenprayer/shared/locale/app_locale.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -159,6 +160,42 @@ void main() {
       await tester.ensureVisible(psalms);
       expect(find.descendant(of: psalms, matching: find.textContaining('You voiced Psalms 23:4')), findsOneWidget);
     });
+
+    for (final language in AppLocale.values) {
+      testWidgets('a chapter does not overflow at a narrow width in ${language.code}, short book or long', (
+        tester,
+      ) async {
+        // A phone-width surface, not the test default: the overflow this guards against (the
+        // Play Chapter row against TextSizeControl) only showed up once the row was this tight.
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await startApp(tester);
+        await services.locale.setLanguage(language);
+        await settle(tester);
+
+        await _openGenesis1(tester);
+        expect(tester.takeException(), isNull, reason: 'Genesis 1, a 50-chapter book, must not overflow in ${language.code}');
+
+        await tapKey(tester, 'next-chapter');
+        await settle(tester);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'chapter 2, where both the previous- and next-chapter pager buttons show, must not overflow in ${language.code}',
+        );
+
+        await tapKey(tester, 'nav-bible');
+        final psalms = find.byKey(const Key('book-psalms'));
+        await tester.ensureVisible(psalms);
+        await tapKey(tester, 'book-psalms');
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: 'the Psalms book view, a 150-chapter book, must not overflow in ${language.code}');
+
+        await tapKey(tester, 'chapter-1');
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: 'Psalms 1, where the chapter count label is longer ("of 150"), must not overflow in ${language.code}');
+      });
+    }
   });
 
   group('reading', () {

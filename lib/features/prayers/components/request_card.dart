@@ -45,6 +45,9 @@ class RequestCard extends StatelessWidget {
     final full = request.isFull;
     final n = prayers.prayedCount(request);
     final shown = request.voices.take(shownVoices).toList();
+    // The same rule request_body.dart's voice row uses: a named requester reads "X's prayer"
+    // everywhere, not "Your request" here and a name a few lines above on the same card.
+    final ownerLabel = requesterLabelFor(l10n, services.locale.language.code, request);
     void open() => showRequestSheet(context, request.id);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -157,14 +160,15 @@ class RequestCard extends StatelessWidget {
                       )
                     : const SizedBox.shrink(),
               ),
-              if (request.isMine)
-                StatusTag(l10n.yourRequestLabel)
-              else if (prayed)
-                StatusTag(l10n.requestYouPrayedTag, positive: true)
-              else if (full)
-                AppButton(label: l10n.requestFullListen, variant: AppButtonVariant.white, small: true, onPressed: open)
-              else
-                AppButton(label: l10n.requestPrayButton, icon: LucideIcons.mic, small: true, onPressed: open),
+              Flexible(
+                child: request.isMine
+                    ? StatusTag(ownerLabel)
+                    : prayed
+                    ? StatusTag(l10n.requestYouPrayedTag, positive: true)
+                    : full
+                    ? AppButton(label: l10n.requestFullListen, variant: AppButtonVariant.white, small: true, onPressed: open)
+                    : AppButton(label: l10n.requestPrayButton, icon: LucideIcons.mic, small: true, onPressed: open),
+              ),
             ],
           ),
         ], 12),

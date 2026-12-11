@@ -124,7 +124,85 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get homeExampleDataNote =>
-      'Ang mga panalangin, puntos, at church race ay example data sa ngayon.';
+      'Prototype na may example data. Sa totoong app, hiwalay na dashboard ang admin queue. Hindi totoo ang mga puntos at bayad.';
+
+  @override
+  String get homeFeedTabAll => 'Lahat';
+
+  @override
+  String get homeFeedTabForYou => 'Para sa iyo';
+
+  @override
+  String get homeFeedTabPrayerRequests => 'Mga kahilingan';
+
+  @override
+  String get homeFeedTabVoices => 'Mga tinig';
+
+  @override
+  String get homeFeedCaughtUp => 'Nabasa mo na lahat';
+
+  @override
+  String get timeAgoNow => 'Ngayon lang';
+
+  @override
+  String timeAgoMinutes(int count) {
+    return '$count minuto ang nakalipas';
+  }
+
+  @override
+  String timeAgoHours(int count) {
+    return '$count oras ang nakalipas';
+  }
+
+  @override
+  String timeAgoDays(int count) {
+    return '$count araw ang nakalipas';
+  }
+
+  @override
+  String get feedPrayerRequestLabel => 'Kahilingan sa panalangin';
+
+  @override
+  String feedAskedForPrayer(String name) {
+    return 'Humiling si $name ng panalangin';
+  }
+
+  @override
+  String feedReadAVerse(String name) {
+    return 'Nagbasa si $name ng talata';
+  }
+
+  @override
+  String feedPrayedCount(int count) {
+    return '$count sa 100 ang nagdasal ngayon';
+  }
+
+  @override
+  String get feedTapToHear => 'I-tap ang ▶ para marinig';
+
+  @override
+  String feedNewVoicesForRequest(int count, String title) {
+    return '$count bagong panalangin na tinig para sa “$title”';
+  }
+
+  @override
+  String get feedThankYouHeader => 'Isang pasasalamat para sa iyo';
+
+  @override
+  String feedLoveGiftPoints(int points) {
+    return 'Love gift +$points puntos';
+  }
+
+  @override
+  String get feedLevelUpHeader => 'Umakyat ka ng level';
+
+  @override
+  String get feedOpenCircle => 'Buksan ang Circle';
+
+  @override
+  String feedCircleYourCircle(String name) {
+    return '$name · ang Circle mo';
+  }
 
   @override
   String get homeOpenVerseOfTheDay => 'Buksan ang talata ng araw';
@@ -158,7 +236,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get journeyStepsCount => '3 hakbang';
 
   @override
-  String get journeyVoiceTitle => 'Lagyan ng tinig ang isang talata';
+  String get journeyVoiceTitle => 'Magbasa ng talata';
 
   @override
   String get journeyVoiceAllDone =>
@@ -1898,6 +1976,160 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get circleCreateInviteCodeButton => 'Gumawa ng invitation code';
+
+  @override
+  String get circleTabUpdates => 'Mga update';
+
+  @override
+  String get circleTabBible => 'Bibliya';
+
+  @override
+  String get circleTabPrayers => 'Mga panalangin';
+
+  @override
+  String get circleTabMembers => 'Mga miyembro';
+
+  @override
+  String get circleInviteButton => 'Mag-imbita';
+
+  @override
+  String get circleListenButton => 'Makinig';
+
+  @override
+  String get circleBackToCirclesSemantics => 'Bumalik sa mga circle';
+
+  @override
+  String get circleYouAreOwnerSuffix => 'ikaw ang may-ari';
+
+  @override
+  String get circleYouAreAdminSuffix => 'ikaw ang admin';
+
+  @override
+  String get circleStatBibleFinished => 'Natapos na Bibliya';
+
+  @override
+  String circleStatRoundLabel(int round) {
+    return 'round $round';
+  }
+
+  @override
+  String get circleStatPrayersThisWeek => 'mga panalangin ngayong linggo';
+
+  @override
+  String get circleUpdatesHeader => 'Pinakabago';
+
+  @override
+  String get circleUpdatesDashboardLabel => 'Dashboard';
+
+  @override
+  String get circleUpdatesEmptyNote => 'Wala pang aktibidad sa circle na ito.';
+
+  @override
+  String circleUpdateAskedLabel(String name, String title) {
+    return 'Humiling si $name ng panalangin: “$title”';
+  }
+
+  @override
+  String circleUpdatePrayedLabel(String name, String message) {
+    return 'Nanalangin si $name para sa $message';
+  }
+
+  @override
+  String circleBibleOverlineLabel(String language, int round) {
+    return 'Ang aming Bibliya · $language · Round $round';
+  }
+
+  @override
+  String circleBibleFinishedBadge(int times) {
+    return 'Natapos ng $times×';
+  }
+
+  @override
+  String circleBibleVersesCounter(String read, String total) {
+    return '$read sa $total na talata';
+  }
+
+  @override
+  String get circleBibleRoundNote =>
+      'Ang mga miyembro lang ang nakakarinig ng mga tinig na ito. Basahin ang gusto mong talata, sa kahit anong aklat. Kapag nabasa na ang bawat talata, magsisimula ang circle ng susunod na round.';
+
+  @override
+  String get circleBooksHeader => 'Mga aklat';
+
+  @override
+  String get circleBooksAllLabel => 'Lahat ng 66';
+
+  @override
+  String circleBookVersesLabel(String read, String total) {
+    return '$read / $total na talata';
+  }
+
+  @override
+  String circlePrayersNote(String circleName) {
+    return 'Ang mga miyembro lang ng $circleName ang nakakakita nito. Parehong wall, Para sa akin at History gaya ng tab na Mga panalangin. Walang araw-araw na limitasyon ang mga kahilingan ng circle.';
+  }
+
+  @override
+  String get circlePrayerTabWall => 'Wall';
+
+  @override
+  String get circlePrayerTabForMe => 'Para sa akin';
+
+  @override
+  String get circlePrayerTabHistory => 'History';
+
+  @override
+  String get circlePrayerSearchHint => 'Maghanap ng mga kahilingan';
+
+  @override
+  String get circlePrayerSortNewest => 'Pinakabago';
+
+  @override
+  String get circlePrayerSortEndingSoon => 'Malapit nang matapos';
+
+  @override
+  String get circlePrayerFilterSaved => 'Na-save';
+
+  @override
+  String get circlePrayerFilterNotPrayedToday => 'Hindi pa napagdasalan ngayon';
+
+  @override
+  String get circlePrayerAskButton => 'Humiling ng panalangin';
+
+  @override
+  String get circlePrayerEmptyNote => 'Wala pang mga kahilingan ng panalangin.';
+
+  @override
+  String get circlePrayerForMeEmptyNote =>
+      'Wala pang bagong panalangin na tinig para sa mga kahilingan mo.';
+
+  @override
+  String get circlePrayerHistoryEmptyNote => 'Wala pang nakaraang kahilingan.';
+
+  @override
+  String get circlePrayerComposeTitle => 'Humiling ng panalangin';
+
+  @override
+  String get circleAskForPrayerHint => 'Ano ang nasa puso mo?';
+
+  @override
+  String get circlePrayerPostButton => 'I-post';
+
+  @override
+  String circleMembersVersesReadLabel(int count) {
+    return '$count talata ang nabasa';
+  }
+
+  @override
+  String get circleRemoveMemberButton => 'Tanggalin';
+
+  @override
+  String circleMemberRemovedToast(String name) {
+    return 'Tinanggal si $name.';
+  }
+
+  @override
+  String get circleInvitePeopleButton => 'Mag-imbita ng mga tao';
 
   @override
   String get pointsBalancePill => 'Balanse mo';

@@ -16,7 +16,8 @@ class JourneySection extends StatelessWidget {
   const JourneySection({super.key});
 
   @override
-  Widget build(BuildContext context) => Watch([services.bible, services.prayers], builder: _build);
+  Widget build(BuildContext context) =>
+      Watch([services.bible, services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -31,7 +32,10 @@ class JourneySection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: SectionHeader(l10n.journeyTitle, trailing: LinkLabel(l10n.journeyStepsCount)),
+          child: SectionHeader(
+            l10n.journeyTitle,
+            trailing: LinkLabel(l10n.journeyStepsCount),
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -50,13 +54,21 @@ class JourneySection extends StatelessWidget {
                       ? l10n.journeyVoiceAllDone
                       : bible.booksVoiced == 0
                       ? l10n.journeyVoiceStart(nextBook.name)
-                      : l10n.journeyVoiceProgress(nextBook.name, bible.booksVoiced),
-                  onTap: () => context.go(nextBook == null ? '/bible' : '/bible/${nextBook.id}/1'),
+                      : l10n.journeyVoiceProgress(
+                          nextBook.name,
+                          bible.booksVoiced,
+                        ),
+                  onTap: () => context.go(
+                    nextBook == null ? '/bible' : '/bible/${nextBook.id}/1',
+                  ),
                 ),
                 _JourneyTile(
                   scene: Scene.meadow,
                   seed: 5,
-                  pill: Pill(l10n.journeyPrayOpenCount(prayers.prayableCount), light: true),
+                  pill: Pill(
+                    l10n.journeyPrayOpenCount(prayers.prayableCount),
+                    light: true,
+                  ),
                   title: l10n.journeyPrayTitle,
                   body: l10n.journeyPrayBody,
                   onTap: () {
@@ -67,7 +79,11 @@ class JourneySection extends StatelessWidget {
                 _JourneyTile(
                   scene: Scene.dusk,
                   seed: 9,
-                  pill: Pill(l10n.journeyNewCount(newVoices), icon: Icons.favorite_rounded, light: true),
+                  pill: Pill(
+                    l10n.journeyNewCount(newVoices),
+                    icon: Icons.favorite_rounded,
+                    light: true,
+                  ),
                   title: l10n.journeyForYouTitle,
                   body: newVoices > 0
                       ? l10n.journeyNewVoices(newVoices, myCount)
@@ -127,13 +143,22 @@ class _JourneyTile extends StatelessWidget {
                 child: Align(alignment: Alignment.topRight, child: pill),
               ),
               const SizedBox(height: 8),
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.h3.copyWith(fontSize: 14.5)),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.h3.copyWith(fontSize: 14.5),
+              ),
               const SizedBox(height: 6),
               Text(
                 body,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppColors.muted,
+                ),
               ),
             ],
           ),

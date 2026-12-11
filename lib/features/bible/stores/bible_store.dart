@@ -7,6 +7,7 @@ import '../models/book.dart';
 import '../models/edition.dart';
 import '../models/progress.dart';
 import '../models/reading.dart';
+import '../models/recent_reading.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'read_chapters_store.dart';
@@ -28,10 +29,14 @@ enum TextSize {
 /// verse of the day and, for moderators, the report queue. A chapter's verses and voices live in a
 /// `ChapterStore`; the chapters you marked read in [reading].
 class BibleStore extends LoadableStore {
-  BibleStore(this._repository, {BiblePreferences? preferences, bool Function()? isStaff, ReadChaptersStore? reading})
-    : _preferences = preferences ?? MemoryBiblePreferences(),
-      _isStaff = isStaff ?? (() => false),
-      reading = reading ?? ReadChaptersStore(_repository) {
+  BibleStore(
+    this._repository, {
+    BiblePreferences? preferences,
+    bool Function()? isStaff,
+    ReadChaptersStore? reading,
+  }) : _preferences = preferences ?? MemoryBiblePreferences(),
+       _isStaff = isStaff ?? (() => false),
+       reading = reading ?? ReadChaptersStore(_repository) {
     this.reading.addListener(notifyListeners);
   }
 
@@ -56,6 +61,7 @@ class BibleStore extends LoadableStore {
   List<MyVoiceOver> _mine = const [];
   VerseOfTheDay? _verseOfTheDay;
   List<ChurchStanding> _race = const [];
+  List<RecentReading> _recentReadings = const [];
   List<ReportedRecording> _reports = const [];
   int _removedThisWeek = 0;
   int _totalReports = 0;
@@ -67,7 +73,9 @@ class BibleStore extends LoadableStore {
     await reading.restore();
     final saved = await _preferences.readVersion();
     _editions = await _repository.fetchEditions();
-    _languages = List.unmodifiable(_editions.map((edition) => edition.language).toSet());
+    _languages = List.unmodifiable(
+      _editions.map((edition) => edition.language).toSet(),
+    );
     _version = _pick(saved);
     final staff = _isStaff();
     // Future.wait rethrows the first failure as it is, so the screen can tell offline from broken.
@@ -76,14 +84,18 @@ class BibleStore extends LoadableStore {
       _myVoiceOvers(),
       _optional(() => _repository.fetchVerseOfTheDay(_version)),
       _repository.fetchChurchRace(),
-      staff ? _optional(_repository.fetchReportQueue) : Future<ReportQueue?>.value(),
+      staff
+          ? _optional(_repository.fetchReportQueue)
+          : Future<ReportQueue?>.value(),
       reading.sync(_version),
+      _optional(_repository.fetchRecentReadings),
     ]);
     _books[_version] = results[0] as List<Book>;
     _mine = results[1] as List<MyVoiceOver>;
     _verseOfTheDay = results[2] as VerseOfTheDay?;
     _race = results[3] as List<ChurchStanding>;
     _applyQueue(results[4] as ReportQueue?);
+    _recentReadings = results[6] as List<RecentReading>? ?? const [];
   }
 
   /// The saved translation if the API still offers it, else English, else the first.
@@ -122,7 +134,10 @@ class BibleStore extends LoadableStore {
   /// Each language once, in the API's order.
   List<String> get languages => _languages;
 
-  List<Edition> editionsIn(String language) => [for (final e in _editions) if (e.language == language) e];
+  List<Edition> editionsIn(String language) => [
+    for (final e in _editions)
+      if (e.language == language) e,
+  ];
 
   Future<void> setLanguage(String language) async {
     if (language == this.language) return;
@@ -176,9 +191,13 @@ class BibleStore extends LoadableStore {
   }
 
   Book _withReadingProgress(Book b) => b.copyWith(
-    chaptersRead: reading.chaptersIn(_version, b.id).where((c) => c <= b.chapters).length,
+    chaptersRead: reading
+        .chaptersIn(_version, b.id)
+        .where((c) => c <= b.chapters)
+        .length,
     myVerse: switch (_liveIn(b.id)) {
-      final mine? => '${isolateDirection(b.name)} ${mine.chapter}:${mine.verse}',
+      final mine? =>
+        '${isolateDirection(b.name)} ${mine.chapter}:${mine.verse}',
       null => null,
     },
   );
@@ -212,7 +231,10 @@ class BibleStore extends LoadableStore {
   /// (Voicing, not reading: the chapters you read are in [reading].)
   bool canRead(String bookId) => _liveIn(bookId) == null;
 
-  int get booksVoiced => {for (final m in _mine) if (m.isLive) m.bookId}.length;
+  int get booksVoiced => {
+    for (final m in _mine)
+      if (m.isLive) m.bookId,
+  }.length;
   Level get level => Level.forBooks(booksVoiced);
   int? get booksToNextLevel => Level.booksToNext(booksVoiced);
 
@@ -226,13 +248,30 @@ class BibleStore extends LoadableStore {
 
   /// A voice-over you just recorded: it counts for its book, your level and its edition at once.
   void recordMine(MyVoiceOver voiceOver) {
-    _mine = [..._mine.where((m) => !(m.bookId == voiceOver.bookId && m.chapter == voiceOver.chapter && m.verse == voiceOver.verse && m.version == voiceOver.version)), voiceOver];
+    _mine = [
+      ..._mine.where(
+        (m) =>
+            !(m.bookId == voiceOver.bookId &&
+                m.chapter == voiceOver.chapter &&
+                m.verse == voiceOver.verse &&
+                m.version == voiceOver.version),
+      ),
+      voiceOver,
+    ];
     if (voiceOver.isLive) {
       final list = _books[voiceOver.version];
       if (list != null) {
-        _books[voiceOver.version] = [for (final b in list) b.id == voiceOver.bookId ? b.copyWith(voicedVerses: b.voicedVerses + 1) : b];
+        _books[voiceOver.version] = [
+          for (final b in list)
+            b.id == voiceOver.bookId
+                ? b.copyWith(voicedVerses: b.voicedVerses + 1)
+                : b,
+        ];
       }
-      _editions = [for (final e in _editions) e.id == voiceOver.version ? e.withVoiced(e.voicedVerses + 1) : e];
+      _editions = [
+        for (final e in _editions)
+          e.id == voiceOver.version ? e.withVoiced(e.voicedVerses + 1) : e,
+      ];
     }
     notifyListeners();
   }
@@ -245,6 +284,10 @@ class BibleStore extends LoadableStore {
 
   VerseOfTheDay? get verseOfTheDay => _verseOfTheDay;
   List<ChurchStanding> get churchRace => _race;
+
+  /// Recent community voice-overs, newest first, for the Home feed's Voices tab. Empty in live
+  /// mode until the backend has such an endpoint (see `ApiBibleRepository.fetchRecentReadings`).
+  List<RecentReading> get recentReadings => _recentReadings;
 
   TextSize get textSize => _textSize;
 
@@ -284,11 +327,14 @@ class BibleStore extends LoadableStore {
   int get totalReports => _totalReports;
   int get removedThisWeek => _removedThisWeek;
 
-  ReportedRecording reportById(String id) => _reports.firstWhere((r) => r.id == id);
+  ReportedRecording reportById(String id) =>
+      _reports.firstWhere((r) => r.id == id);
 
   Future<void> moderate(String id, ModerationAction action) async {
     final status = await _repository.moderate(id, action);
-    _reports = [for (final r in _reports) r.id == id ? r.copyWith(status: status) : r];
+    _reports = [
+      for (final r in _reports) r.id == id ? r.copyWith(status: status) : r,
+    ];
     if (status == VoiceOverStatus.removed) _removedThisWeek++;
     notifyListeners();
   }

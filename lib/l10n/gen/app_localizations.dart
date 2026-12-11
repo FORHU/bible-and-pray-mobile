@@ -317,8 +317,128 @@ abstract class AppLocalizations {
   /// No description provided for @homeExampleDataNote.
   ///
   /// In en, this message translates to:
-  /// **'Prayers, points and the church race are example data for now.'**
+  /// **'Prototype with example data. In the real app the admin queue is a separate dashboard. Points and payments are not real.'**
   String get homeExampleDataNote;
+
+  /// No description provided for @homeFeedTabAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get homeFeedTabAll;
+
+  /// No description provided for @homeFeedTabForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get homeFeedTabForYou;
+
+  /// No description provided for @homeFeedTabPrayerRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer requests'**
+  String get homeFeedTabPrayerRequests;
+
+  /// No description provided for @homeFeedTabVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices'**
+  String get homeFeedTabVoices;
+
+  /// No description provided for @homeFeedCaughtUp.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re all caught up'**
+  String get homeFeedCaughtUp;
+
+  /// No description provided for @timeAgoNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get timeAgoNow;
+
+  /// No description provided for @timeAgoMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
+  String timeAgoMinutes(int count);
+
+  /// No description provided for @timeAgoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String timeAgoHours(int count);
+
+  /// No description provided for @timeAgoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String timeAgoDays(int count);
+
+  /// No description provided for @feedPrayerRequestLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer request'**
+  String get feedPrayerRequestLabel;
+
+  /// No description provided for @feedAskedForPrayer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asked for prayer'**
+  String feedAskedForPrayer(String name);
+
+  /// No description provided for @feedReadAVerse.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} read a verse'**
+  String feedReadAVerse(String name);
+
+  /// No description provided for @feedPrayedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 100 prayed today'**
+  String feedPrayedCount(int count);
+
+  /// No description provided for @feedTapToHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ▶ to hear it'**
+  String get feedTapToHear;
+
+  /// No description provided for @feedNewVoicesForRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new voice prayers for “{title}”'**
+  String feedNewVoicesForRequest(int count, String title);
+
+  /// No description provided for @feedThankYouHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'A thank-you for you'**
+  String get feedThankYouHeader;
+
+  /// No description provided for @feedLoveGiftPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'{points, plural, =1{Love gift +1 point} other{Love gift +{points} points}}'**
+  String feedLoveGiftPoints(int points);
+
+  /// No description provided for @feedLevelUpHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'You reached a new level'**
+  String get feedLevelUpHeader;
+
+  /// No description provided for @feedOpenCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open circle'**
+  String get feedOpenCircle;
+
+  /// No description provided for @feedCircleYourCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} your circle'**
+  String feedCircleYourCircle(String name);
 
   /// No description provided for @homeOpenVerseOfTheDay.
   ///
@@ -377,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @journeyVoiceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Voice a verse'**
+  /// **'Read a verse'**
   String get journeyVoiceTitle;
 
   /// No description provided for @journeyVoiceAllDone.
@@ -3139,6 +3259,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create invitation code'**
   String get circleCreateInviteCodeButton;
+
+  /// No description provided for @circleTabUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get circleTabUpdates;
+
+  /// No description provided for @circleTabBible.
+  ///
+  /// In en, this message translates to:
+  /// **'Bible'**
+  String get circleTabBible;
+
+  /// No description provided for @circleTabPrayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayers'**
+  String get circleTabPrayers;
+
+  /// No description provided for @circleTabMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get circleTabMembers;
+
+  /// No description provided for @circleInviteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get circleInviteButton;
+
+  /// No description provided for @circleListenButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get circleListenButton;
+
+  /// No description provided for @circleBackToCirclesSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to circles'**
+  String get circleBackToCirclesSemantics;
+
+  /// No description provided for @circleYouAreOwnerSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'you are owner'**
+  String get circleYouAreOwnerSuffix;
+
+  /// No description provided for @circleYouAreAdminSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'you are admin'**
+  String get circleYouAreAdminSuffix;
+
+  /// No description provided for @circleStatBibleFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Bible finished'**
+  String get circleStatBibleFinished;
+
+  /// No description provided for @circleStatRoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'round {round}'**
+  String circleStatRoundLabel(int round);
+
+  /// No description provided for @circleStatPrayersThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'prayers this week'**
+  String get circleStatPrayersThisWeek;
+
+  /// No description provided for @circleUpdatesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest'**
+  String get circleUpdatesHeader;
+
+  /// No description provided for @circleUpdatesDashboardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get circleUpdatesDashboardLabel;
+
+  /// No description provided for @circleUpdatesEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity yet in this circle.'**
+  String get circleUpdatesEmptyNote;
+
+  /// No description provided for @circleUpdateAskedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asked for prayer: “{title}”'**
+  String circleUpdateAskedLabel(String name, String title);
+
+  /// No description provided for @circleUpdatePrayedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} prayed for {message}'**
+  String circleUpdatePrayedLabel(String name, String message);
+
+  /// No description provided for @circleBibleOverlineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Our Bible · {language} · Round {round}'**
+  String circleBibleOverlineLabel(String language, int round);
+
+  /// No description provided for @circleBibleFinishedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished {times}×'**
+  String circleBibleFinishedBadge(int times);
+
+  /// No description provided for @circleBibleVersesCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{read} of {total} verses'**
+  String circleBibleVersesCounter(String read, String total);
+
+  /// No description provided for @circleBibleRoundNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only members hear these voices. Read as many verses as you like, in any book. When every verse is read, the circle starts the next round.'**
+  String get circleBibleRoundNote;
+
+  /// No description provided for @circleBooksHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get circleBooksHeader;
+
+  /// No description provided for @circleBooksAllLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All 66'**
+  String get circleBooksAllLabel;
+
+  /// No description provided for @circleBookVersesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{read} / {total} verses'**
+  String circleBookVersesLabel(String read, String total);
+
+  /// No description provided for @circlePrayersNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only members of {circleName} see these. Same wall, For me and History as the Prayers tab. Circle requests have no daily limit.'**
+  String circlePrayersNote(String circleName);
+
+  /// No description provided for @circlePrayerTabWall.
+  ///
+  /// In en, this message translates to:
+  /// **'Wall'**
+  String get circlePrayerTabWall;
+
+  /// No description provided for @circlePrayerTabForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'For me'**
+  String get circlePrayerTabForMe;
+
+  /// No description provided for @circlePrayerTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get circlePrayerTabHistory;
+
+  /// No description provided for @circlePrayerSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search requests'**
+  String get circlePrayerSearchHint;
+
+  /// No description provided for @circlePrayerSortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get circlePrayerSortNewest;
+
+  /// No description provided for @circlePrayerSortEndingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Ending soon'**
+  String get circlePrayerSortEndingSoon;
+
+  /// No description provided for @circlePrayerFilterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get circlePrayerFilterSaved;
+
+  /// No description provided for @circlePrayerFilterNotPrayedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Not prayed today'**
+  String get circlePrayerFilterNotPrayedToday;
+
+  /// No description provided for @circlePrayerAskButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for prayer'**
+  String get circlePrayerAskButton;
+
+  /// No description provided for @circlePrayerEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No prayer requests yet.'**
+  String get circlePrayerEmptyNote;
+
+  /// No description provided for @circlePrayerForMeEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No new voice prayers for your requests yet.'**
+  String get circlePrayerForMeEmptyNote;
+
+  /// No description provided for @circlePrayerHistoryEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No past requests yet.'**
+  String get circlePrayerHistoryEmptyNote;
+
+  /// No description provided for @circlePrayerComposeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for prayer'**
+  String get circlePrayerComposeTitle;
+
+  /// No description provided for @circleAskForPrayerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s on your heart?'**
+  String get circleAskForPrayerHint;
+
+  /// No description provided for @circlePrayerPostButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get circlePrayerPostButton;
+
+  /// No description provided for @circleMembersVersesReadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} verses read'**
+  String circleMembersVersesReadLabel(int count);
+
+  /// No description provided for @circleRemoveMemberButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get circleRemoveMemberButton;
+
+  /// No description provided for @circleMemberRemovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed.'**
+  String circleMemberRemovedToast(String name);
+
+  /// No description provided for @circleInvitePeopleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite people'**
+  String get circleInvitePeopleButton;
 
   /// No description provided for @pointsBalancePill.
   ///

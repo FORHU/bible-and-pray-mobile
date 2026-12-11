@@ -109,4 +109,68 @@ void main() {
     expect(find.text('HEALTH AND WELL-BEING'), findsOneWidget);
     expect(find.text('Day 2'), findsOneWidget);
   });
+
+  testWidgets('a named, non-anonymous own request shows the same possessive label everywhere on the card', (
+    tester,
+  ) async {
+    const request = PrayerRequest(
+      id: 'wall-4',
+      title: 'Please pray for healing',
+      author: 'Robert',
+      place: 'Davao',
+      hoursLeft: 18,
+      prayedCount: 1,
+      transcript: 'Please pray for healing.',
+      voices: [
+        VoicePrayer(personId: 'r1', seconds: 9, transcript: '', name: 'Joy', audioUrl: 'https://audio.example/r1.wav'),
+      ],
+      requestSeconds: 12,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/wall-4.wav',
+      isMine: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: SingleChildScrollView(child: RequestCard(request: request))),
+      ),
+    );
+
+    expect(
+      find.text("Robert's prayer"),
+      findsNWidgets(2),
+      reason: 'the voice row and the status tag below it must both name the requester, with the same label',
+    );
+    expect(find.text('Your request'), findsNothing);
+  });
+
+  testWidgets('an anonymous own request keeps the generic status tag, not "Anonymous\'s prayer"', (tester) async {
+    const request = PrayerRequest(
+      id: 'wall-5',
+      title: 'Please pray for healing',
+      author: 'Anonymous',
+      place: 'Davao',
+      hoursLeft: 18,
+      prayedCount: 0,
+      transcript: 'Please pray for healing.',
+      voices: [],
+      requestSeconds: 12,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/wall-5.wav',
+      isMine: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: SingleChildScrollView(child: RequestCard(request: request))),
+      ),
+    );
+
+    expect(find.text('Your request'), findsNWidgets(2), reason: 'both the row and the status tag fall back consistently');
+    expect(find.text("Anonymous's prayer"), findsNothing);
+  });
 }

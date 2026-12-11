@@ -559,6 +559,11 @@ class ApiPrayerRepository implements PrayerRepository {
     );
   }
 
+  @override
+  /// The backend has no endpoint for this yet, so the Home feed's thank-you cards simply show
+  /// none in live mode, the same way the church race and recent readings do.
+  Future<List<ThankYouNotice>> fetchRecentThankYous() async => const [];
+
   String? _url(Object? value) =>
       value is String ? _client.resolve(value) : null;
 

@@ -15,7 +15,7 @@ class TopBar extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) => Watch([services.session, services.region, services.bible], builder: _build);
+  Widget build(BuildContext context) => Watch([services.session, services.region, services.locale], builder: _build);
 
   Widget _build(BuildContext context) {
     return Row(
@@ -45,8 +45,10 @@ class TopBar extends StatelessWidget {
   }
 }
 
-/// Replaces the old Points shortcut: the country flag, with the Bible's language code badged on
-/// its corner. Opens the country/language sheet; Points itself moved off the top bar entirely.
+/// Replaces the old Points shortcut: the country flag, with the interface language's own code
+/// badged on its corner — this is the one global setting that visibly governs every screen's
+/// text, unlike the Bible's reading language, which only matters inside Bible screens. Opens the
+/// country/language sheet; Points itself moved off the top bar entirely.
 class _RegionButton extends StatelessWidget {
   const _RegionButton({required this.onPressed});
 
@@ -55,14 +57,13 @@ class _RegionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final region = services.region;
-    final bible = services.bible;
-    final code = bible.isLoaded && bible.editions.isNotEmpty ? bible.edition.languageCode.toUpperCase() : null;
+    // Always available: the interface-language store defaults to English synchronously, with no
+    // "not yet loaded" gap, unlike the Bible edition (which waits on a network fetch).
+    final code = services.locale.language.code.toUpperCase();
     final l10n = AppLocalizations.of(context);
     return Semantics(
       button: true,
-      label: code == null
-          ? l10n.topBarRegionSemanticsNoCode(region.country.name)
-          : l10n.topBarRegionSemanticsWithCode(region.country.name, code),
+      label: l10n.topBarRegionSemanticsWithCode(region.country.name, code),
       child: SizedBox(
         key: const Key('top-bar-region'),
         width: 40,
@@ -85,23 +86,22 @@ class _RegionButton extends StatelessWidget {
                 ),
               ),
             ),
-            if (code != null)
-              Positioned(
-                bottom: -2,
-                right: -2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: AppColors.espresso,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: AppColors.card, width: 1),
-                  ),
-                  child: Text(
-                    code,
-                    style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: AppColors.card),
-                  ),
+            Positioned(
+              bottom: -2,
+              right: -2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                decoration: BoxDecoration(
+                  color: AppColors.espresso,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: AppColors.card, width: 1),
+                ),
+                child: Text(
+                  code,
+                  style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: AppColors.card),
                 ),
               ),
+            ),
           ],
         ),
       ),

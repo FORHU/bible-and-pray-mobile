@@ -3,6 +3,25 @@ import '../models/prayer_request.dart';
 
 enum PrayerWallSort { newest, endingSoon }
 
+/// A thank-you message and love gift received for a request you prayed for, from its responder's
+/// side — distinct from [MyRequest.gifted], which tracks the *requester* sending a gift out. For
+/// the Home feed; mock data only for now (see [PrayerRepository.fetchRecentThankYous]).
+class ThankYouNotice {
+  const ThankYouNotice({
+    required this.id,
+    required this.requestTitle,
+    required this.message,
+    required this.points,
+    required this.occurredAt,
+  });
+
+  final String id;
+  final String requestTitle;
+  final String message;
+  final int points;
+  final DateTime occurredAt;
+}
+
 class PrayerWallFilters {
   const PrayerWallFilters({
     this.search = '',
@@ -160,4 +179,8 @@ abstract interface class PrayerRepository {
     required String authorName,
     required String place,
   });
+
+  /// Recent thank-you messages and love gifts received for requests you prayed for, newest first,
+  /// for the Home feed. Mock data only for now; the live API returns none (see [ThankYouNotice]).
+  Future<List<ThankYouNotice>> fetchRecentThankYous();
 }

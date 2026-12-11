@@ -13,6 +13,7 @@ void main() {
     expect(find.text('Prayers'), findsOneWidget);
 
     await tapKey(tester, 'top-bar-region');
+    await tapKey(tester, 'region-interface-language-field');
     await tapKey(tester, 'interface-lang-ko');
     await tapText(tester, '완료');
 
@@ -44,6 +45,7 @@ void main() {
     final countryBefore = services.region.country.code;
 
     await tapKey(tester, 'top-bar-region');
+    await tapKey(tester, 'region-interface-language-field');
     await tapKey(tester, 'interface-lang-ja');
     await tapText(tester, '完了');
 

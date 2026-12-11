@@ -5,6 +5,7 @@ import '../models/book.dart';
 import '../models/edition.dart';
 import '../models/progress.dart';
 import '../models/reading.dart';
+import '../models/recent_reading.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_repository.dart';
@@ -292,6 +293,11 @@ class ApiBibleRepository implements BibleRepository {
   /// ChurchRacePanel then leaves itself out rather than drawing an empty board. The example
   /// standings stay in MockBibleData for MockBibleRepository, so mock mode still shows the race.
   Future<List<ChurchStanding>> fetchChurchRace() async => const [];
+
+  @override
+  /// The backend has no endpoint for a cross-reader activity feed yet, so the Home feed's Voices
+  /// tab simply shows none in live mode, the same way the church race does above.
+  Future<List<RecentReading>> fetchRecentReadings() async => const [];
 
   @override
   Future<ReportQueue> fetchReportQueue() async {

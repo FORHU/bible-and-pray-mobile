@@ -192,6 +192,11 @@ class PrayerStore extends LoadableStore {
   String? get answeredRequestId => _answeredRequestId;
   int _mineRevision = 0;
   int? _checkingRepliesRevision;
+  List<ThankYouNotice> _recentThankYous = const [];
+
+  /// Recent thank-you messages and love gifts received for requests you prayed for, for the Home
+  /// feed. Empty in live mode for now (see `ApiPrayerRepository.fetchRecentThankYous`).
+  List<ThankYouNotice> get recentThankYous => _recentThankYous;
 
   Future<void> checkForReplies() async {
     if (_tab != PrayerTab.mine || !isLoaded || isLoading) return;
@@ -231,11 +236,20 @@ class PrayerStore extends LoadableStore {
         _wallPageSize = wall.pageSize;
         _setMyRequests(mine);
         _accountDataReady = true;
+        _recentThankYous = await _optionalThankYous();
         return;
       } catch (_) {
         if (revision != _accountRevision) continue;
         rethrow;
       }
+    }
+  }
+
+  Future<List<ThankYouNotice>> _optionalThankYous() async {
+    try {
+      return await _repository.fetchRecentThankYous();
+    } catch (_) {
+      return const [];
     }
   }
 

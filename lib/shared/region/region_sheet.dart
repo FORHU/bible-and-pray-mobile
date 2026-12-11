@@ -13,9 +13,8 @@ import 'region.dart';
 
 /// The global country/language sheet opened from the top bar: three independent choices, a
 /// country (this app's own preference, not the profile's), a Bible language, and the interface
-/// language. Matches the UI revision's screenshot: country and Bible language each collapse to one
-/// field that opens its own full picker, since a 196-country list cannot sensibly sit inline; the
-/// interface language, with only a handful of options, stays an inline list of rows.
+/// language. All three collapse to one field that opens its own picker, the same pattern whether
+/// the list behind it has ~196 countries or five interface languages.
 Future<void> showRegionSheet(BuildContext context) {
   return showAppSheet<void>(context, (context) => const _RegionSheet());
 }
@@ -62,13 +61,12 @@ class _RegionSheet extends StatelessWidget {
         _OptionGroup(
           label: l10n.interfaceLanguageGroupLabel,
           children: [
-            for (final value in AppLocale.values)
-              _OptionRow(
-                key: Key('interface-lang-${value.code}'),
-                label: value.nativeName,
-                selected: value == locale.language,
-                onTap: () => locale.setLanguage(value),
-              ),
+            _DropdownField(
+              key: const Key('region-interface-language-field'),
+              label: locale.language.nativeName,
+              onTap: () =>
+                  showAppSheet<void>(context, (_) => const _InterfaceLanguagePickerSheet()),
+            ),
           ],
         ),
         Text(l10n.interfaceLanguageNote, style: AppText.small),
@@ -174,6 +172,32 @@ class _BibleLanguagePickerSheet extends StatelessWidget {
             selected: language == bible.language,
             onTap: () {
               bible.setLanguage(language);
+              Navigator.of(context).pop();
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// All five interface languages, picked from the collapsed interface-language field.
+class _InterfaceLanguagePickerSheet extends StatelessWidget {
+  const _InterfaceLanguagePickerSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = services.locale;
+    return SheetBody(
+      children: [
+        SheetHeader(kicker: l10n.regionSheetKicker, title: l10n.interfaceLanguageGroupLabel),
+        for (final value in AppLocale.values)
+          _OptionRow(
+            key: Key('interface-lang-${value.code}'),
+            label: value.nativeName,
+            selected: value == locale.language,
+            onTap: () {
+              locale.setLanguage(value);
               Navigator.of(context).pop();
             },
           ),

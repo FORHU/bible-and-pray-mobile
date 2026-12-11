@@ -17,7 +17,8 @@ class VerseOfTheDayCard extends StatelessWidget {
   const VerseOfTheDayCard({super.key});
 
   @override
-  Widget build(BuildContext context) => Watch([services.bible], builder: _build);
+  Widget build(BuildContext context) =>
+      Watch([services.bible], builder: _build);
 
   Widget _build(BuildContext context) {
     final votd = services.bible.verseOfTheDay;
@@ -37,7 +38,9 @@ class VerseOfTheDayCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: reading == null ? l10n.homeOpenVerseOfTheDay : l10n.homePlayVerseOfTheDay,
+      label: reading == null
+          ? l10n.homeOpenVerseOfTheDay
+          : l10n.homePlayVerseOfTheDay,
       child: PhotoCard(
         scene: Scene.lake,
         seed: 7,
@@ -51,7 +54,11 @@ class VerseOfTheDayCard extends StatelessWidget {
               left: Pill(l10n.votdPill),
               right: reading == null
                   ? Pill(l10n.votdOpenForVoice, light: true)
-                  : Pill(l10n.votdListen, icon: Icons.play_arrow_rounded, light: true),
+                  : Pill(
+                      l10n.votdListen,
+                      icon: Icons.play_arrow_rounded,
+                      light: true,
+                    ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +83,10 @@ class VerseOfTheDayCard extends StatelessWidget {
                   reader == null
                       ? l10n.votdReferenceWaiting(verse.reference)
                       : l10n.votdReferenceReadBy(verse.reference, reader.label),
-                  style: TextStyle(fontSize: 12.5, color: AppColors.card.withValues(alpha: .85)),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.card.withValues(alpha: .85),
+                  ),
                 ),
               ],
             ),

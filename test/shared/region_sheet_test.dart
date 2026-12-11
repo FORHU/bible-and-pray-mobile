@@ -1,3 +1,5 @@
+import 'package:biblenprayer/app/services.dart';
+import 'package:biblenprayer/shared/locale/app_locale.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,4 +48,42 @@ void main() {
 
     expect(find.text('No countries match your search.'), findsOneWidget);
   });
+
+  testWidgets(
+    'the interface-language field is collapsed, opens a picker with all five languages, and updates after choosing',
+    (tester) async {
+      await startApp(tester);
+      final bibleLanguageBefore = services.bible.language;
+      await tapKey(tester, 'top-bar-region');
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('region-interface-language-field')),
+          matching: find.text('English'),
+        ),
+        findsOneWidget,
+        reason: 'the collapsed field shows the current interface language',
+      );
+      expect(
+        find.byKey(const Key('interface-lang-ko')),
+        findsNothing,
+        reason: 'the full interface-language list is not shown inline any more',
+      );
+
+      await tapKey(tester, 'region-interface-language-field');
+      for (final value in AppLocale.values) {
+        expect(find.byKey(Key('interface-lang-${value.code}')), findsOneWidget);
+      }
+
+      await tapKey(tester, 'interface-lang-ko');
+      await settle(tester);
+
+      expect(services.locale.language, AppLocale.korean);
+      expect(
+        services.bible.language,
+        bibleLanguageBefore,
+        reason: 'choosing an interface language must never move the Bible reading language',
+      );
+    },
+  );
 }
