@@ -498,6 +498,9 @@ class MockCircleRepository implements CircleRepository {
       });
 
   @override
+  bool get supportsPrayerActions => true;
+
+  @override
   Future<void> prayFor({required String circleId, required String requestId}) => _respond(() {
     final list = _prayerRequests[circleId];
     if (list == null) return;

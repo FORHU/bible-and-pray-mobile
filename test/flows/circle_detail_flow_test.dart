@@ -11,6 +11,8 @@ import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
 import 'package:biblenprayer/shared/components/app_button.dart';
+import 'package:biblenprayer/shared/components/voice.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,13 +24,15 @@ import 'helpers.dart';
 /// join-by-code, settings and Leave; this file covers what is new in the redesign.
 ///
 /// [_LiveLikeCircleRepository] mirrors what `ApiCircleRepository` actually answers today (see
-/// `CircleRepository`'s own class note): no per-Circle progress, and an empty activity feed and
-/// prayer board until later milestones wire those endpoints up. Member removal is *not* stubbed
-/// out — `DELETE /circles/:id/members/:userId` is live, so a live-shape Circle offers Remove on
-/// the same terms a mock one does. `fetchDetail` is overridden the same way `Circle.fromApi`
-/// leaves a live Circle: no member ids, no progress. What this proves is that the gating still
-/// standing ("Ask for prayer", Updates/Bible reading as empty/not-tracked) comes from `isMockMode`
-/// and from those empty responses, not from any live-mode special case in the view.
+/// `CircleRepository`'s own class note): no per-Circle progress, and an empty activity feed until
+/// that milestone wires it up. Member removal and the prayer board are *not* stubbed out —
+/// `DELETE /circles/:id/members/:userId`, `GET /circles/:id/prayers` and `POST` to the same path
+/// are all live, so a live-shape Circle offers Remove and "Ask for prayer" on the same terms a
+/// mock one does. It serves an empty board by default; [_PrayerBoardCircleRepository] is the one
+/// that serves rows. `fetchDetail` is overridden the same way `Circle.fromApi` leaves a live
+/// Circle: no member ids, no progress. What this proves is that the gating still standing
+/// (Updates and Bible reading as empty/not-tracked) comes from those empty responses, not from any
+/// live-mode special case in the view.
 class _LiveLikeCircleRepository extends MockCircleRepository {
   _LiveLikeCircleRepository() : super(latency: Duration.zero);
 
@@ -64,13 +68,120 @@ class _LiveLikeCircleRepository extends MockCircleRepository {
     int pageSize = 20,
   }) async => const CirclePrayerPage.empty();
 
+  // Pray and Save are not wired up live, so this reports what `ApiCircleRepository` reports and
+  // throws the same way. Without this the double would inherit the example board's own working
+  // pray/save and quietly stop standing in for the live API.
   @override
-  Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) {
-    throw UnsupportedError('Phase 1 has no per-Circle prayer board.');
+  bool get supportsPrayerActions => false;
+
+  @override
+  Future<void> prayFor({required String circleId, required String requestId}) =>
+      throw UnsupportedError('Praying for a Circle request is not wired up yet.');
+
+  @override
+  Future<void> toggleSaved({required String circleId, required String requestId}) =>
+      throw UnsupportedError('Saving a Circle request is not wired up yet.');
+
+  // Neither removeMember nor postPrayerRequest is overridden: both are live endpoints now, so
+  // this repository behaves the way the API does.
+}
+
+/// A live-shape Circle whose prayer board actually has rows, paginated the way
+/// `GET /circles/:id/prayers` paginates. [listError] and [postError] make either call fail the
+/// way the API can; [postDelay] holds a create open so a test can tap again while it is in
+/// flight. [listCalls]/[postCalls] record what the view asked for, and [pagesRequested] records
+/// the exact `page` values, so a duplicate read is visible.
+class _PrayerBoardCircleRepository extends _LiveLikeCircleRepository {
+  _PrayerBoardCircleRepository({
+    this.board = const <String>[],
+    this.pageSize = 20,
+    this.listError,
+    this.postError,
+    this.postDelay = Duration.zero,
+    this.prayedByMe = false,
+  });
+
+  /// The board's titles, newest first, exactly as the server would order them.
+  final List<String> board;
+  final int pageSize;
+  Object? listError;
+  Object? postError;
+  final Duration postDelay;
+
+  /// What the server says about whether you have already prayed for these. Real state on a live
+  /// board even though this build cannot change it.
+  final bool prayedByMe;
+
+  /// The board as it stands, newest first. Each row keeps the `createdAt` it was given, so the
+  /// server's order and the Prayers tab's own "Newest" sort agree instead of fighting.
+  final List<({String title, DateTime createdAt})> live = [];
+  final List<int> pagesRequested = [];
+  int listCalls = 0;
+  int postCalls = 0;
+  int _nextId = 0;
+  bool _seeded = false;
+
+  /// Noon on an arbitrary day: seeded rows step back from here, posted ones step forward, so a
+  /// new request is always the newest on the board.
+  static final _base = DateTime(2026, 6, 1, 12);
+
+  List<String> get titles => [for (final row in live) row.title];
+
+  CirclePrayerRequest _request(String circleId, ({String title, DateTime createdAt}) row) =>
+      CirclePrayerRequest(
+        id: 'live-${_nextId++}',
+        circleId: circleId,
+        authorId: 'u7',
+        authorName: 'Maria Santos',
+        title: row.title,
+        // A live request carries none of the prototype's own fields; leaving them null here is
+        // what makes these tests exercise the null-safe card.
+        createdAt: row.createdAt,
+        prayedByMe: prayedByMe,
+      );
+
+  @override
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    listCalls++;
+    pagesRequested.add(page);
+    final error = listError;
+    if (error != null) throw error;
+    if (!_seeded) {
+      _seeded = true;
+      for (var i = 0; i < board.length; i++) {
+        live.add((title: board[i], createdAt: _base.subtract(Duration(minutes: i))));
+      }
+    }
+    final size = this.pageSize;
+    final start = (page - 1) * size;
+    final slice = start >= live.length
+        ? const <({String title, DateTime createdAt})>[]
+        : live.skip(start).take(size);
+    return CirclePrayerPage(
+      items: [for (final row in slice) _request(circleId, row)],
+      total: live.length,
+      page: page,
+      pageSize: size,
+    );
   }
 
-  // removeMember is deliberately *not* overridden: it is a live endpoint now, so this repository
-  // removes the member the way the API does.
+  @override
+  Future<CirclePrayerRequest> postPrayerRequest({
+    required String circleId,
+    required String title,
+  }) async {
+    postCalls++;
+    if (postDelay > Duration.zero) await Future<void>.delayed(postDelay);
+    final error = postError;
+    if (error != null) throw error;
+    final row = (title: title, createdAt: _base.add(Duration(minutes: postCalls)));
+    live.insert(0, row);
+    return _request(circleId, row);
+  }
 }
 
 /// A Circle whose roles the test picks, so the three separate reasons Remove can be withheld can
@@ -483,9 +594,347 @@ void main() {
     });
   });
 
+  group('the live prayer board', () {
+    Future<void> openPrayers(WidgetTester tester, Services using) async {
+      await startApp(tester, using: using);
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Prayers');
+    }
+
+    testWidgets('lists the board in the order the server sent it', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['Newest request', 'Middle request', 'Oldest request'],
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      expect(circles.pagesRequested, [1], reason: 'page one, asked for exactly once');
+      expect(find.text('Newest request'), findsOneWidget);
+      expect(find.text('Oldest request'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Newest request')).dy,
+        lessThan(tester.getTopLeft(find.text('Oldest request')).dy),
+        reason: "the server's own order is preserved, not re-sorted",
+      );
+    });
+
+    testWidgets('a live request with no day, place or countdown still renders', (tester) async {
+      final circles = _PrayerBoardCircleRepository(board: const ['A safe trip home']);
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      expect(find.text('A safe trip home'), findsOneWidget);
+      expect(find.text('Maria Santos'), findsOneWidget, reason: 'the byline has no place suffix');
+      expect(find.textContaining('Day 1'), findsNothing, reason: 'a live request has no round');
+      expect(find.byType(CountdownRing), findsNothing, reason: 'a live request never expires');
+      expect(find.byType(VoiceRow), findsNothing, reason: 'a live request carries no recording');
+    });
+
+    testWidgets('an empty board reads as empty, not as a failure', (tester) async {
+      final circles = _PrayerBoardCircleRepository();
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      expect(find.text('No prayer requests yet.'), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayers-error')), findsNothing);
+      expect(find.byKey(const Key('circle-prayers-load-more')), findsNothing);
+    });
+
+    testWidgets('a failed read offers Retry, which reloads the tab', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['A safe trip home'],
+        listError: const ServerError('Boom.'),
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      expect(find.byKey(const Key('circle-prayers-error')), findsOneWidget);
+      expect(find.text("Could not load this circle\u2019s prayer requests."), findsOneWidget);
+      expect(find.text('A safe trip home'), findsNothing);
+
+      // Retry re-reads page one, and the board that now answers is shown.
+      circles.listError = null;
+      await tapText(tester, 'Try again');
+      expect(find.byKey(const Key('circle-prayers-error')), findsNothing);
+      expect(find.text('A safe trip home'), findsOneWidget);
+      expect(circles.pagesRequested, [1, 1], reason: 'Retry re-reads page one, not page two');
+    });
+
+    testWidgets('Load more appends the next page without repeating the first', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['First', 'Second', 'Third'],
+        pageSize: 2,
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      expect(find.text('First'), findsOneWidget);
+      expect(find.text('Second'), findsOneWidget);
+      expect(find.text('Third'), findsNothing, reason: 'still on page one');
+
+      await tapKey(tester, 'circle-prayers-load-more');
+      expect(circles.pagesRequested, [1, 2]);
+      expect(find.text('First'), findsOneWidget, reason: 'accumulated, and not duplicated');
+      expect(find.text('Second'), findsOneWidget);
+      expect(find.text('Third'), findsOneWidget);
+      expect(
+        find.byKey(const Key('circle-prayers-load-more')),
+        findsNothing,
+        reason: 'the whole board has been read',
+      );
+    });
+
+    testWidgets('Ask for prayer posts to the live board and shows it at once', (tester) async {
+      final circles = _PrayerBoardCircleRepository(board: const ['An older request']);
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'My exam on Thursday');
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(circles.postCalls, 1);
+      expect(find.text('My exam on Thursday'), findsOneWidget);
+      expect(find.text('An older request'), findsOneWidget, reason: 'the board is not replaced');
+      expect(
+        find.byKey(const Key('circle-prayers-load-more')),
+        findsNothing,
+        reason: 'the total moved with the insert, so nothing is reported unread',
+      );
+    });
+
+    testWidgets('a blank title is never posted', (tester) async {
+      final circles = _PrayerBoardCircleRepository();
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', '   ');
+      final post = tester.widget<AppButton>(find.byKey(const Key('circle-ask-for-prayer-post')));
+      expect(post.onPressed, isNull, reason: 'whitespace is not a request');
+      expect(circles.postCalls, 0);
+    });
+
+    testWidgets('the composer stops at the length the API accepts', (tester) async {
+      final circles = _PrayerBoardCircleRepository();
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'x' * 200);
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(circles.postCalls, 1);
+      expect(
+        circles.titles.single.length,
+        circlePrayerTitleMax,
+        reason: 'truncated before it was sent, not rejected after a round trip',
+      );
+    });
+
+    testWidgets('a second tap cannot post while the first is still in flight', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        postDelay: const Duration(milliseconds: 400),
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'Only once, please');
+      // Not `tapKey`: that settles, which would let the post finish before the second tap.
+      await tester.tap(find.byKey(const Key('circle-ask-for-prayer-post')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final ask = tester.widget<AppButton>(find.byKey(const Key('circle-ask-for-prayer')));
+      expect(ask.onPressed, isNull, reason: 'Ask for prayer is inert while posting');
+      expect(find.text('Posting…'), findsOneWidget);
+
+      await settle(tester);
+      expect(circles.postCalls, 1, reason: 'exactly one request was created');
+      expect(find.text('Only once, please'), findsOneWidget);
+      final after = tester.widget<AppButton>(find.byKey(const Key('circle-ask-for-prayer')));
+      expect(after.onPressed, isNotNull, reason: 'and the button comes back');
+    });
+
+    testWidgets('a rejected title reports what the API said', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        postError: const BadRequest('"title" is not allowed to be empty', 'invalid_request'),
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'Something the API refuses');
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(find.text('"title" is not allowed to be empty'), findsOneWidget);
+      expect(find.text('Something the API refuses'), findsNothing, reason: 'nothing was created');
+    });
+
+    testWidgets('an archived circle reports a read-only board', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        postError: const Conflict('Unavailable.', 'circle_unavailable'),
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'Into an archived circle');
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(
+        find.text('This circle is archived, so its prayer board is read-only.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a lost membership says so rather than reporting a network fault', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        postError: const NotFound('Not found.', 'circle_not_found'),
+      );
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'After being removed');
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(find.text('You are no longer a member of this circle.'), findsOneWidget);
+    });
+
+    testWidgets('a transport failure falls back to the generic message', (tester) async {
+      final circles = _PrayerBoardCircleRepository(postError: const ServerError('Boom.'));
+      await openPrayers(tester, _liveLikeServices(circles: circles));
+
+      await tapKey(tester, 'circle-ask-for-prayer');
+      await enterField(tester, 'circle-ask-for-prayer-title', 'When the server is down');
+      await tapKey(tester, 'circle-ask-for-prayer-post');
+
+      expect(
+        find.text('Could not post your request. Check your connection and try again.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('prayer-board controls, live versus mock', () {
+    Future<void> openPrayers(WidgetTester tester, {Services? using}) async {
+      await startApp(tester, using: using);
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Prayers');
+    }
+
+    testWidgets('mock mode keeps Pray, Save and every filter', (tester) async {
+      await openPrayers(tester);
+
+      expect(find.text('Pray'), findsWidgets, reason: 'the example board can be prayed for');
+      expect(find.byIcon(Icons.star_border), findsWidgets, reason: 'and saved');
+      expect(find.byKey(const Key('circle-prayer-sort-newest')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-sort-ending-soon')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-filter-saved')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-filter-not-prayed')), findsOneWidget);
+    });
+
+    testWidgets('mock Pray and Save still work end to end', (tester) async {
+      await openPrayers(tester);
+
+      await tapText(tester, 'Pray');
+      expect(find.text('You prayed'), findsOneWidget, reason: 'the mock action still runs');
+
+      // By icon, not by label: "Saved" is the filter chip's text as well as the star's label.
+      await tester.tap(find.byIcon(Icons.star_border).first);
+      await settle(tester);
+      expect(find.byIcon(Icons.star), findsOneWidget, reason: 'and so does saving');
+    });
+
+    testWidgets('live mode withholds Pray and Save, which would throw', (tester) async {
+      final circles = _PrayerBoardCircleRepository(board: const ['A safe trip home']);
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+
+      expect(find.text('A safe trip home'), findsOneWidget, reason: 'the card is still shown');
+      expect(find.text('Pray'), findsNothing);
+      expect(find.byIcon(Icons.star_border), findsNothing, reason: 'no star to toggle');
+      expect(find.byIcon(Icons.star), findsNothing);
+    });
+
+    testWidgets('live mode still reports a request the server says you prayed for', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['A safe trip home'],
+        prayedByMe: true,
+      );
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+
+      expect(
+        find.text('You prayed'),
+        findsOneWidget,
+        reason: 'read-only state is worth showing even where the action is withheld',
+      );
+      expect(find.text('Pray'), findsNothing);
+    });
+
+    testWidgets('live mode hides "Ending soon" and "Not prayed today"', (tester) async {
+      final circles = _PrayerBoardCircleRepository(board: const ['A safe trip home']);
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+
+      expect(
+        find.byKey(const Key('circle-prayer-sort-ending-soon')),
+        findsNothing,
+        reason: 'a live request has no hoursLeft, so the sort would order ties',
+      );
+      expect(
+        find.byKey(const Key('circle-prayer-filter-not-prayed')),
+        findsNothing,
+        reason: 'it exists to drive Pray, which is withheld',
+      );
+      // Newest and Saved survive: both are meaningful over live data.
+      expect(find.byKey(const Key('circle-prayer-sort-newest')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-filter-saved')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-search')), findsOneWidget);
+    });
+
+    testWidgets('a failed load hides search and every filter chip', (tester) async {
+      final circles = _PrayerBoardCircleRepository(listError: const ServerError('Boom.'));
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+
+      expect(find.byKey(const Key('circle-prayers-error')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-search')), findsNothing);
+      expect(find.byKey(const Key('circle-prayer-sort-newest')), findsNothing);
+      expect(find.byKey(const Key('circle-prayer-filter-saved')), findsNothing);
+      // Asking for prayer is still a real action: reading failed, posting did not.
+      expect(find.byKey(const Key('circle-ask-for-prayer')), findsOneWidget);
+    });
+
+    testWidgets('they come back once a retry succeeds', (tester) async {
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['A safe trip home'],
+        listError: const ServerError('Boom.'),
+      );
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+      expect(find.byKey(const Key('circle-prayer-search')), findsNothing);
+
+      circles.listError = null;
+      await tapText(tester, 'Try again');
+
+      expect(find.byKey(const Key('circle-prayer-search')), findsOneWidget);
+      expect(find.byKey(const Key('circle-prayer-sort-newest')), findsOneWidget);
+    });
+
+    testWidgets('a mock "Ending soon" sort does not follow you to a live board', (tester) async {
+      // Picking the sort in mock mode and then opening a live board must not leave an ordering
+      // in force whose chip is no longer there to clear.
+      await openPrayers(tester);
+      await tapKey(tester, 'circle-prayer-sort-ending-soon');
+      expect(find.byKey(const Key('circle-prayer-sort-ending-soon')), findsOneWidget);
+
+      final circles = _PrayerBoardCircleRepository(
+        board: const ['Newest request', 'Oldest request'],
+      );
+      await openPrayers(tester, using: _liveLikeServices(circles: circles));
+
+      expect(find.byKey(const Key('circle-prayer-sort-ending-soon')), findsNothing);
+      // Newest is what is actually in force: the board comes back newest first rather than in
+      // the all-ties order an hoursLeft sort over nulls would have left.
+      expect(
+        tester.getTopLeft(find.text('Newest request')).dy,
+        lessThan(tester.getTopLeft(find.text('Oldest request')).dy),
+      );
+    });
+  });
+
   group('mock versus live mode', () {
     testWidgets(
-      'Updates, Bible progress and "Ask for prayer" stay mock-mode only; removal does not',
+      'Updates and Bible progress stay mock-mode only; removal and the prayer board do not',
       (tester) async {
         await startApp(tester, using: _liveLikeServices());
         await tapKey(tester, 'nav-circles');
@@ -500,9 +949,15 @@ void main() {
         await tapText(tester, 'Bible');
         expect(find.text('Circle Bible progress is not tracked yet.'), findsOneWidget);
 
-        // Prayers: no circle-scoped board, so no "Ask for prayer" button at all.
+        // Prayers: the board is live now, so "Ask for prayer" is offered here too. This
+        // repository serves an empty page, so the tab reads as empty rather than failing.
         await tapText(tester, 'Prayers');
-        expect(find.byKey(const Key('circle-ask-for-prayer')), findsNothing);
+        expect(
+          find.byKey(const Key('circle-ask-for-prayer')),
+          findsOneWidget,
+          reason: 'POST /circles/:id/prayers is a live endpoint',
+        );
+        expect(find.text('No prayer requests yet.'), findsOneWidget);
 
         // Members: editing settings is still a real action, and so is removal now — the viewer is
         // this circle's admin, and `DELETE /circles/:id/members/:userId` is a live endpoint. Three

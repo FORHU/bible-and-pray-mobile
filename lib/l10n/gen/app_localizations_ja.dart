@@ -1862,6 +1862,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'このメンバーを削除できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get circlePrayerPostFailedError =>
+      'リクエストを投稿できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get circlePrayerPostForbiddenError => 'このサークルのメンバーではなくなりました。';
+
+  @override
+  String get circleUnavailableError => 'このサークルはアーカイブされているため、祈りのボードは閲覧のみです。';
+
+  @override
   String get circleDetailTitle => 'サークル';
 
   @override
@@ -2069,6 +2079,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get circlePrayerPostButton => '投稿';
+
+  @override
+  String get circlePrayerPostingEllipsis => '投稿中…';
 
   @override
   String circleMembersVersesReadLabel(int count) {

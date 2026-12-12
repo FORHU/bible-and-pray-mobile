@@ -195,25 +195,43 @@ abstract interface class CircleRepository {
     int pageSize = 20,
   });
 
-  /// One page of a Circle's own prayer requests, newest first. Backed by
-  /// `GET /v1/circles/:id/prayers`, which paginates; the live implementation still answers with an
-  /// empty page until that milestone lands.
+  /// One page of a Circle's own prayer requests, in the order the board serves them (newest
+  /// first). Backed by `GET /v1/circles/:id/prayers`, for a Circle's active members only.
+  ///
+  /// [page] is sent on every call rather than defaulted on the wire: the endpoint requires it.
+  /// [pageSize] is capped at 50 by the API and defaults to 20 there as it does here.
+  ///
+  /// Throws [NotFound] (`circle_not_found`) for a Circle you cannot see or are no longer an active
+  /// member of — the API answers the same way for both, on purpose.
   Future<CirclePrayerPage> fetchPrayerRequests(
     String circleId, {
     int page = 1,
     int pageSize = 20,
   });
 
-  /// Posts a new request to the Circle's own board. Mock mode only: there is nowhere to post this
-  /// live yet, so a caller must not offer this action outside mock mode.
+  /// Posts a new request to the Circle's own board and returns it as created, so a caller can
+  /// show it without re-reading the page. Backed by `POST /v1/circles/:id/prayers`.
+  ///
+  /// [title] must be non-empty once trimmed and at most [circlePrayerTitleMax] characters; the API
+  /// enforces exactly that and answers [BadRequest] (`invalid_request`) otherwise. Also throws
+  /// [Conflict] (`circle_unavailable`) for an archived or suspended Circle, which is read-only,
+  /// and [NotFound] (`circle_not_found`) when you are not an active member.
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title});
 
-  /// Marks one of the Circle's own requests as prayed for by you. Mock mode only; see
-  /// [postPrayerRequest].
+  /// Whether [prayFor] and [toggleSaved] actually do anything here.
+  ///
+  /// False for the live API until those endpoints are wired up, and a caller must not offer Pray
+  /// or Save where it is false — the methods throw. Asked of the repository rather than inferred
+  /// from mock mode, so wiring the endpoints up is the only change needed to bring the controls
+  /// back, and so a caller cannot get the answer wrong by guessing from the wrong signal.
+  bool get supportsPrayerActions;
+
+  /// Marks one of the Circle's own requests as prayed for by you. Throws where
+  /// [supportsPrayerActions] is false.
   Future<void> prayFor({required String circleId, required String requestId});
 
-  /// Toggles whether you have saved one of the Circle's own requests. Mock mode only; see
-  /// [postPrayerRequest].
+  /// Toggles whether you have saved one of the Circle's own requests. Throws where
+  /// [supportsPrayerActions] is false; see [prayFor].
   Future<void> toggleSaved({required String circleId, required String requestId});
 
   /// Removes an active member from the Circle. Owner/admin only, and the owner can never be
