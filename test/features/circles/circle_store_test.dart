@@ -32,6 +32,16 @@ class _RecordingCircleRepository extends MockCircleRepository {
 }
 
 void main() {
+  test('reading selections round-trip through the store and are scoped to the Circle', () async {
+    final store = CircleStore(_RecordingCircleRepository());
+    const ref = (version: 'en-asv', bookId: 'john', chapter: 2);
+    expect(await store.fetchReadingSelection('c2'), isNull);
+    final saved = await store.setReadingSelection('c2', ref);
+    expect((await store.fetchReadingSelection('c2'))!.reference, saved.reference);
+    expect(await store.fetchReadingSelection('c1'), isNull);
+    await expectLater(store.fetchReadingSelection('missing'), throwsA(isA<NotFound>()));
+  });
+
   group('CircleStore and the prayer board', () {
     test('mock store returns persisted Pray, Save and Unsave results', () async {
       final store = CircleStore(_RecordingCircleRepository());

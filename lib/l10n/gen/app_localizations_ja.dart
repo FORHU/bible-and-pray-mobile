@@ -1984,6 +1984,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get circleStatPrayersThisWeek => '今週の祈り';
 
   @override
+  String get circleReadingTitle => 'みんなで読む聖書';
+
+  @override
+  String get circleReadingRefresh => '共同通読を更新';
+
+  @override
+  String get circleReadingEmpty => '章はまだ選ばれていません。';
+
+  @override
+  String get circleReadingChoose => '章を選ぶ';
+
+  @override
+  String get circleReadingOpen => '章を読む';
+
+  @override
+  String circleReadingCount(int count) {
+    return 'この章を読んだメンバー：$count人';
+  }
+
+  @override
+  String circleReadingSetBy(String name, String time) {
+    return '選択：$name · $time';
+  }
+
+  @override
+  String get circleReadingReadOnly => 'このサークルの通読箇所は変更できません。';
+
+  @override
+  String get circleReadingInvalid => '有効な翻訳、書、章を選んでください。';
+
+  @override
   String get circleUpdatesRefresh => '更新情報を再読み込み';
 
   @override

@@ -1,5 +1,38 @@
 import '../../../shared/scene.dart';
 
+typedef CircleReadingReference = ({String version, String bookId, int chapter});
+
+class CircleReadingSelection {
+  const CircleReadingSelection({
+    required this.reference,
+    required this.setterId,
+    required this.setterName,
+    required this.setAt,
+    required this.readCount,
+  });
+
+  final CircleReadingReference reference;
+  final String setterId;
+  final String setterName;
+  final DateTime setAt;
+  final int readCount;
+
+  factory CircleReadingSelection.fromApi(Map<String, dynamic> json) {
+    if (json case {
+      'version': final String version, 'bookId': final String book, 'chapter': final int chapter,
+      'setBy': {'userId': final String id, 'displayName': final String name},
+      'setAt': final String timestamp, 'readCount': final int count,
+    }) {
+      final at = DateTime.tryParse(timestamp);
+      if (at != null && version.isNotEmpty && book.isNotEmpty && chapter > 0 && id.isNotEmpty && count >= 0) {
+        return CircleReadingSelection(reference: (version: version, bookId: book, chapter: chapter),
+            setterId: id, setterName: name, setAt: at, readCount: count);
+      }
+    }
+    throw const FormatException('Invalid Circle reading selection.');
+  }
+}
+
 /// One book's collective progress within a Circle's current round: how many of its verses the
 /// circle has voiced, out of its total. Mock data only; a Circle loaded from the API tracks no
 /// per-book progress at all (see [Circle.percent]).

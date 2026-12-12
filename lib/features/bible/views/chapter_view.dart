@@ -291,6 +291,8 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final returnToCircle = GoRouter.maybeOf(context) != null &&
+        GoRouterState.of(context).uri.queryParameters['from'] == 'circle' && context.canPop();
     return PhotoCard(
       scene: chapter.artwork,
       seed: 3 + chapter.number,
@@ -303,8 +305,15 @@ class _Hero extends StatelessWidget {
               CircleIconButton(
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
-                semanticLabel: l10n.bibleBackToBook(chapter.book),
-                onPressed: () => context.go(back),
+                key: const Key('chapter-back'),
+                semanticLabel: returnToCircle ? l10n.genericBack : l10n.bibleBackToBook(chapter.book),
+                onPressed: () {
+                  if (returnToCircle) {
+                    context.pop();
+                  } else {
+                    context.go(back);
+                  }
+                },
               ),
               Flexible(child: Pill(edition)),
             ],

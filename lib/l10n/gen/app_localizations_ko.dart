@@ -1992,6 +1992,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get circleStatPrayersThisWeek => '이번 주 기도';
 
   @override
+  String get circleReadingTitle => '함께 읽는 성경';
+
+  @override
+  String get circleReadingRefresh => '함께 읽는 말씀 새로 고침';
+
+  @override
+  String get circleReadingEmpty => '아직 선택한 장이 없습니다.';
+
+  @override
+  String get circleReadingChoose => '장 선택';
+
+  @override
+  String get circleReadingOpen => '이 장 읽기';
+
+  @override
+  String circleReadingCount(int count) {
+    return '이 장을 읽은 멤버 $count명';
+  }
+
+  @override
+  String circleReadingSetBy(String name, String time) {
+    return '선택한 사람: $name · $time';
+  }
+
+  @override
+  String get circleReadingReadOnly => '이 서클이 함께 읽을 말씀을 변경할 수 없습니다.';
+
+  @override
+  String get circleReadingInvalid => '올바른 번역본, 성경 책과 장을 선택하세요.';
+
+  @override
   String get circleUpdatesRefresh => '활동 새로 고침';
 
   @override

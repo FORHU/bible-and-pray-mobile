@@ -3422,6 +3422,60 @@ abstract class AppLocalizations {
   /// **'prayers this week'**
   String get circleStatPrayersThisWeek;
 
+  /// No description provided for @circleReadingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Bible reading'**
+  String get circleReadingTitle;
+
+  /// No description provided for @circleReadingRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh shared reading'**
+  String get circleReadingRefresh;
+
+  /// No description provided for @circleReadingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapter has been selected yet.'**
+  String get circleReadingEmpty;
+
+  /// No description provided for @circleReadingChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a chapter'**
+  String get circleReadingChoose;
+
+  /// No description provided for @circleReadingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Read chapter'**
+  String get circleReadingOpen;
+
+  /// No description provided for @circleReadingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member has read this chapter} other{{count} members have read this chapter}}'**
+  String circleReadingCount(int count);
+
+  /// No description provided for @circleReadingSetBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected by {name} · {time}'**
+  String circleReadingSetBy(String name, String time);
+
+  /// No description provided for @circleReadingReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot change this circle’s reading selection.'**
+  String get circleReadingReadOnly;
+
+  /// No description provided for @circleReadingInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a valid translation, book, and chapter.'**
+  String get circleReadingInvalid;
+
   /// No description provided for @circleUpdatesRefresh.
   ///
   /// In en, this message translates to:

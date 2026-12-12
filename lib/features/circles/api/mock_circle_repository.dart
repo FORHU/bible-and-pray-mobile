@@ -69,6 +69,33 @@ class MockCircleRepository implements CircleRepository {
     _circles.addAll(_discoverSeed);
   }
 
+  final _selections = <String, CircleReadingSelection>{};
+
+  Circle _readingCircle(String id) {
+    final circle = _find(id);
+    if (!circle.joined || circle.status == CircleStatus.suspended) {
+      throw const NotFound('Circle not found.', 'circle_not_found');
+    }
+    return circle;
+  }
+
+  @override
+  Future<CircleReadingSelection?> fetchReadingSelection(String circleId) => _respond(() {
+    _readingCircle(circleId);
+    return _selections[circleId];
+  });
+
+  @override
+  Future<CircleReadingSelection> setReadingSelection(String circleId, CircleReadingReference reference) => _respond(() {
+    final circle = _readingCircle(circleId);
+    if (circle.status != CircleStatus.active) throw const Conflict('Circle archived.', 'circle_unavailable');
+    if (circle.role != CircleRole.owner && circle.role != CircleRole.admin) {
+      throw const Forbidden('Manager required.', 'circle_forbidden');
+    }
+    return _selections[circleId] = CircleReadingSelection(reference: reference, setterId: 'me',
+        setterName: 'You', setAt: DateTime.now().toUtc(), readCount: 0);
+  });
+
   final Duration latency;
   final List<Circle> _circles = [];
   final Map<String, List<_Invite>> _invites = {};

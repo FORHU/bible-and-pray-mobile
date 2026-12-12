@@ -202,6 +202,11 @@ class CircleStore extends LoadableStore {
     return circle;
   }
 
+  Future<CircleReadingSelection?> fetchReadingSelection(String id) => _repository.fetchReadingSelection(id);
+
+  Future<CircleReadingSelection> setReadingSelection(String id, CircleReadingReference reference) =>
+      _repository.setReadingSelection(id, reference);
+
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) =>
       _repository.fetchBookProgress(circleId);
 
