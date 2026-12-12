@@ -254,6 +254,26 @@ class ApiCircleRepository implements CircleRepository {
   Future<List<CircleMilestone>> fetchRecentMilestones() async => const [];
 
   @override
+  Future<CircleReadingSelection?> fetchReadingSelection(String circleId) async {
+    final data = await _client.get('/v1/circles/$circleId/reading', auth: true, envelope: false);
+    if (data is! Map<String, dynamic> || !data.containsKey('message')) {
+      throw const FormatException('Missing Circle reading response.');
+    }
+    final value = data['message'];
+    return value == null ? null : CircleReadingSelection.fromApi(_map(value));
+  }
+
+  @override
+  Future<CircleReadingSelection> setReadingSelection(String circleId, CircleReadingReference reference) async {
+    final value = await _client.post('/v1/circles/$circleId/reading', auth: true, body: {
+      'version': reference.version, 'bookId': reference.bookId, 'chapter': reference.chapter,
+    });
+    final selection = CircleReadingSelection.fromApi(_map(value));
+    if (selection.reference != reference) throw const FormatException('Unexpected Circle reading confirmation.');
+    return selection;
+  }
+
+  @override
   /// Phase 1 tracks no per-Circle Bible progress at all; the Bible tab simply shows "not tracked
   /// yet" in live mode, the same as the Circle list and detail's overall progress.
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) async => const [];

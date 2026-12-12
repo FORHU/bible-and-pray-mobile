@@ -2097,6 +2097,45 @@ class AppLocalizationsEs extends AppLocalizations {
   String get circleStatPrayersThisWeek => 'oraciones esta semana';
 
   @override
+  String get circleReadingTitle => 'Lectura bíblica compartida';
+
+  @override
+  String get circleReadingRefresh => 'Actualizar la lectura compartida';
+
+  @override
+  String get circleReadingEmpty => 'Aún no se ha elegido un capítulo.';
+
+  @override
+  String get circleReadingChoose => 'Elegir un capítulo';
+
+  @override
+  String get circleReadingOpen => 'Leer capítulo';
+
+  @override
+  String circleReadingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count miembros han leído este capítulo',
+      one: '1 miembro ha leído este capítulo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String circleReadingSetBy(String name, String time) {
+    return 'Selección de $name · $time';
+  }
+
+  @override
+  String get circleReadingReadOnly =>
+      'No puedes cambiar la lectura de este círculo.';
+
+  @override
+  String get circleReadingInvalid =>
+      'Elige una traducción, un libro y un capítulo válidos.';
+
+  @override
   String get circleUpdatesRefresh => 'Actualizar actividad';
 
   @override

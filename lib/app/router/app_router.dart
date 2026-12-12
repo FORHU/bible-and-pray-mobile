@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/views/report_queue_view.dart';
@@ -77,7 +78,9 @@ GoRouter buildRouter(SessionStore session) {
             routes: [
               GoRoute(
                 path: ':id',
-                builder: (context, state) => CircleDetailView(circleId: state.pathParameters['id']!),
+                builder: (context, state) => CircleDetailView(
+                  key: ValueKey(state.pathParameters['id']), circleId: state.pathParameters['id']!,
+                ),
               ),
             ],
           ),

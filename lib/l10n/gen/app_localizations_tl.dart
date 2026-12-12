@@ -2076,6 +2076,39 @@ class AppLocalizationsTl extends AppLocalizations {
   String get circleStatPrayersThisWeek => 'mga panalangin ngayong linggo';
 
   @override
+  String get circleReadingTitle => 'Sabayang pagbabasa ng Bibliya';
+
+  @override
+  String get circleReadingRefresh => 'I-refresh ang sabayang pagbabasa';
+
+  @override
+  String get circleReadingEmpty => 'Wala pang napiling kabanata.';
+
+  @override
+  String get circleReadingChoose => 'Pumili ng kabanata';
+
+  @override
+  String get circleReadingOpen => 'Basahin ang kabanata';
+
+  @override
+  String circleReadingCount(int count) {
+    return 'Bilang ng mga miyembrong nakabasa ng kabanatang ito: $count';
+  }
+
+  @override
+  String circleReadingSetBy(String name, String time) {
+    return 'Pinili ni $name · $time';
+  }
+
+  @override
+  String get circleReadingReadOnly =>
+      'Hindi mo maaaring baguhin ang babasahin ng circle na ito.';
+
+  @override
+  String get circleReadingInvalid =>
+      'Pumili ng wastong salin, aklat, at kabanata.';
+
+  @override
   String get circleUpdatesRefresh => 'I-refresh ang mga update';
 
   @override

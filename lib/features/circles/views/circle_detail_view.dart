@@ -20,6 +20,7 @@ import '../../../shared/people.dart';
 import '../../../shared/relative_time.dart';
 import '../../bible/models/recent_reading.dart';
 import '../api/circle_repository.dart';
+import 'circle_reading_picker.dart';
 import 'circles_view.dart' show circleVisibilityLabel;
 
 /// A Circle's own page, in full: its hero, Invite and Listen, and its Updates, Bible, Prayers and
@@ -56,6 +57,11 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   List<CircleBookProgress> _bookProgress = const [];
   bool _bibleLoading = false;
   bool _bibleFailed = false;
+
+  CircleReadingSelection? _selection;
+  bool _readingBusy = false;
+  Object? _readingError;
+  bool _readingWriteDenied = false;
 
   List<CircleUpdate> _prayerUpdates = const [];
   bool _updatesLoading = false;
@@ -120,7 +126,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
       if (!mounted) return;
       setState(() => _circle = circle);
       _loadMembers();
-      _loadBookProgress();
+      if (services.isMockMode) _loadBookProgress();
       _loadPrayerUpdates();
       _loadPrayerRequests();
     } catch (e) {
@@ -615,7 +621,10 @@ class _CircleDetailViewState extends State<CircleDetailView> {
               Segment(value: CircleDetailTab.members, label: l10n.circleTabMembers),
             ],
             selected: _tab,
-            onChanged: (tab) => setState(() => _tab = tab),
+            onChanged: (tab) {
+              setState(() => _tab = tab);
+              if (tab == CircleDetailTab.bible && !services.isMockMode) _loadSelection();
+            },
           ),
           ..._tabContent(l10n, circle),
         ],
@@ -729,7 +738,121 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     ];
   }
 
+  Future<void> _loadSelection() async {
+    if (_readingBusy) return;
+    setState(() {
+      _readingBusy = true;
+      _readingError = null;
+    });
+    try {
+      final selection = await services.circles.fetchReadingSelection(widget.circleId);
+      if (mounted) setState(() => _selection = selection);
+    } catch (error) {
+      if (mounted) setState(() { _readingError = error; _selection = null; });
+    } finally {
+      if (mounted) setState(() => _readingBusy = false);
+    }
+  }
+
+  bool get _maySetReading => _canManage && _circle?.joined == true &&
+      _circle?.status == CircleStatus.active && !_readingWriteDenied;
+
+  Future<void> _chooseReading() async {
+    if (_readingBusy || !_maySetReading || _readingError != null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _readingBusy = true);
+    CircleReadingReference? attempted;
+    var reconcile = false;
+    try {
+      final reference = await showAppSheet<CircleReadingReference>(context,
+          (_) => CircleReadingPicker(initial: _selection?.reference));
+      if (!mounted || reference == null || reference == _selection?.reference || !_maySetReading) return;
+      attempted = reference;
+      final result = await services.circles.setReadingSelection(widget.circleId, reference);
+      if (!mounted) return;
+      setState(() => _selection = result);
+      _loadPrayerUpdates();
+    } catch (error) {
+      if (!mounted) return;
+      if (error is Forbidden || error is Conflict) _readingWriteDenied = true;
+      services.toasts.show(_readingMessage(l10n, error));
+      // POST appends a selection. Read back after an ambiguous failure before allowing another write.
+      reconcile = true;
+    } finally {
+      if (mounted) {
+        setState(() => _readingBusy = false);
+        if (reconcile) {
+          await _loadSelection();
+          if (mounted && attempted != null && _selection?.reference == attempted) _loadPrayerUpdates();
+        }
+      }
+    }
+  }
+
+  String _readingMessage(AppLocalizations l10n, Object error) => switch (error) {
+    Unauthorized() => l10n.bibleSignInToTrackReading,
+    NotFound() => l10n.circlePrayerPostForbiddenError,
+    Forbidden() || Conflict() => l10n.circleReadingReadOnly,
+    BadRequest() => l10n.circleReadingInvalid,
+    _ => l10n.genericSomethingWentWrongError,
+  };
+
+  Future<void> _openReading(CircleReadingReference reference) async {
+    if (_readingBusy) return;
+    setState(() => _readingBusy = true);
+    try {
+      await services.bible.reading.sync(reference.version);
+      if (!mounted) return;
+      final uri = Uri(pathSegments: ['', 'bible', reference.bookId, '${reference.chapter}'],
+          queryParameters: {'version': reference.version, 'from': 'circle'});
+      await context.push<void>(uri.toString());
+      // A member can return while the reader is still sending their chapter mark.
+      if (mounted) await services.bible.reading.sync(reference.version);
+    } catch (error) {
+      if (mounted) services.toasts.show(_readingMessage(AppLocalizations.of(context), error));
+    } finally {
+      if (mounted) {
+        setState(() => _readingBusy = false);
+        await _loadSelection();
+      }
+    }
+  }
+
+  Widget _sharedReading(AppLocalizations l10n) {
+    final selection = _selection;
+    final reference = selection?.reference;
+    final bible = services.bible;
+    final edition = bible.editions.where((e) => e.id == reference?.version).firstOrNull;
+    final book = bible.version == reference?.version ? bible.bookById(reference!.bookId) : null;
+    return Panel(children: [
+      Row(children: [
+        Expanded(child: Text(l10n.circleReadingTitle, style: AppText.h2)),
+        CircleIconButton(key: const Key('circle-reading-refresh'), icon: Icons.refresh,
+            semanticLabel: l10n.circleReadingRefresh, onPressed: _readingBusy ? null : _loadSelection),
+      ]),
+      if (_readingError case final error?)
+        _TabLoadError(key: const Key('circle-reading-error'), message: _readingMessage(l10n, error),
+            onRetry: _loadSelection, retryLabel: l10n.loadFailedRetry)
+      else ...[
+        if (selection != null && reference != null) ...[
+          Text('${book?.name ?? reference.bookId} ${reference.chapter}', style: AppText.h1),
+          Text(edition?.name ?? reference.version, style: AppText.muted),
+          Text(l10n.circleReadingSetBy(selection.setterName, relativeTime(l10n, selection.setAt)), style: AppText.muted),
+          Text(l10n.circleReadingCount(selection.readCount), style: AppText.h2),
+          AppButton(key: const Key('circle-reading-open'), label: l10n.circleReadingOpen,
+              onPressed: _readingBusy ? null : () => _openReading(reference)),
+        ] else if (!_readingBusy)
+          Text(l10n.circleReadingEmpty, style: AppText.muted),
+        if (_readingBusy) const Center(child: CircularProgressIndicator()),
+        if (_maySetReading)
+          AppButton(key: const Key('circle-reading-set'), label: l10n.circleReadingChoose,
+              variant: AppButtonVariant.white, onPressed: _readingBusy ? null : _chooseReading),
+      ],
+    ]);
+  }
+
   List<Widget> _buildBible(AppLocalizations l10n, Circle circle) {
+    if (!services.isMockMode) return [_sharedReading(l10n)];
     final percent = circle.percent;
     final round = circle.round;
     final finished = circle.timesFinished;

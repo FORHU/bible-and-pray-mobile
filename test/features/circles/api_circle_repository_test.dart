@@ -39,6 +39,41 @@ void main() {
   ApiClient clientFor(Future<http.Response> Function(http.Request) handler) =>
       ApiClient(MockClient(handler), baseUrl: 'https://example.test')..tokens = _Tokens();
 
+  group('shared reading', () {
+    const ref = (version: 'en-asv', bookId: 'john', chapter: 3);
+    final selection = {'version': ref.version, 'bookId': ref.bookId, 'chapter': ref.chapter,
+      'setBy': {'userId': 'u1', 'displayName': 'Maria'}, 'setAt': '2026-06-01T00:00:00Z', 'readCount': 4};
+    test('authenticated GET and POST use the reference and the confirmed participation count', () async {
+      final methods = <String>[];
+      final repo = ApiCircleRepository(clientFor((request) async {
+        methods.add(request.method);
+        expect(request.url.path, '/v1/circles/c1/reading');
+        expect(request.headers['authorization'], 'Bearer demo-token');
+        if (request.method == 'POST') {
+          expect(jsonDecode(request.body), {'version': 'en-asv', 'bookId': 'john', 'chapter': 3});
+        }
+        return http.Response(jsonEncode({'message': methods.length == 1 ? null : selection}),
+            request.method == 'POST' ? 201 : 200);
+      }));
+      expect(await repo.fetchReadingSelection('c1'), isNull);
+      final saved = await repo.setReadingSelection('c1', ref);
+      expect(saved.reference, ref);
+      expect((saved.setterId, saved.setterName, saved.setAt, saved.readCount), ('u1', 'Maria', DateTime.utc(2026, 6), 4));
+      expect((await repo.fetchReadingSelection('c1'))!.readCount, 4);
+      expect(methods, ['GET', 'POST', 'GET']);
+    });
+
+    test('malformed data cannot become an empty selection or a confirmed write', () async {
+      for (final body in [{}, {'message': {...selection, 'readCount': -1}}]) {
+        final repo = ApiCircleRepository(clientFor((_) async => http.Response(jsonEncode(body), 200)));
+        await expectLater(repo.fetchReadingSelection('c1'), throwsFormatException);
+      }
+      final repo = ApiCircleRepository(clientFor((_) async => http.Response(jsonEncode({'message':
+          {...selection, 'chapter': 4}}), 201)));
+      await expectLater(repo.setReadingSelection('c1', ref), throwsFormatException);
+    });
+  });
+
   test('updates forward authentication and page bounds and preserve wire order', () async {
     final kinds = ['reading_changed', 'future_kind', 'prayer_request_answered', 'prayer_answered', 'prayer_asked'];
     final repo = ApiCircleRepository(clientFor((req) async {

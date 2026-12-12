@@ -799,9 +799,13 @@ void main() {
       bool hasNextPage = false,
       Future<http.Response> Function(http.Request)? updates,
       bool startOnUpdates = false,
+      String role = 'member',
+      String status = 'active',
+      Future<http.Response> Function(http.Request)? reading,
     }) async {
-      const circle = {'id': 'c2', 'name': 'Tuesday Bible Study', 'visibility': 'private', 'joined': true, 'role': 'member'};
+      final circle = {'id': 'c2', 'name': 'Tuesday Bible Study', 'visibility': 'private', 'joined': true, 'role': role, 'status': status};
       final client = ApiClient(MockClient((req) async {
+        if (req.url.path == '/v1/circles/c2/reading' && reading != null) return reading(req);
         if (req.method == 'POST') return action(req);
         if (req.url.path == '/v1/circles/c2/updates') {
           if (updates != null) return updates(req);
@@ -848,6 +852,116 @@ void main() {
         http.Response(jsonEncode({'message': {
           'items': items, 'page': page, 'pageSize': size, 'total': total ?? items.length,
         }}), 200);
+
+    http.Response selection({Map<String, dynamic>? reference, int count = 4}) =>
+        http.Response(jsonEncode({'message': {
+          ...?reference, if (reference == null) ...{'version': 'en-asv', 'bookId': 'john', 'chapter': 3},
+          'setBy': {'userId': 'u1', 'displayName': 'Maria'}, 'setAt': '2026-06-01T00:00:00Z', 'readCount': count,
+        }}), 200);
+
+    testWidgets('member retries reading load, opens the chapter and refreshes participation on return', (tester) async {
+      final pending = Completer<http.Response>();
+      var reads = 0;
+      await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true,
+        reading: (_) async {
+          if (++reads == 1) return pending.future;
+          return selection(count: reads == 2 ? 4 : 5);
+        });
+      await tapText(tester, 'Bible');
+      expect(find.text('Shared Bible reading'), findsOneWidget);
+      expect(find.text('No chapter has been selected yet.'), findsNothing);
+      pending.complete(http.Response('{}', 503));
+      await settle(tester);
+      await tapText(tester, 'Try again');
+      expect(find.text('4 members have read this chapter'), findsOneWidget);
+      expect(find.byKey(const Key('circle-reading-set')), findsNothing);
+      await tapKey(tester, 'circle-reading-open');
+      expect(find.byKey(const Key('mark-read')), findsOneWidget);
+      await tapKey(tester, 'mark-read');
+      await tapKey(tester, 'chapter-back');
+      expect(find.text('5 members have read this chapter'), findsOneWidget);
+      expect(reads, 3);
+    });
+
+    testWidgets('admin saves once and shows only the returned selection and Updates', (tester) async {
+      final pending = Completer<http.Response>();
+      var posts = 0;
+      var updates = 0;
+      late Map<String, dynamic> reference;
+      await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true, role: 'admin',
+        updates: (_) async { updates++; return feed([]); },
+        reading: (req) async {
+          if (req.method == 'GET') return http.Response('{"message":null}', 200);
+          posts++;
+          reference = jsonDecode(req.body) as Map<String, dynamic>;
+          return pending.future;
+        });
+      await tapText(tester, 'Bible');
+      expect(find.text('No chapter has been selected yet.'), findsOneWidget);
+      await tapKey(tester, 'circle-reading-set');
+      final save = find.byKey(const Key('reading-confirm'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.tap(save, warnIfMissed: false);
+      await settle(tester);
+      expect(posts, 1);
+      expect(find.textContaining('have read this chapter'), findsNothing);
+      pending.complete(selection(reference: reference, count: 7));
+      await settle(tester);
+      expect(find.text('7 members have read this chapter'), findsOneWidget);
+      expect(updates, 2);
+    });
+
+    testWidgets('an archived owner can read and refresh but cannot change the selection', (tester) async {
+      var reads = 0;
+      await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true,
+        role: 'owner', status: 'archived', reading: (_) async {
+          if (++reads == 1) return selection();
+          return http.Response('{"code":"circle_not_found"}', 404);
+        });
+      await tapText(tester, 'Bible');
+      expect(find.byKey(const Key('circle-reading-open')), findsOneWidget);
+      expect(find.byKey(const Key('circle-reading-set')), findsNothing);
+      await tapKey(tester, 'circle-reading-refresh');
+      expect(find.byKey(const Key('circle-reading-error')), findsOneWidget);
+      expect(find.byKey(const Key('circle-reading-open')), findsNothing);
+    });
+
+    for (final (status, code) in [(400, 'circle_reading_invalid_reference'), (403, 'circle_forbidden'), (409, 'circle_unavailable')]) {
+      testWidgets('a rejected selection ($status) leaves the confirmed reading unchanged', (tester) async {
+        var posts = 0;
+        await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true, role: 'admin',
+          reading: (req) async {
+            if (req.method == 'GET') return http.Response('{"message":null}', 200);
+            posts++;
+            return http.Response(jsonEncode({'code': code, 'message': 'Rejected'}), status);
+          });
+        await tapText(tester, 'Bible');
+        await tapKey(tester, 'circle-reading-set');
+        await tapKey(tester, 'reading-confirm');
+        expect(posts, 1);
+        expect(find.text('No chapter has been selected yet.'), findsOneWidget);
+        expect(find.byKey(const Key('circle-reading-open')), findsNothing);
+        expect(find.byKey(const Key('circle-reading-set')), status == 400 ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('a lost write confirmation is reconciled without replaying the append', (tester) async {
+      Map<String, dynamic>? saved;
+      var writes = 0;
+      await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true, role: 'owner',
+        reading: (req) async {
+          if (req.method == 'GET') return saved == null ? http.Response('{"message":null}', 200) : selection(reference: saved);
+          writes++;
+          saved = jsonDecode(req.body) as Map<String, dynamic>;
+          throw http.ClientException('Response lost');
+        });
+      await tapText(tester, 'Bible');
+      await tapKey(tester, 'circle-reading-set');
+      await tapKey(tester, 'reading-confirm');
+      expect(find.text('4 members have read this chapter'), findsOneWidget);
+      expect(writes, 1);
+    });
 
     testWidgets('Updates shows loading, retry and empty, then refreshes all four kinds', (tester) async {
       final pending = Completer<http.Response>();
@@ -1200,7 +1314,7 @@ void main() {
 
   group('mock versus live mode', () {
     testWidgets(
-      'a live Circle can have an empty Updates tab and untracked Bible progress',
+      'a live Circle can have empty Updates and no shared chapter',
       (tester) async {
         await startApp(tester, using: _liveLikeServices());
         await tapKey(tester, 'nav-circles');
@@ -1210,9 +1324,9 @@ void main() {
         expect(find.text('No activity yet in this circle.'), findsOneWidget);
         expect(find.text('3×'), findsNothing, reason: 'progress is not tracked for a live Circle');
 
-        // Bible: not tracked.
+        // No shared chapter has been selected.
         await tapText(tester, 'Bible');
-        expect(find.text('Circle Bible progress is not tracked yet.'), findsOneWidget);
+        expect(find.text('No chapter has been selected yet.'), findsOneWidget);
 
         // Prayers: the board is live now, so "Ask for prayer" is offered here too. This
         // repository serves an empty page, so the tab reads as empty rather than failing.

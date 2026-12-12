@@ -182,6 +182,9 @@ abstract interface class CircleRepository {
   /// feed. Mock data only for now; the live API returns none (see [CircleMilestone]).
   Future<List<CircleMilestone>> fetchRecentMilestones();
 
+  Future<CircleReadingSelection?> fetchReadingSelection(String circleId);
+  Future<CircleReadingSelection> setReadingSelection(String circleId, CircleReadingReference reference);
+
   /// Every book's collective progress in the Circle's current round, in canon order. Empty when
   /// progress is not tracked (always empty for a Circle loaded from the API; see [Circle.percent]).
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId);
