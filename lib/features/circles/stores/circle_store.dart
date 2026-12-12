@@ -221,10 +221,10 @@ class CircleStore extends LoadableStore {
   /// [CircleRepository.supportsPrayerActions].
   bool get supportsPrayerActions => _repository.supportsPrayerActions;
 
-  Future<void> prayFor({required String circleId, required String requestId}) =>
+  Future<CirclePrayResult> prayFor({required String circleId, required String requestId}) =>
       _repository.prayFor(circleId: circleId, requestId: requestId);
 
-  Future<void> toggleSaved({required String circleId, required String requestId}) =>
+  Future<bool> toggleSaved({required String circleId, required String requestId}) =>
       _repository.toggleSaved(circleId: circleId, requestId: requestId);
 
   Future<void> removeMember({required String circleId, required String userId}) =>

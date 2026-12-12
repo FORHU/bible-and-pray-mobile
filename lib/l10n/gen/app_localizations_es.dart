@@ -1970,6 +1970,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo quitar a este miembro. Revisa tu conexión e inténtalo de nuevo.';
 
   @override
+  String get circlePrayerSignInError =>
+      'Vuelve a iniciar sesión para actualizar esta petición de oración.';
+
+  @override
+  String get circlePrayerAccessError =>
+      'Ya no puedes acceder a esta petición de oración.';
+
+  @override
   String get circlePrayerPostFailedError =>
       'No se pudo publicar tu petición. Revisa tu conexión e inténtalo de nuevo.';
 

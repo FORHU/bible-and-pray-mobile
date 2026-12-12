@@ -319,18 +319,26 @@ class ApiCircleRepository implements CircleRepository {
   }
 
   @override
-  bool get supportsPrayerActions => false;
+  bool get supportsPrayerActions => true;
 
   @override
-  /// Not wired to `POST /v1/circles/:id/prayers/:requestId/pray` yet (a later milestone), which is
-  /// what [supportsPrayerActions] reports so the Prayers tab withholds the control.
-  Future<void> prayFor({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Praying for a Circle request is not wired up yet.');
+  Future<CirclePrayResult> prayFor({required String circleId, required String requestId}) async {
+    final result = _map(await _client.post('/v1/circles/$circleId/prayers/$requestId/pray', auth: true));
+    final count = result['prayedCount'];
+    final prayed = result['prayedByMe'];
+    if (count is! int || count < 0 || prayed is! bool || !prayed) {
+      throw const FormatException('Invalid Circle prayer confirmation.');
+    }
+    return (prayedCount: count, prayedByMe: prayed);
+  }
 
   @override
-  /// Not wired to `POST /v1/circles/:id/prayers/:requestId/save` yet; see [prayFor].
-  Future<void> toggleSaved({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Saving a Circle request is not wired up yet.');
+  Future<bool> toggleSaved({required String circleId, required String requestId}) async {
+    final result = _map(await _client.post('/v1/circles/$circleId/prayers/$requestId/save', auth: true));
+    final saved = result['savedByMe'];
+    if (saved is! bool) throw const FormatException('Invalid Circle bookmark confirmation.');
+    return saved;
+  }
 
   @override
   Future<void> removeMember({required String circleId, required String userId}) async {

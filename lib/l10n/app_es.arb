@@ -524,6 +524,8 @@
   "circleRemoveAlreadyGoneError": "{name} ya no es miembro de este círculo.",
   "@circleRemoveAlreadyGoneError": {"placeholders": {"name": {"type": "String"}}},
   "circleRemoveFailedError": "No se pudo quitar a este miembro. Revisa tu conexión e inténtalo de nuevo.",
+  "circlePrayerSignInError": "Vuelve a iniciar sesión para actualizar esta petición de oración.",
+  "circlePrayerAccessError": "Ya no puedes acceder a esta petición de oración.",
   "circlePrayerPostFailedError": "No se pudo publicar tu petición. Revisa tu conexión e inténtalo de nuevo.",
   "circlePrayerPostForbiddenError": "Ya no eres miembro de este círculo.",
   "circleUnavailableError": "Este círculo está archivado, así que su muro de oración es solo de lectura.",

@@ -3188,6 +3188,18 @@ abstract class AppLocalizations {
   /// **'Could not remove this member. Check your connection and try again.'**
   String get circleRemoveFailedError;
 
+  /// No description provided for @circlePrayerSignInError.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again to update this prayer request.'**
+  String get circlePrayerSignInError;
+
+  /// No description provided for @circlePrayerAccessError.
+  ///
+  /// In en, this message translates to:
+  /// **'You can no longer access this prayer request.'**
+  String get circlePrayerAccessError;
+
   /// No description provided for @circlePrayerPostFailedError.
   ///
   /// In en, this message translates to:

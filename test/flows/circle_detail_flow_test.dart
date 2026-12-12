@@ -1,3 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:biblenprayer/app/api/api_client.dart';
+import 'package:biblenprayer/features/circles/api/api_circle_repository.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
@@ -68,22 +75,9 @@ class _LiveLikeCircleRepository extends MockCircleRepository {
     int pageSize = 20,
   }) async => const CirclePrayerPage.empty();
 
-  // Pray and Save are not wired up live, so this reports what `ApiCircleRepository` reports and
-  // throws the same way. Without this the double would inherit the example board's own working
-  // pray/save and quietly stop standing in for the live API.
+  // This double also exercises boards whose repository only supports reading and posting.
   @override
   bool get supportsPrayerActions => false;
-
-  @override
-  Future<void> prayFor({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Praying for a Circle request is not wired up yet.');
-
-  @override
-  Future<void> toggleSaved({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Saving a Circle request is not wired up yet.');
-
-  // Neither removeMember nor postPrayerRequest is overridden: both are live endpoints now, so
-  // this repository behaves the way the API does.
 }
 
 /// A live-shape Circle whose prayer board actually has rows, paginated the way
@@ -108,8 +102,7 @@ class _PrayerBoardCircleRepository extends _LiveLikeCircleRepository {
   Object? postError;
   final Duration postDelay;
 
-  /// What the server says about whether you have already prayed for these. Real state on a live
-  /// board even though this build cannot change it.
+  /// Whether the viewer has already prayed for the seeded requests.
   final bool prayedByMe;
 
   /// The board as it stands, newest first. Each row keeps the `createdAt` it was given, so the
@@ -807,6 +800,109 @@ void main() {
     });
   });
 
+  group('authenticated Circle prayer actions', () {
+    Future<void> openBoard(
+      WidgetTester tester,
+      Future<http.Response> Function(http.Request) action, {
+      bool mine = false,
+    }) async {
+      const circle = {'id': 'c2', 'name': 'Tuesday Bible Study', 'visibility': 'private', 'joined': true, 'role': 'member'};
+      final client = ApiClient(MockClient((req) async {
+        if (req.method == 'POST') return action(req);
+        final message = switch (req.url.path) {
+          '/v1/circles/c2' => circle,
+          '/v1/circles/c2/members' => {'items': [], 'page': 1, 'pageSize': 20, 'hasMore': false},
+          '/v1/circles/c2/prayers' => {
+            'items': [{
+              'id': 'r1', 'circleId': 'c2', 'title': 'A safe trip home', 'authorName': 'Maria Santos',
+              'createdAt': '2026-06-01T12:00:00Z', 'mine': mine, 'prayedCount': 3,
+            }], 'page': 1, 'pageSize': 20, 'total': 1,
+          },
+          '/v1/circles' => {'items': [circle], 'page': 1, 'pageSize': 20, 'total': 1},
+          _ => throw StateError('Unexpected GET ${req.url}'),
+        };
+        return http.Response(jsonEncode({'message': message}), 200);
+      }), baseUrl: 'https://example.test');
+      await startApp(tester, using: _liveLikeServices(circles: ApiCircleRepository(client)));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Prayers');
+    }
+
+    testWidgets('double taps send one POST per action and apply the server state', (tester) async {
+      var pending = Completer<http.Response>();
+      final paths = <String>[];
+      await openBoard(tester, (req) {
+        paths.add(req.url.path);
+        return pending.future;
+      });
+      Future<void> doubleTap(Finder control, String result) async {
+        await tester.ensureVisible(control);
+        await tester.tap(control);
+        await tester.tap(control);
+        await tester.pump();
+        pending.complete(http.Response('{"message":$result}', 200));
+        await settle(tester);
+        pending = Completer<http.Response>();
+      }
+      await doubleTap(find.text('Pray'), '{"prayedByMe":true,"prayedCount":42}');
+      expect(find.text('You prayed'), findsOneWidget);
+      // An initial false confirms an unchanged bookmark even after tapping an empty star.
+      await doubleTap(find.byIcon(Icons.star_border), '{"savedByMe":false}');
+      await doubleTap(find.byIcon(Icons.star_border), '{"savedByMe":true}');
+      await doubleTap(find.byIcon(Icons.star), '{"savedByMe":false}');
+      expect(find.byIcon(Icons.star_border), findsOneWidget);
+      expect(paths, ['/v1/circles/c2/prayers/r1/pray', ...List.filled(3, '/v1/circles/c2/prayers/r1/save')]);
+    });
+
+    testWidgets('own requests offer Save only', (tester) async {
+      await openBoard(tester, (_) async => http.Response('{"message":{"savedByMe":true}}', 200), mine: true);
+      expect(find.text('Pray'), findsNothing);
+      await tester.ensureVisible(find.byIcon(Icons.star_border));
+      await tester.tap(find.byIcon(Icons.star_border));
+      await settle(tester);
+      expect(find.byIcon(Icons.star), findsOneWidget);
+    });
+
+    testWidgets('an own-request 403 corrects the row and explains the restriction', (tester) async {
+      await openBoard(tester, (_) async => http.Response('{"code":"circle_prayer_own_request","message":"Own request."}', 403));
+      await tapText(tester, 'Pray');
+      expect(find.text("You can't pray for your own request. Share it and others will."), findsOneWidget);
+      expect(find.text('Pray'), findsNothing);
+      expect(find.text('You prayed'), findsNothing);
+      expect(find.byIcon(Icons.star_border), findsOneWidget);
+    });
+
+    for (final (status, message) in [
+      (401, 'Sign in again to update this prayer request.'),
+      (403, 'You can no longer access this prayer request.'),
+      (404, 'You can no longer access this prayer request.'),
+      (500, 'Could not update this request. Try again.'),
+      (0, 'Could not update this request. Try again.'),
+    ]) {
+      testWidgets('Save recovers after error $status', (tester) async {
+        var calls = 0;
+        await openBoard(tester, (_) async {
+          if (++calls == 1) {
+            if (status == 0) throw http.ClientException('Offline');
+            return http.Response('{"message":"Unavailable"}', status);
+          }
+          return http.Response('{"message":{"savedByMe":true}}', 200);
+        });
+        final star = find.byIcon(Icons.star_border);
+        await tester.ensureVisible(star);
+        await tester.tap(star);
+        await settle(tester);
+        expect(find.text(message), findsOneWidget);
+        expect(star, findsOneWidget);
+        await tester.tap(star);
+        await settle(tester);
+        expect(calls, 2);
+        expect(find.byIcon(Icons.star), findsOneWidget);
+      });
+    }
+  });
+
   group('prayer-board controls, live versus mock', () {
     Future<void> openPrayers(WidgetTester tester, {Services? using}) async {
       await startApp(tester, using: using);
@@ -838,7 +934,7 @@ void main() {
       expect(find.byIcon(Icons.star), findsOneWidget, reason: 'and so does saving');
     });
 
-    testWidgets('live mode withholds Pray and Save, which would throw', (tester) async {
+    testWidgets('a repository without action support withholds Pray and Save', (tester) async {
       final circles = _PrayerBoardCircleRepository(board: const ['A safe trip home']);
       await openPrayers(tester, using: _liveLikeServices(circles: circles));
 
@@ -875,7 +971,7 @@ void main() {
       expect(
         find.byKey(const Key('circle-prayer-filter-not-prayed')),
         findsNothing,
-        reason: 'it exists to drive Pray, which is withheld',
+        reason: 'a live Circle request has no daily round',
       );
       // Newest and Saved survive: both are meaningful over live data.
       expect(find.byKey(const Key('circle-prayer-sort-newest')), findsOneWidget);

@@ -252,6 +252,7 @@ class CirclePrayerRequest {
     int? prayedCount,
     bool? prayedByMe,
     bool? savedByMe,
+    bool? mine,
     DateTime? answeredAt,
     CirclePrayerStatus? status,
   }) => CirclePrayerRequest(
@@ -269,7 +270,7 @@ class CirclePrayerRequest {
     prayedCount: prayedCount ?? this.prayedCount,
     prayedByMe: prayedByMe ?? this.prayedByMe,
     savedByMe: savedByMe ?? this.savedByMe,
-    mine: mine,
+    mine: mine ?? this.mine,
     answeredAt: answeredAt ?? this.answeredAt,
     status: status ?? this.status,
   );

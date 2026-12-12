@@ -38,6 +38,8 @@ enum CircleDetailTab { updates, bible, prayers, members }
 
 enum CirclePrayerTab { wall, forMe, history }
 
+enum _PrayerAction { pray, save }
+
 enum _PrayerSort { newest, endingSoon }
 
 class _CircleDetailViewState extends State<CircleDetailView> {
@@ -65,6 +67,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   bool _prayersLoading = false;
   bool _prayersFailed = false;
   bool _posting = false;
+  final _pendingPrayerActions = <String>{};
   int _prayersPage = 1;
   int _prayersTotal = 0;
 
@@ -210,10 +213,9 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   bool get _updatesHasMore => _prayerUpdates.length < _updatesTotal;
   bool get _prayersHasMore => _prayerRequests.length < _prayersTotal;
 
-  /// Whether Pray and Save do anything here. False against the live API until those endpoints are
-  /// wired up, so the Prayers tab withholds both controls rather than offering a tap that throws.
-  /// Asked of the repository, not of mock mode: see [CircleRepository.supportsPrayerActions].
   bool get _canPrayAndSave => services.circles.supportsPrayerActions;
+
+  bool get _hasPrayerRounds => _canPrayAndSave && _prayerRequests.any((r) => r.day != null);
 
   /// Whether anything on this board has an expiry to sort by. A Circle request loaded from the
   /// API never does, so "Ending soon" would order a list of ties — it is withheld instead.
@@ -484,30 +486,47 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     }
   }
 
-  Future<void> _prayFor(CirclePrayerRequest request) async {
-    final circle = _circle;
-    if (circle == null || request.prayedByMe) return;
-    await services.circles.prayFor(circleId: circle.id, requestId: request.id);
-    if (!mounted) return;
-    setState(() {
-      _prayerRequests = [
-        for (final r in _prayerRequests)
-          if (r.id == request.id) r.copyWith(prayedByMe: true, prayedCount: r.prayedCount + 1) else r,
-      ];
-    });
-  }
+  bool _isOwnRequest(CirclePrayerRequest request) =>
+      request.mine || request.authorId == services.session.user.id;
 
-  Future<void> _toggleSaved(CirclePrayerRequest request) async {
-    final circle = _circle;
-    if (circle == null) return;
-    await services.circles.toggleSaved(circleId: circle.id, requestId: request.id);
-    if (!mounted) return;
-    setState(() {
-      _prayerRequests = [
-        for (final r in _prayerRequests)
-          if (r.id == request.id) r.copyWith(savedByMe: !r.savedByMe) else r,
-      ];
-    });
+  Future<void> _actOnPrayer(CirclePrayerRequest request, _PrayerAction action) async {
+    if (!_canPrayAndSave || _pendingPrayerActions.contains(request.id)) return;
+    if (action == _PrayerAction.pray && (request.prayedByMe || _isOwnRequest(request))) return;
+    final l10n = AppLocalizations.of(context);
+    final store = services.circles;
+    setState(() => _pendingPrayerActions.add(request.id));
+    try {
+      final CirclePrayerRequest updated;
+      if (action == _PrayerAction.pray) {
+        final result = await store.prayFor(circleId: request.circleId, requestId: request.id);
+        updated = request.copyWith(prayedCount: result.prayedCount, prayedByMe: result.prayedByMe);
+      } else {
+        final saved = await store.toggleSaved(circleId: request.circleId, requestId: request.id);
+        updated = request.copyWith(savedByMe: saved);
+      }
+      if (!mounted) return;
+      setState(() => _prayerRequests = [
+        for (final row in _prayerRequests) row.id == request.id ? updated : row,
+      ]);
+    } catch (error) {
+      if (!mounted) return;
+      if (error is Forbidden && error.code == 'circle_prayer_own_request') {
+        setState(() => _prayerRequests = [
+          for (final row in _prayerRequests) row.id == request.id ? row.copyWith(mine: true) : row,
+        ]);
+        services.toasts.show(l10n.cannotPrayOwnRequestNote);
+      } else {
+        services.toasts.show(switch (error) {
+          Unauthorized() => l10n.circlePrayerSignInError,
+          NotFound(code: 'circle_not_found') => l10n.circlePrayerPostForbiddenError,
+          NotFound() || Forbidden() => l10n.circlePrayerAccessError,
+          Conflict(code: 'circle_unavailable') => l10n.circleUnavailableError,
+          _ => l10n.requestUpdateFailedToast,
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _pendingPrayerActions.remove(request.id));
+    }
   }
 
   @override
@@ -731,13 +750,12 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     var visible = _prayerRequests.where((r) => query.isEmpty || r.title.toLowerCase().contains(query)).toList();
     visible = switch (_prayerTab) {
       CirclePrayerTab.wall => visible.where((r) => r.status == CirclePrayerStatus.open).toList(),
-      CirclePrayerTab.forMe => visible.where((r) => r.mine || r.authorName == 'You').toList(),
+      CirclePrayerTab.forMe => visible.where(_isOwnRequest).toList(),
       CirclePrayerTab.history => visible.where((r) => r.status == CirclePrayerStatus.answered).toList(),
     };
     if (_onlySaved) visible = visible.where((r) => r.savedByMe).toList();
-    // Same for "Not prayed today": it exists to pick out what you still have to pray for, so it
-    // goes with the Pray button rather than outliving it as a filter nothing can clear.
-    if (_onlyNotPrayedToday && _canPrayAndSave) {
+    // The daily filter only applies to boards with prayer rounds.
+    if (_onlyNotPrayedToday && _hasPrayerRounds) {
       visible = visible.where((r) => !r.prayedByMe).toList();
     }
     // Falls back to newest whenever "Ending soon" is not on offer, so a selection made on one
@@ -814,7 +832,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
               selected: _onlySaved,
               onTap: () => setState(() => _onlySaved = !_onlySaved),
             ),
-            if (_canPrayAndSave)
+            if (_hasPrayerRounds)
               _FilterChip(
                 key: const Key('circle-prayer-filter-not-prayed'),
                 label: l10n.circlePrayerFilterNotPrayedToday,
@@ -843,8 +861,11 @@ class _CircleDetailViewState extends State<CircleDetailView> {
           _CirclePrayerCard(
             l10n: l10n,
             request: request,
-            onPray: _canPrayAndSave ? () => _prayFor(request) : null,
-            onToggleSaved: _canPrayAndSave ? () => _toggleSaved(request) : null,
+            busy: _pendingPrayerActions.contains(request.id),
+            onPray: _canPrayAndSave && !_isOwnRequest(request)
+                ? () => _actOnPrayer(request, _PrayerAction.pray)
+                : null,
+            onToggleSaved: _canPrayAndSave ? () => _actOnPrayer(request, _PrayerAction.save) : null,
           ),
         if (_prayersHasMore)
           AppButton(
@@ -1162,14 +1183,18 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _CirclePrayerCard extends StatelessWidget {
-  const _CirclePrayerCard({required this.l10n, required this.request, required this.onPray, required this.onToggleSaved});
+  const _CirclePrayerCard({
+    required this.l10n,
+    required this.request,
+    required this.busy,
+    required this.onPray,
+    required this.onToggleSaved,
+  });
 
   final AppLocalizations l10n;
   final CirclePrayerRequest request;
 
-  /// Null where the repository cannot pray or save (the live API, until those endpoints are wired
-  /// up). The card then drops both controls rather than offering a tap that would throw; see
-  /// [CircleRepository.supportsPrayerActions].
+  final bool busy;
   final VoidCallback? onPray;
   final VoidCallback? onToggleSaved;
 
@@ -1222,23 +1247,23 @@ class _CirclePrayerCard extends StatelessWidget {
         // cannot act on it here.
         if (onPray != null || onToggleSaved != null)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (request.prayedByMe)
                 StatusTag(l10n.requestYouPrayedTag, positive: true)
-              else
+              else if (onPray != null)
                 AppButton(
                   label: l10n.requestPrayButton,
                   icon: LucideIcons.mic,
                   small: true,
-                  onPressed: onPray,
+                  onPressed: busy ? null : onPray,
                 ),
+              const Spacer(),
               if (onToggleSaved != null)
                 CircleIconButton(
                   icon: request.savedByMe ? Icons.star : Icons.star_border,
                   iconColor: request.savedByMe ? AppColors.star : AppColors.muted,
-                  semanticLabel: l10n.circlePrayerFilterSaved,
-                  onPressed: onToggleSaved,
+                  semanticLabel: request.savedByMe ? l10n.requestRemoveFromSaved : l10n.requestSaveRequest,
+                  onPressed: busy ? null : onToggleSaved,
                   size: 36,
                   iconSize: 18,
                 ),
