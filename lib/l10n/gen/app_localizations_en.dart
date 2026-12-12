@@ -1959,6 +1959,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign in again to update this prayer request.';
 
   @override
+  String get circlePrayerMarkAnswered => 'Mark answered';
+
+  @override
+  String get circlePrayerNotAuthorError =>
+      'Only the author can mark this request answered.';
+
+  @override
   String get circlePrayerAccessError =>
       'You can no longer access this prayer request.';
 

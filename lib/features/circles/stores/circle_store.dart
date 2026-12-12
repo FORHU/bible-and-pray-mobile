@@ -227,6 +227,9 @@ class CircleStore extends LoadableStore {
   Future<bool> toggleSaved({required String circleId, required String requestId}) =>
       _repository.toggleSaved(circleId: circleId, requestId: requestId);
 
+  Future<CirclePrayerRequest> markAnswered({required String circleId, required String requestId}) =>
+      _repository.markAnswered(circleId: circleId, requestId: requestId);
+
   Future<void> removeMember({required String circleId, required String userId}) =>
       _repository.removeMember(circleId: circleId, userId: userId);
 

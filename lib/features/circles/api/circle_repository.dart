@@ -220,7 +220,7 @@ abstract interface class CircleRepository {
   /// and [NotFound] (`circle_not_found`) when you are not an active member.
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title});
 
-  /// Whether the board offers both Pray and Save.
+  /// Whether the board supports actions on individual prayer requests.
   bool get supportsPrayerActions;
 
   /// Records a prayer for another member's request and returns its confirmed state.
@@ -228,6 +228,9 @@ abstract interface class CircleRepository {
 
   /// Toggles the bookmark and returns the confirmed saved state.
   Future<bool> toggleSaved({required String circleId, required String requestId});
+
+  /// Returns the confirmed request. Only the author may answer it; repeat calls are idempotent.
+  Future<CirclePrayerRequest> markAnswered({required String circleId, required String requestId});
 
   /// Removes an active member from the Circle. Owner/admin only, and the owner can never be
   /// removed by anyone. Backed by `DELETE /v1/circles/:id/members/:userId`.

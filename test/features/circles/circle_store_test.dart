@@ -1,3 +1,4 @@
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
 import 'package:biblenprayer/features/circles/stores/circle_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,29 @@ void main() {
         expect(current.prayedCount, row.prayedCount + 1);
         expect(current.prayedByMe, isTrue);
       }
+    });
+
+    test('the mock store answers an own request once and keeps its first timestamp', () async {
+      final store = CircleStore(_RecordingCircleRepository());
+      final mine = await store.postPrayerRequest(circleId: 'c1', title: 'An exam');
+      await store.toggleSaved(circleId: 'c1', requestId: mine.id);
+      final first = await store.markAnswered(circleId: 'c1', requestId: mine.id);
+      final repeated = await store.markAnswered(circleId: 'c1', requestId: mine.id);
+      final stored = (await store.fetchPrayerRequests('c1')).items.singleWhere((r) => r.id == mine.id);
+      expect(first.answeredAt, isNotNull);
+      expect(repeated.answeredAt, first.answeredAt);
+      expect(stored.answeredAt, first.answeredAt);
+      expect(stored.status, CirclePrayerStatus.answered);
+      expect(stored.savedByMe, isTrue);
+    });
+
+    test('the mock store refuses non-authors and unknown requests', () async {
+      final store = CircleStore(_RecordingCircleRepository());
+      final other = (await store.fetchPrayerRequests('c1')).items.first;
+      await expectLater(store.markAnswered(circleId: 'c1', requestId: other.id),
+          throwsA(isA<Forbidden>().having((e) => e.code, 'code', 'circle_prayer_not_author')));
+      await expectLater(store.markAnswered(circleId: 'c1', requestId: 'missing'), throwsA(isA<NotFound>()));
+      expect((await store.fetchPrayerRequests('c1')).items.first.status, CirclePrayerStatus.open);
     });
 
     test('a refresh reads page one and returns the whole page', () async {

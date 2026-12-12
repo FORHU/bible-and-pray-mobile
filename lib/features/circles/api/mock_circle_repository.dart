@@ -529,6 +529,16 @@ class MockCircleRepository implements CircleRepository {
   });
 
   @override
+  Future<CirclePrayerRequest> markAnswered({required String circleId, required String requestId}) =>
+      _respond(() => _updateRequest(circleId, requestId, (request) {
+        if (!request.mine) {
+          throw const Forbidden('Only the author can mark this request answered.', 'circle_prayer_not_author');
+        }
+        if (request.status == CirclePrayerStatus.answered) return request;
+        return request.copyWith(status: CirclePrayerStatus.answered, answeredAt: DateTime.now().toUtc());
+      }));
+
+  @override
   Future<void> removeMember({required String circleId, required String userId}) => _respond(() {
     final index = _indexOf(circleId);
     if (index == -1)

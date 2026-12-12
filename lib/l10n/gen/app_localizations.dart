@@ -3194,6 +3194,18 @@ abstract class AppLocalizations {
   /// **'Sign in again to update this prayer request.'**
   String get circlePrayerSignInError;
 
+  /// No description provided for @circlePrayerMarkAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark answered'**
+  String get circlePrayerMarkAnswered;
+
+  /// No description provided for @circlePrayerNotAuthorError.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the author can mark this request answered.'**
+  String get circlePrayerNotAuthorError;
+
   /// No description provided for @circlePrayerAccessError.
   ///
   /// In en, this message translates to:

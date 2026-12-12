@@ -304,6 +304,51 @@ void main() {
     'mine': mine,
   };
 
+  group('markAnswered', () {
+    final timestamp = '2026-01-02T00:00:00Z';
+    final answered = prayerJson(status: 'answered', answeredAt: timestamp, mine: true);
+
+    test('authenticated repeats return the same complete answered request', () async {
+      final calls = <http.Request>[];
+      final repo = ApiCircleRepository(clientFor((request) async {
+        calls.add(request);
+        return http.Response(jsonEncode({'message': answered}), 200);
+      }));
+      for (var i = 0; i < 2; i++) {
+        final row = await repo.markAnswered(circleId: 'c1', requestId: 'p1');
+        expect(row.id, 'p1');
+        expect(row.circleId, 'c1');
+        expect(row.title, 'A safe trip home');
+        expect(row.authorId, 'u7');
+        expect(row.authorName, 'Maria Santos');
+        expect(row.mine, isTrue);
+        expect(row.createdAt, DateTime.utc(2026));
+        expect(row.status, CirclePrayerStatus.answered);
+        expect(row.answeredAt, DateTime.parse(timestamp));
+        expect(row.prayedCount, 4);
+        expect(row.prayedByMe, isTrue);
+        expect(row.savedByMe, isFalse);
+      }
+      expect(calls, hasLength(2));
+      for (final call in calls) {
+        expect(call.method, 'POST');
+        expect(call.url.path, '/v1/circles/c1/prayers/p1/answer');
+        expect(call.headers['authorization'], 'Bearer demo-token');
+        expect(call.body, isEmpty);
+      }
+    });
+
+    test('rejects an unconfirmed transition or a different request', () async {
+      for (final change in [
+        {'status': 'open'}, {'answeredAt': null}, {'id': 'other'}, {'circleId': 'other'}, {'savedByMe': null},
+      ]) {
+        final repo = ApiCircleRepository(clientFor((_) async =>
+            http.Response(jsonEncode({'message': {...answered, ...change}}), 200)));
+        await expectLater(repo.markAnswered(circleId: 'c1', requestId: 'p1'), throwsFormatException);
+      }
+    });
+  });
+
   group('fetchPrayerRequests', () {
     test('sends page and pageSize, and parses the page', () async {
       final calls = <http.Request>[];
