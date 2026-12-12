@@ -341,6 +341,26 @@ class ApiCircleRepository implements CircleRepository {
   }
 
   @override
+  Future<CirclePrayerRequest> markAnswered({required String circleId, required String requestId}) async {
+    final response = await _client.post(
+      '/v1/circles/$circleId/prayers/$requestId/answer',
+      auth: true,
+    );
+    final json = _map(response);
+    // The list parser has defaults for older rows. A write must confirm the fields it replaces.
+    if (json['authorId'] is! String || json['authorName'] is! String ||
+        json['prayedCount'] is! int || json['prayedByMe'] is! bool || json['savedByMe'] is! bool) {
+      throw const FormatException('Incomplete Circle answer confirmation.');
+    }
+    final request = CirclePrayerRequest.fromApi(json);
+    if (request.id != requestId || request.circleId != circleId ||
+        request.status != CirclePrayerStatus.answered || request.answeredAt == null || !request.mine) {
+      throw const FormatException('Invalid Circle answer confirmation.');
+    }
+    return request;
+  }
+
+  @override
   Future<void> removeMember({required String circleId, required String userId}) async {
     final response = _map(
       await _client.delete('/v1/circles/$circleId/members/$userId', auth: true),

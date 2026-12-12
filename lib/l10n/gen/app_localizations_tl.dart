@@ -1953,6 +1953,13 @@ class AppLocalizationsTl extends AppLocalizations {
       'Mag-sign in muli para i-update ang kahilingang ito ng panalangin.';
 
   @override
+  String get circlePrayerMarkAnswered => 'Markahang nasagot';
+
+  @override
+  String get circlePrayerNotAuthorError =>
+      'Ang may-akda lamang ang maaaring magmarka sa kahilingang ito bilang nasagot.';
+
+  @override
   String get circlePrayerAccessError =>
       'Hindi mo na maa-access ang kahilingang ito ng panalangin.';
 

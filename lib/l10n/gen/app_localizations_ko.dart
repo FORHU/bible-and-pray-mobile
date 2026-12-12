@@ -1873,6 +1873,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get circlePrayerSignInError => '이 기도 요청을 업데이트하려면 다시 로그인하세요.';
 
   @override
+  String get circlePrayerMarkAnswered => '응답된 기도로 표시';
+
+  @override
+  String get circlePrayerNotAuthorError => '작성자만 이 기도를 응답된 기도로 표시할 수 있습니다.';
+
+  @override
   String get circlePrayerAccessError => '이 기도 요청에 더 이상 접근할 수 없습니다.';
 
   @override

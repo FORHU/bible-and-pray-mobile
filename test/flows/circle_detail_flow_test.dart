@@ -805,6 +805,7 @@ void main() {
       WidgetTester tester,
       Future<http.Response> Function(http.Request) action, {
       bool mine = false,
+      bool hasNextPage = false,
     }) async {
       const circle = {'id': 'c2', 'name': 'Tuesday Bible Study', 'visibility': 'private', 'joined': true, 'role': 'member'};
       final client = ApiClient(MockClient((req) async {
@@ -814,9 +815,12 @@ void main() {
           '/v1/circles/c2/members' => {'items': [], 'page': 1, 'pageSize': 20, 'hasMore': false},
           '/v1/circles/c2/prayers' => {
             'items': [{
-              'id': 'r1', 'circleId': 'c2', 'title': 'A safe trip home', 'authorName': 'Maria Santos',
+              'id': req.url.queryParameters['page'] == '2' ? 'r2' : 'r1',
+              'circleId': 'c2',
+              'title': req.url.queryParameters['page'] == '2' ? 'Next request' : 'A safe trip home',
+              'authorName': 'Maria Santos',
               'createdAt': '2026-06-01T12:00:00Z', 'mine': mine, 'prayedCount': 3,
-            }], 'page': 1, 'pageSize': 20, 'total': 1,
+            }], 'page': int.parse(req.url.queryParameters['page']!), 'pageSize': hasNextPage ? 1 : 20, 'total': hasNextPage ? 2 : 1,
           },
           '/v1/circles' => {'items': [circle], 'page': 1, 'pageSize': 20, 'total': 1},
           _ => throw StateError('Unexpected GET ${req.url}'),
@@ -827,6 +831,84 @@ void main() {
       await tapKey(tester, 'nav-circles');
       await tapKey(tester, 'circle-c2');
       await tapText(tester, 'Prayers');
+    }
+
+    http.Response answerConfirmation() => http.Response(jsonEncode({
+      'message': {
+        'id': 'r1', 'circleId': 'c2', 'title': 'A safe return', 'authorId': 'u7',
+        'authorName': 'Maria Santos', 'createdAt': '2026-06-01T12:00:00Z',
+        'status': 'answered', 'answeredAt': '2026-06-02T12:00:00Z', 'mine': true,
+        'prayedCount': 9, 'prayedByMe': false, 'savedByMe': true,
+      },
+    }), 200);
+
+    testWidgets('answer waits for confirmation, blocks repeat taps, and updates History', (tester) async {
+      final response = Completer<http.Response>();
+      final paths = <String>[];
+      await openBoard(tester, (req) {
+        paths.add(req.url.path);
+        return response.future;
+      }, mine: true);
+      final button = find.text('Mark answered');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(paths, ['/v1/circles/c2/prayers/r1/answer']);
+      expect(find.text('A safe trip home'), findsOneWidget);
+      expect(find.text('God answered'), findsNothing);
+      response.complete(answerConfirmation());
+      await settle(tester);
+      expect(find.text('A safe trip home'), findsNothing);
+      await tapText(tester, 'History');
+      expect(find.text('A safe return'), findsOneWidget);
+      expect(find.text('God answered'), findsOneWidget);
+      expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(button, findsNothing);
+      await tapText(tester, 'For me');
+      expect(find.text('A safe return'), findsOneWidget);
+      expect(button, findsNothing);
+    });
+
+    testWidgets('answering the last visible Wall request keeps the next page accessible', (tester) async {
+      await openBoard(tester, (_) async => answerConfirmation(), mine: true, hasNextPage: true);
+      await tapText(tester, 'Mark answered');
+      await tapKey(tester, 'circle-prayers-load-more');
+      expect(find.text('Next request'), findsOneWidget);
+    });
+
+    testWidgets('an author denial removes the action and keeps the row open', (tester) async {
+      await openBoard(tester, (_) async => http.Response(
+        '{"message":"Forbidden","code":"circle_prayer_not_author"}', 403,
+      ), mine: true);
+      await tapText(tester, 'Mark answered');
+      expect(find.text('Only the author can mark this request answered.'), findsOneWidget);
+      expect(find.text('A safe trip home'), findsOneWidget);
+      expect(find.text('Mark answered'), findsNothing);
+      expect(find.text('God answered'), findsNothing);
+    });
+
+    for (final (status, message) in [
+      (401, 'Sign in again to update this prayer request.'),
+      (404, 'You can no longer access this prayer request.'),
+      (500, 'Could not update this request. Try again.'),
+      (0, 'Could not update this request. Try again.'),
+    ]) {
+      testWidgets('answer failure $status keeps the request open for retry', (tester) async {
+        var calls = 0;
+        await openBoard(tester, (_) async {
+          if (++calls > 1) return answerConfirmation();
+          if (status == 0) throw http.ClientException('Offline');
+          return http.Response('{"message":"Unavailable"}', status);
+        }, mine: true);
+        await tapText(tester, 'Mark answered');
+        expect(find.text(message), findsOneWidget);
+        expect(find.text('A safe trip home'), findsOneWidget);
+        await tapText(tester, 'Mark answered');
+        expect(calls, 2);
+        await tapText(tester, 'History');
+        expect(find.text('God answered'), findsOneWidget);
+      });
     }
 
     testWidgets('double taps send one POST per action and apply the server state', (tester) async {
@@ -845,6 +927,7 @@ void main() {
         await settle(tester);
         pending = Completer<http.Response>();
       }
+      expect(find.text('Mark answered'), findsNothing);
       await doubleTap(find.text('Pray'), '{"prayedByMe":true,"prayedCount":42}');
       expect(find.text('You prayed'), findsOneWidget);
       // An initial false confirms an unchanged bookmark even after tapping an empty star.
@@ -855,9 +938,10 @@ void main() {
       expect(paths, ['/v1/circles/c2/prayers/r1/pray', ...List.filled(3, '/v1/circles/c2/prayers/r1/save')]);
     });
 
-    testWidgets('own requests offer Save only', (tester) async {
+    testWidgets('own requests offer Save and Mark answered', (tester) async {
       await openBoard(tester, (_) async => http.Response('{"message":{"savedByMe":true}}', 200), mine: true);
       expect(find.text('Pray'), findsNothing);
+      expect(find.text('Mark answered'), findsOneWidget);
       await tester.ensureVisible(find.byIcon(Icons.star_border));
       await tester.tap(find.byIcon(Icons.star_border));
       await settle(tester);

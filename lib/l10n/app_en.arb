@@ -751,6 +751,8 @@
   "@circleRemoveAlreadyGoneError": {"placeholders": {"name": {"type": "String"}}},
   "circleRemoveFailedError": "Could not remove this member. Check your connection and try again.",
   "circlePrayerSignInError": "Sign in again to update this prayer request.",
+  "circlePrayerMarkAnswered": "Mark answered",
+  "circlePrayerNotAuthorError": "Only the author can mark this request answered.",
   "circlePrayerAccessError": "You can no longer access this prayer request.",
   "circlePrayerPostFailedError": "Could not post your request. Check your connection and try again.",
   "circlePrayerPostForbiddenError": "You are no longer a member of this circle.",

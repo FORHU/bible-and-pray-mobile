@@ -1865,6 +1865,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get circlePrayerSignInError => 'この祈りのリクエストを更新するには、もう一度ログインしてください。';
 
   @override
+  String get circlePrayerMarkAnswered => '応えられた祈りにする';
+
+  @override
+  String get circlePrayerNotAuthorError => 'この祈りを「応えられた祈り」にできるのは投稿者だけです。';
+
+  @override
   String get circlePrayerAccessError => 'この祈りのリクエストにはアクセスできなくなりました。';
 
   @override

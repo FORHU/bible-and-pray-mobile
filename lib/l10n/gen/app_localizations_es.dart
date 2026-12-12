@@ -1974,6 +1974,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Vuelve a iniciar sesión para actualizar esta petición de oración.';
 
   @override
+  String get circlePrayerMarkAnswered => 'Marcar como respondida';
+
+  @override
+  String get circlePrayerNotAuthorError =>
+      'Solo el autor puede marcar esta petición como respondida.';
+
+  @override
   String get circlePrayerAccessError =>
       'Ya no puedes acceder a esta petición de oración.';
 
