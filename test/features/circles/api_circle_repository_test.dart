@@ -39,6 +39,38 @@ void main() {
   ApiClient clientFor(Future<http.Response> Function(http.Request) handler) =>
       ApiClient(MockClient(handler), baseUrl: 'https://example.test')..tokens = _Tokens();
 
+  test('Pray, Save and Unsave return the authenticated server confirmations', () async {
+    final calls = <http.Request>[];
+    final responses = [
+      {'prayedCount': 31, 'prayedByMe': true},
+      {'savedByMe': true},
+      {'savedByMe': false},
+    ];
+    final repo = ApiCircleRepository(clientFor((request) async {
+      calls.add(request);
+      return http.Response(jsonEncode({'message': responses.removeAt(0)}), 200);
+    }));
+    expect(repo.supportsPrayerActions, isTrue);
+    expect(await repo.prayFor(circleId: 'c1', requestId: 'r2'), (prayedCount: 31, prayedByMe: true));
+    expect(await repo.toggleSaved(circleId: 'c1', requestId: 'r2'), isTrue);
+    expect(await repo.toggleSaved(circleId: 'c1', requestId: 'r2'), isFalse);
+    expect(calls.map((r) => r.url.path), [
+      '/v1/circles/c1/prayers/r2/pray',
+      '/v1/circles/c1/prayers/r2/save',
+      '/v1/circles/c1/prayers/r2/save',
+    ]);
+    for (final call in calls) {
+      expect(call.method, 'POST');
+      expect(call.headers['authorization'], 'Bearer demo-token');
+    }
+  });
+
+  test('malformed action responses fail without inventing state', () async {
+    final repo = ApiCircleRepository(clientFor((_) async => http.Response('{"message":{}}', 200)));
+    await expectLater(repo.prayFor(circleId: 'c1', requestId: 'r2'), throwsFormatException);
+    await expectLater(repo.toggleSaved(circleId: 'c1', requestId: 'r2'), throwsFormatException);
+  });
+
   test('fetchMyCircles requests the right page and parses the list', () async {
     final calls = <http.Request>[];
     final client = clientFor((request) async {

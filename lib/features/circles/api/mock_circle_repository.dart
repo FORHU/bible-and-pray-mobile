@@ -486,6 +486,7 @@ class MockCircleRepository implements CircleRepository {
           id: 'mock-circle-prayer-${_nextPrayerRequestId++}',
           circleId: circleId,
           authorName: 'You',
+          mine: true,
           place: '',
           title: title,
           createdAt: DateTime.now(),
@@ -500,22 +501,31 @@ class MockCircleRepository implements CircleRepository {
   @override
   bool get supportsPrayerActions => true;
 
-  @override
-  Future<void> prayFor({required String circleId, required String requestId}) => _respond(() {
+  CirclePrayerRequest _updateRequest(
+    String circleId,
+    String requestId,
+    CirclePrayerRequest Function(CirclePrayerRequest) update,
+  ) {
     final list = _prayerRequests[circleId];
-    if (list == null) return;
-    final index = list.indexWhere((r) => r.id == requestId);
-    if (index == -1 || list[index].prayedByMe) return;
-    list[index] = list[index].copyWith(prayedByMe: true, prayedCount: list[index].prayedCount + 1);
+    final index = list?.indexWhere((r) => r.id == requestId) ?? -1;
+    if (list == null || index < 0) {
+      throw const NotFound('Prayer request not found.', 'circle_prayer_request_not_found');
+    }
+    return list[index] = update(list[index]);
+  }
+
+  @override
+  Future<CirclePrayResult> prayFor({required String circleId, required String requestId}) => _respond(() {
+    final row = _updateRequest(circleId, requestId, (r) {
+      if (r.mine) throw const Forbidden('You cannot pray for your own request.', 'circle_prayer_own_request');
+      return r.prayedByMe ? r : r.copyWith(prayedByMe: true, prayedCount: r.prayedCount + 1);
+    });
+    return (prayedCount: row.prayedCount, prayedByMe: row.prayedByMe);
   });
 
   @override
-  Future<void> toggleSaved({required String circleId, required String requestId}) => _respond(() {
-    final list = _prayerRequests[circleId];
-    if (list == null) return;
-    final index = list.indexWhere((r) => r.id == requestId);
-    if (index == -1) return;
-    list[index] = list[index].copyWith(savedByMe: !list[index].savedByMe);
+  Future<bool> toggleSaved({required String circleId, required String requestId}) => _respond(() {
+    return _updateRequest(circleId, requestId, (r) => r.copyWith(savedByMe: !r.savedByMe)).savedByMe;
   });
 
   @override

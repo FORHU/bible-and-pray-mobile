@@ -1870,6 +1870,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '구성원을 제거할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
 
   @override
+  String get circlePrayerSignInError => '이 기도 요청을 업데이트하려면 다시 로그인하세요.';
+
+  @override
+  String get circlePrayerAccessError => '이 기도 요청에 더 이상 접근할 수 없습니다.';
+
+  @override
   String get circlePrayerPostFailedError =>
       '요청을 게시할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
 

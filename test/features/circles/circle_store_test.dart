@@ -32,6 +32,23 @@ class _RecordingCircleRepository extends MockCircleRepository {
 
 void main() {
   group('CircleStore and the prayer board', () {
+    test('mock store returns persisted Pray, Save and Unsave results', () async {
+      final store = CircleStore(_RecordingCircleRepository());
+      final row = (await store.fetchPrayerRequests('c1')).items.first;
+      expect(store.supportsPrayerActions, isTrue);
+      for (var i = 0; i < 2; i++) {
+        expect(await store.prayFor(circleId: 'c1', requestId: row.id),
+            (prayedByMe: true, prayedCount: row.prayedCount + 1));
+      }
+      for (final saved in [true, false]) {
+        expect(await store.toggleSaved(circleId: 'c1', requestId: row.id), saved);
+        final current = (await store.fetchPrayerRequests('c1')).items.first;
+        expect(current.savedByMe, saved);
+        expect(current.prayedCount, row.prayedCount + 1);
+        expect(current.prayedByMe, isTrue);
+      }
+    });
+
     test('a refresh reads page one and returns the whole page', () async {
       final repo = _RecordingCircleRepository();
       final store = CircleStore(repo);

@@ -524,6 +524,8 @@
   "circleRemoveAlreadyGoneError": "Hindi na miyembro si {name} ng circle na ito.",
   "@circleRemoveAlreadyGoneError": {"placeholders": {"name": {"type": "String"}}},
   "circleRemoveFailedError": "Hindi matanggal ang miyembrong ito. Tingnan ang koneksyon mo at subukan ulit.",
+  "circlePrayerSignInError": "Mag-sign in muli para i-update ang kahilingang ito ng panalangin.",
+  "circlePrayerAccessError": "Hindi mo na maa-access ang kahilingang ito ng panalangin.",
   "circlePrayerPostFailedError": "Hindi ma-post ang request mo. Tingnan ang koneksyon mo at subukan ulit.",
   "circlePrayerPostForbiddenError": "Hindi na kayo miyembro ng circle na ito.",
   "circleUnavailableError": "Naka-archive ang circle na ito, kaya read-only ang prayer board nito.",

@@ -1949,6 +1949,14 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hindi matanggal ang miyembrong ito. Tingnan ang koneksyon mo at subukan ulit.';
 
   @override
+  String get circlePrayerSignInError =>
+      'Mag-sign in muli para i-update ang kahilingang ito ng panalangin.';
+
+  @override
+  String get circlePrayerAccessError =>
+      'Hindi mo na maa-access ang kahilingang ito ng panalangin.';
+
+  @override
   String get circlePrayerPostFailedError =>
       'Hindi ma-post ang request mo. Tingnan ang koneksyon mo at subukan ulit.';
 

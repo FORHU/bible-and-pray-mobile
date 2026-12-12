@@ -1862,6 +1862,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'このメンバーを削除できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get circlePrayerSignInError => 'この祈りのリクエストを更新するには、もう一度ログインしてください。';
+
+  @override
+  String get circlePrayerAccessError => 'この祈りのリクエストにはアクセスできなくなりました。';
+
+  @override
   String get circlePrayerPostFailedError =>
       'リクエストを投稿できませんでした。接続を確認して、もう一度お試しください。';
 

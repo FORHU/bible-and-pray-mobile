@@ -524,6 +524,8 @@
   "circleRemoveAlreadyGoneError": "{name}さんはこのサークルのメンバーではありません。",
   "@circleRemoveAlreadyGoneError": {"placeholders": {"name": {"type": "String"}}},
   "circleRemoveFailedError": "このメンバーを削除できませんでした。接続を確認して、もう一度お試しください。",
+  "circlePrayerSignInError": "この祈りのリクエストを更新するには、もう一度ログインしてください。",
+  "circlePrayerAccessError": "この祈りのリクエストにはアクセスできなくなりました。",
   "circlePrayerPostFailedError": "リクエストを投稿できませんでした。接続を確認して、もう一度お試しください。",
   "circlePrayerPostForbiddenError": "このサークルのメンバーではなくなりました。",
   "circleUnavailableError": "このサークルはアーカイブされているため、祈りのボードは閲覧のみです。",

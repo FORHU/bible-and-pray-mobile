@@ -4,6 +4,8 @@ import '../models/circle_experience.dart';
 export '../models/circle.dart';
 export '../models/circle_experience.dart';
 
+typedef CirclePrayResult = ({int prayedCount, bool prayedByMe});
+
 /// One page of Circles, as `GET /v1/circles` and `GET /v1/circles/discover` return it.
 class CirclePage {
   const CirclePage({
@@ -218,21 +220,14 @@ abstract interface class CircleRepository {
   /// and [NotFound] (`circle_not_found`) when you are not an active member.
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title});
 
-  /// Whether [prayFor] and [toggleSaved] actually do anything here.
-  ///
-  /// False for the live API until those endpoints are wired up, and a caller must not offer Pray
-  /// or Save where it is false — the methods throw. Asked of the repository rather than inferred
-  /// from mock mode, so wiring the endpoints up is the only change needed to bring the controls
-  /// back, and so a caller cannot get the answer wrong by guessing from the wrong signal.
+  /// Whether the board offers both Pray and Save.
   bool get supportsPrayerActions;
 
-  /// Marks one of the Circle's own requests as prayed for by you. Throws where
-  /// [supportsPrayerActions] is false.
-  Future<void> prayFor({required String circleId, required String requestId});
+  /// Records a prayer for another member's request and returns its confirmed state.
+  Future<CirclePrayResult> prayFor({required String circleId, required String requestId});
 
-  /// Toggles whether you have saved one of the Circle's own requests. Throws where
-  /// [supportsPrayerActions] is false; see [prayFor].
-  Future<void> toggleSaved({required String circleId, required String requestId});
+  /// Toggles the bookmark and returns the confirmed saved state.
+  Future<bool> toggleSaved({required String circleId, required String requestId});
 
   /// Removes an active member from the Circle. Owner/admin only, and the owner can never be
   /// removed by anyone. Backed by `DELETE /v1/circles/:id/members/:userId`.

@@ -1955,6 +1955,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not remove this member. Check your connection and try again.';
 
   @override
+  String get circlePrayerSignInError =>
+      'Sign in again to update this prayer request.';
+
+  @override
+  String get circlePrayerAccessError =>
+      'You can no longer access this prayer request.';
+
+  @override
   String get circlePrayerPostFailedError =>
       'Could not post your request. Check your connection and try again.';
 
