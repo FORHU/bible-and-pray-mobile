@@ -30,16 +30,7 @@ import 'helpers.dart';
 /// Updates/Bible/Prayers/Members tabs. `circles_flow_test.dart` keeps covering Create, Discover,
 /// join-by-code, settings and Leave; this file covers what is new in the redesign.
 ///
-/// [_LiveLikeCircleRepository] mirrors what `ApiCircleRepository` actually answers today (see
-/// `CircleRepository`'s own class note): no per-Circle progress, and an empty activity feed until
-/// that milestone wires it up. Member removal and the prayer board are *not* stubbed out —
-/// `DELETE /circles/:id/members/:userId`, `GET /circles/:id/prayers` and `POST` to the same path
-/// are all live, so a live-shape Circle offers Remove and "Ask for prayer" on the same terms a
-/// mock one does. It serves an empty board by default; [_PrayerBoardCircleRepository] is the one
-/// that serves rows. `fetchDetail` is overridden the same way `Circle.fromApi` leaves a live
-/// Circle: no member ids, no progress. What this proves is that the gating still standing
-/// (Updates and Bible reading as empty/not-tracked) comes from those empty responses, not from any
-/// live-mode special case in the view.
+/// A live-shaped Circle with an empty activity feed and prayer board, and no tracked Bible progress.
 class _LiveLikeCircleRepository extends MockCircleRepository {
   _LiveLikeCircleRepository() : super(latency: Duration.zero);
 
@@ -806,10 +797,16 @@ void main() {
       Future<http.Response> Function(http.Request) action, {
       bool mine = false,
       bool hasNextPage = false,
+      Future<http.Response> Function(http.Request)? updates,
+      bool startOnUpdates = false,
     }) async {
       const circle = {'id': 'c2', 'name': 'Tuesday Bible Study', 'visibility': 'private', 'joined': true, 'role': 'member'};
       final client = ApiClient(MockClient((req) async {
         if (req.method == 'POST') return action(req);
+        if (req.url.path == '/v1/circles/c2/updates') {
+          if (updates != null) return updates(req);
+          return http.Response('{"message":{"items":[],"page":1,"pageSize":20,"total":0}}', 200);
+        }
         final message = switch (req.url.path) {
           '/v1/circles/c2' => circle,
           '/v1/circles/c2/members' => {'items': [], 'page': 1, 'pageSize': 20, 'hasMore': false},
@@ -830,7 +827,7 @@ void main() {
       await startApp(tester, using: _liveLikeServices(circles: ApiCircleRepository(client)));
       await tapKey(tester, 'nav-circles');
       await tapKey(tester, 'circle-c2');
-      await tapText(tester, 'Prayers');
+      if (!startOnUpdates) await tapText(tester, 'Prayers');
     }
 
     http.Response answerConfirmation() => http.Response(jsonEncode({
@@ -841,6 +838,95 @@ void main() {
         'prayedCount': 9, 'prayedByMe': false, 'savedByMe': true,
       },
     }), 200);
+
+    Map<String, dynamic> activity(String id, String kind, String message) => {
+      'id': id, 'kind': kind, 'message': message, 'actorName': 'Maria', 'actorId': 'u1',
+      'circleId': 'c2', 'requestId': null, 'createdAt': '2026-06-01T12:00:00Z',
+    };
+
+    http.Response feed(List<Map<String, dynamic>> items, {int page = 1, int size = 20, int? total}) =>
+        http.Response(jsonEncode({'message': {
+          'items': items, 'page': page, 'pageSize': size, 'total': total ?? items.length,
+        }}), 200);
+
+    testWidgets('Updates shows loading, retry and empty, then refreshes all four kinds', (tester) async {
+      final pending = Completer<http.Response>();
+      var calls = 0;
+      await openBoard(tester, (_) async => answerConfirmation(), startOnUpdates: true, updates: (_) async {
+        switch (++calls) {
+          case 1: return pending.future;
+          case 2: return feed([]);
+          default: return feed([
+            activity('4', 'reading_changed', 'John 3'), activity('3', 'prayer_request_answered', 'My exam'),
+            activity('2', 'prayer_answered', "Ben's request"), activity('1', 'prayer_asked', 'Recovery'),
+          ]);
+        }
+      });
+      expect(find.byKey(const Key('circle-updates-loading')), findsOneWidget);
+      pending.complete(http.Response('{}', 503));
+      await settle(tester);
+      expect(find.byKey(const Key('circle-updates-error')), findsOneWidget);
+      await tapText(tester, 'Try again');
+      expect(find.text('No activity yet in this circle.'), findsOneWidget);
+      await tapKey(tester, 'circle-updates-refresh');
+      for (final text in ['Maria set the circle’s reading to John 3', 'Maria marked “My exam” answered',
+        "Maria prayed for Ben's request", 'Maria asked for prayer: “Recovery”']) {
+        expect(find.text(text), findsOneWidget);
+      }
+    });
+
+    testWidgets('Updates retries the failed page, deduplicates overlaps and replaces on refresh', (tester) async {
+      final pages = <int>[];
+      final last = activity('old', 'prayer_asked', 'Older');
+      final shared = activity('shared', 'prayer_asked', 'Overlap');
+      await openBoard(tester, (_) async => answerConfirmation(), startOnUpdates: true, updates: (req) async {
+        final page = int.parse(req.url.queryParameters['page']!);
+        pages.add(page);
+        if (pages.length == 2) return http.Response('{}', 500);
+        if (pages.length == 4) return feed([shared, shared]);
+        if (page == 2) return feed([shared, last], page: 2, size: 2, total: 4);
+        return feed([activity('new', 'future_kind', ''), shared], size: 2, total: 4);
+      });
+      await tapKey(tester, 'circle-updates-load-more');
+      expect(find.textContaining('Overlap'), findsOneWidget);
+      await tapText(tester, 'Try again');
+      expect(find.textContaining('Overlap'), findsOneWidget);
+      expect(find.textContaining('Older'), findsOneWidget);
+      expect(find.byKey(const Key('circle-updates-load-more')), findsNothing);
+      await tapKey(tester, 'circle-updates-refresh');
+      expect(find.textContaining('Overlap'), findsOneWidget);
+      expect(find.textContaining('Older'), findsNothing);
+      expect(pages, [1, 2, 2, 1]);
+    });
+
+    testWidgets('Updates clears cached activity when membership is lost and retries page one', (tester) async {
+      final pages = <int>[];
+      await openBoard(tester, (_) async => answerConfirmation(), startOnUpdates: true, updates: (req) async {
+        pages.add(int.parse(req.url.queryParameters['page']!));
+        if (pages.length == 2) return http.Response('{"code":"circle_not_found"}', 404);
+        if (pages.length == 3) return feed([]);
+        return feed([activity('a', 'prayer_asked', 'Recovery')], size: 1, total: 2);
+      });
+      await tapKey(tester, 'circle-updates-load-more');
+      expect(find.textContaining('Recovery'), findsNothing);
+      await tapText(tester, 'Try again');
+      expect(find.text('No activity yet in this circle.'), findsOneWidget);
+      expect(pages, [1, 2, 1]);
+    });
+
+    testWidgets('confirmed answer refreshes Updates and supersedes an older pending page', (tester) async {
+      final older = Completer<http.Response>();
+      var reads = 0;
+      await openBoard(tester, (_) async => answerConfirmation(), mine: true, updates: (_) async {
+        if (++reads == 1) return older.future;
+        return feed([activity('a', 'prayer_request_answered', 'A safe return')]);
+      });
+      await tapText(tester, 'Mark answered');
+      older.complete(feed([]));
+      await tapText(tester, 'Updates');
+      expect(find.text('Maria marked “A safe return” answered'), findsOneWidget);
+      expect(reads, 2);
+    });
 
     testWidgets('answer waits for confirmation, blocks repeat taps, and updates History', (tester) async {
       final response = Completer<http.Response>();
@@ -1114,14 +1200,13 @@ void main() {
 
   group('mock versus live mode', () {
     testWidgets(
-      'Updates and Bible progress stay mock-mode only; removal and the prayer board do not',
+      'a live Circle can have an empty Updates tab and untracked Bible progress',
       (tester) async {
         await startApp(tester, using: _liveLikeServices());
         await tapKey(tester, 'nav-circles');
         await tapKey(tester, 'circle-c2'); // the viewer is still admin here.
 
-        // Updates: nothing to show (no activity feed, and a live Circle has no member ids to
-        // filter the voiced-verse feed by).
+        // This Circle has no activity.
         expect(find.text('No activity yet in this circle.'), findsOneWidget);
         expect(find.text('3×'), findsNothing, reason: 'progress is not tracked for a live Circle');
 

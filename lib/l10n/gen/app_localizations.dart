@@ -3422,6 +3422,12 @@ abstract class AppLocalizations {
   /// **'prayers this week'**
   String get circleStatPrayersThisWeek;
 
+  /// No description provided for @circleUpdatesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh updates'**
+  String get circleUpdatesRefresh;
+
   /// No description provided for @circleUpdatesHeader.
   ///
   /// In en, this message translates to:

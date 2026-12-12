@@ -39,6 +39,39 @@ void main() {
   ApiClient clientFor(Future<http.Response> Function(http.Request) handler) =>
       ApiClient(MockClient(handler), baseUrl: 'https://example.test')..tokens = _Tokens();
 
+  test('updates forward authentication and page bounds and preserve wire order', () async {
+    final kinds = ['reading_changed', 'future_kind', 'prayer_request_answered', 'prayer_answered', 'prayer_asked'];
+    final repo = ApiCircleRepository(clientFor((req) async {
+      expect(req.method, 'GET');
+      expect(req.headers['authorization'], 'Bearer demo-token');
+      expect(req.url.path, '/v1/circles/c1/updates');
+      expect(req.url.queryParameters, {'page': '2', 'pageSize': '5'});
+      return http.Response(jsonEncode({'message': {
+        'items': [for (final kind in kinds) {
+          'id': kind, 'kind': kind, 'actorId': 'u1', 'actorName': 'Maria', 'circleId': 'c1',
+          'createdAt': '2026-06-01T00:00:00Z', 'requestId': null, 'message': 'John 3',
+        }],
+        'page': 2, 'pageSize': 5, 'total': 17,
+      }}), 200);
+    }));
+    final page = await repo.fetchPrayerUpdates('c1', page: 2, pageSize: 5);
+    expect((page.page, page.pageSize, page.total), (2, 5, 17));
+    expect(page.items.map((u) => u.kind), [
+      CircleUpdateKind.readingChanged, CircleUpdateKind.prayerRequestAnswered,
+      CircleUpdateKind.prayerAnswered, CircleUpdateKind.prayerAsked,
+    ]);
+    final row = page.items.first;
+    expect((row.id, row.circleId, row.actorId, row.personName, row.message, row.requestId, row.occurredAt),
+        ('reading_changed', 'c1', 'u1', 'Maria', 'John 3', null, DateTime.utc(2026, 6)));
+  });
+
+  test('updates reject invalid page metadata', () async {
+    final repo = ApiCircleRepository(clientFor((_) async => http.Response(
+      '{"message":{"items":[],"pageSize":0,"page":1,"total":5}}', 200,
+    )));
+    await expectLater(repo.fetchPrayerUpdates('c1'), throwsFormatException);
+  });
+
   test('Pray, Save and Unsave return the authenticated server confirmations', () async {
     final calls = <http.Request>[];
     final responses = [

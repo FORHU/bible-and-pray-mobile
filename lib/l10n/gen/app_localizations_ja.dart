@@ -1984,6 +1984,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get circleStatPrayersThisWeek => '今週の祈り';
 
   @override
+  String get circleUpdatesRefresh => '更新情報を再読み込み';
+
+  @override
   String get circleUpdatesHeader => '最新情報';
 
   @override

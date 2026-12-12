@@ -188,9 +188,8 @@ abstract interface class CircleRepository {
 
   /// One page of the Circle's own activity feed for its Updates tab, newest first.
   ///
-  /// Verse-readings are not part of this: they come from [BibleStore.recentReadings], filtered to
-  /// this Circle's members. Backed by `GET /v1/circles/:id/updates`, which paginates; the live
-  /// implementation still answers with an empty page until that milestone lands.
+  /// Backed by `GET /v1/circles/:id/updates` for active members. The mock Updates tab also
+  /// shows example verse-readings from the Circle's members.
   Future<CircleUpdatePage> fetchPrayerUpdates(
     String circleId, {
     int page = 1,

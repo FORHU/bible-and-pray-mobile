@@ -564,6 +564,7 @@
   "circleStatRoundLabel": "ronda {round}",
   "@circleStatRoundLabel": {"placeholders": {"round": {"type": "int"}}},
   "circleStatPrayersThisWeek": "oraciones esta semana",
+  "circleUpdatesRefresh": "Actualizar actividad",
   "circleUpdatesHeader": "Lo último",
   "circleUpdatesDashboardLabel": "Panel",
   "circleUpdatesEmptyNote": "Aún no hay actividad en este círculo.",

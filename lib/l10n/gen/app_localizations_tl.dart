@@ -2076,6 +2076,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get circleStatPrayersThisWeek => 'mga panalangin ngayong linggo';
 
   @override
+  String get circleUpdatesRefresh => 'I-refresh ang mga update';
+
+  @override
   String get circleUpdatesHeader => 'Pinakabago';
 
   @override

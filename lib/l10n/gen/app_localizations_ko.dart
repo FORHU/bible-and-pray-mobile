@@ -1992,6 +1992,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get circleStatPrayersThisWeek => '이번 주 기도';
 
   @override
+  String get circleUpdatesRefresh => '활동 새로 고침';
+
+  @override
   String get circleUpdatesHeader => '최신 소식';
 
   @override
