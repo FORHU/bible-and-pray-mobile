@@ -259,13 +259,31 @@ class ApiCircleRepository implements CircleRepository {
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) async => const [];
 
   @override
-  /// Not wired to `GET /v1/circles/:id/updates` yet (a later milestone): an empty page, so the
-  /// Updates tab shows only members' own verse-readings in live mode, exactly as before.
   Future<CircleUpdatePage> fetchPrayerUpdates(
     String circleId, {
     int page = 1,
     int pageSize = 20,
-  }) async => const CircleUpdatePage.empty();
+  }) async {
+    final query = Uri(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}).query;
+    final response = _map(await _client.get('/v1/circles/$circleId/updates?$query', auth: true));
+    final items = response['items'];
+    final total = response['total'];
+    final currentPage = response['page'];
+    final size = response['pageSize'];
+    if (items is! List || total is! int || total < 0 ||
+        currentPage is! int || currentPage != page || size is! int || size < 1) {
+      throw const FormatException('Invalid Circle updates page.');
+    }
+    return CircleUpdatePage(
+      items: [
+        for (final item in items)
+          ?CircleUpdate.tryFromApi(_map(item)),
+      ],
+      total: total,
+      page: currentPage,
+      pageSize: size,
+    );
+  }
 
   @override
   Future<CirclePrayerPage> fetchPrayerRequests(

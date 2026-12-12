@@ -792,6 +792,7 @@
   "circleStatRoundLabel": "round {round}",
   "@circleStatRoundLabel": {"placeholders": {"round": {"type": "int"}}},
   "circleStatPrayersThisWeek": "prayers this week",
+  "circleUpdatesRefresh": "Refresh updates",
   "circleUpdatesHeader": "Latest",
   "circleUpdatesDashboardLabel": "Dashboard",
   "circleUpdatesEmptyNote": "No activity yet in this circle.",

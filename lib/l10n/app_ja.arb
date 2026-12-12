@@ -564,6 +564,7 @@
   "circleStatRoundLabel": "第{round}周",
   "@circleStatRoundLabel": {"placeholders": {"round": {"type": "int"}}},
   "circleStatPrayersThisWeek": "今週の祈り",
+  "circleUpdatesRefresh": "更新情報を再読み込み",
   "circleUpdatesHeader": "最新情報",
   "circleUpdatesDashboardLabel": "ダッシュボード",
   "circleUpdatesEmptyNote": "このサークルにはまだ活動がありません。",

@@ -68,6 +68,7 @@ enum CircleUpdateKind {
 class CircleUpdate {
   const CircleUpdate({
     this.id = '',
+    this.circleId,
     required this.kind,
     this.actorId,
     required this.personName,
@@ -79,6 +80,7 @@ class CircleUpdate {
   /// The activity row's own id. Empty for the prototype's example data, which has no ids.
   final String id;
 
+  final String? circleId;
   final CircleUpdateKind kind;
 
   /// Who did it, when the API says. Null for the prototype's example data, which names people
@@ -101,15 +103,16 @@ class CircleUpdate {
   /// is one this build does not know (see [CircleUpdateKind.tryParse]).
   static CircleUpdate? tryFromApi(Map<String, dynamic> json) {
     final kind = CircleUpdateKind.tryParse(json['kind'] as String?);
+    if (kind == null) return null;
     final id = json['id'];
     final createdAt = DateTime.tryParse(json['createdAt'] as String? ?? '');
-    if (kind == null) return null;
-    if (id is! String || createdAt == null) {
+    if (id is! String || id.isEmpty || createdAt == null) {
       throw const FormatException('Circle activity is missing its id or createdAt.');
     }
     return CircleUpdate(
       id: id,
       kind: kind,
+      circleId: json['circleId'] as String?,
       actorId: json['actorId'] as String?,
       personName: (json['actorName'] as String?) ?? 'Member',
       requestId: json['requestId'] as String?,
@@ -120,8 +123,7 @@ class CircleUpdate {
 }
 
 /// One page of a Circle's activity feed, as `GET /v1/circles/:id/updates` returns it. Mirrors
-/// [CirclePage]: the caller compares what it has accumulated against [total] to know whether to
-/// ask for another page.
+/// [CirclePage]. Use the server's page boundaries even when a page includes unknown activity kinds.
 class CircleUpdatePage {
   const CircleUpdatePage({
     required this.items,

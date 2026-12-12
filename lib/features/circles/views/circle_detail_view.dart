@@ -61,7 +61,10 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   bool _updatesLoading = false;
   bool _updatesFailed = false;
   int _updatesPage = 1;
-  int _updatesTotal = 0;
+  int _updatesPageSize = 20;
+  bool _updatesHasMore = false;
+  bool _retryMoreUpdates = false;
+  int _updatesGeneration = 0;
 
   List<CirclePrayerRequest> _prayerRequests = const [];
   bool _prayersLoading = false;
@@ -164,24 +167,42 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   }
 
   Future<void> _loadPrayerUpdates({bool more = false}) async {
-    if (_updatesLoading) return;
+    if (more && (_updatesLoading || !_updatesHasMore)) return;
+    // A fresh first page supersedes any older response, including an in-flight Load more.
+    final generation = ++_updatesGeneration;
     setState(() {
       _updatesLoading = true;
       _updatesFailed = false;
     });
     try {
       final page = more ? _updatesPage + 1 : 1;
-      final result = await services.circles.fetchPrayerUpdates(widget.circleId, page: page);
-      if (!mounted) return;
+      final result = await services.circles.fetchPrayerUpdates(widget.circleId, page: page, pageSize: _updatesPageSize);
+      if (!mounted || generation != _updatesGeneration) return;
+      final previous = more ? _prayerUpdates : const <CircleUpdate>[];
+      final ids = previous.map((row) => row.id).toSet();
       setState(() {
-        _prayerUpdates = more ? [..._prayerUpdates, ...result.items] : result.items;
-        _updatesPage = page;
-        _updatesTotal = result.total;
+        _prayerUpdates = [
+          ...previous,
+          for (final row in result.items)
+            if (row.id.isEmpty || ids.add(row.id)) row,
+        ];
+        _updatesPage = result.page;
+        _updatesPageSize = result.pageSize;
+        _updatesHasMore = result.page * result.pageSize < result.total;
       });
-    } catch (_) {
-      if (mounted) setState(() => _updatesFailed = true);
+    } catch (error) {
+      if (!mounted || generation != _updatesGeneration) return;
+      setState(() {
+        final accessDenied = error is Forbidden || error is NotFound || error is Unauthorized;
+        if (accessDenied) {
+          _prayerUpdates = const [];
+          _updatesHasMore = false;
+        }
+        _retryMoreUpdates = more && !accessDenied;
+        _updatesFailed = true;
+      });
     } finally {
-      if (mounted) setState(() => _updatesLoading = false);
+      if (mounted && generation == _updatesGeneration) setState(() => _updatesLoading = false);
     }
   }
 
@@ -207,10 +228,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     }
   }
 
-  /// Whether the activity feed and the prayer board have a further page to ask for. Both compare
-  /// what has been accumulated against the server's total, the way [CircleStore.hasMore] does for
-  /// the Circle list itself, so a partial last page does not leave a dead "Load more".
-  bool get _updatesHasMore => _prayerUpdates.length < _updatesTotal;
+  /// Whether the server has further requests beyond the rows already on the prayer board.
   bool get _prayersHasMore => _prayerRequests.length < _prayersTotal;
 
   bool get _supportsPrayerActions => services.circles.supportsPrayerActions;
@@ -467,6 +485,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
         _prayerRequests = [posted, ..._prayerRequests];
         _prayersTotal = _prayersTotal + 1;
       });
+      if (!services.isMockMode) _loadPrayerUpdates();
     } on BadRequest catch (error) {
       // The API validates the title the same way the composer does, so this is the backstop for
       // anything the composer let through; its own text is more specific than ours would be.
@@ -515,6 +534,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
       setState(() => _prayerRequests = [
         for (final row in _prayerRequests) row.id == request.id ? updated : row,
       ]);
+      if (!services.isMockMode && action != _PrayerAction.save) _loadPrayerUpdates();
     } catch (error) {
       if (!mounted) return;
       if (error is Forbidden && error.code == 'circle_prayer_own_request') {
@@ -612,16 +632,17 @@ class _CircleDetailViewState extends State<CircleDetailView> {
 
   List<Widget> _buildUpdates(AppLocalizations l10n, Circle circle) {
     final entries = <(DateTime, Widget)>[
-      for (final reading in services.bible.recentReadings)
-        if (reading.reading.readerId != null && circle.memberIds.contains(reading.reading.readerId))
-          (
-            reading.occurredAt,
-            _UpdateRow(
-              person: personById(reading.reading.readerId!),
-              message: l10n.feedReadAVerse(personById(reading.reading.readerId!).name),
-              time: relativeTime(l10n, reading.occurredAt),
+      if (services.isMockMode)
+        for (final reading in services.bible.recentReadings)
+          if (reading.reading.readerId != null && circle.memberIds.contains(reading.reading.readerId))
+            (
+              reading.occurredAt,
+              _UpdateRow(
+                person: personById(reading.reading.readerId!),
+                message: l10n.feedReadAVerse(personById(reading.reading.readerId!).name),
+                time: relativeTime(l10n, reading.occurredAt),
+              ),
             ),
-          ),
       for (final update in _prayerUpdates)
         (
           update.occurredAt,
@@ -639,7 +660,8 @@ class _CircleDetailViewState extends State<CircleDetailView> {
             time: relativeTime(l10n, update.occurredAt),
           ),
         ),
-    ]..sort((a, b) => b.$1.compareTo(a.$1));
+    ];
+    if (services.isMockMode) entries.sort((a, b) => b.$1.compareTo(a.$1));
     final prayersThisWeek = _prayerRequests.fold<int>(0, (sum, r) => sum + r.prayedCount);
     return [
       if (circle.percent != null && circle.timesFinished != null && circle.round != null)
@@ -661,21 +683,30 @@ class _CircleDetailViewState extends State<CircleDetailView> {
           Row(
             children: [
               Expanded(child: Text(l10n.circleUpdatesHeader, style: AppText.h2)),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.circleUpdatesDashboardLabel, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-                  const Icon(LucideIcons.chevronRight, size: 15, color: AppColors.muted),
-                ],
-              ),
+              if (!services.isMockMode)
+                CircleIconButton(
+                  key: const Key('circle-updates-refresh'),
+                  semanticLabel: l10n.circleUpdatesRefresh,
+                  icon: Icons.refresh,
+                  onPressed: _updatesLoading ? null : _loadPrayerUpdates,
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l10n.circleUpdatesDashboardLabel, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                    const Icon(LucideIcons.chevronRight, size: 15, color: AppColors.muted),
+                  ],
+                ),
             ],
           ),
+          for (final entry in entries) entry.$2,
           if (_updatesFailed)
             _TabLoadError(
               key: const Key('circle-updates-error'),
               message: l10n.circleUpdatesLoadFailedError,
-              onRetry: _updatesLoading ? null : _loadPrayerUpdates,
-              retryLabel: _updatesLoading ? l10n.loadingEllipsis : l10n.loadFailedRetry,
+              onRetry: () => _loadPrayerUpdates(more: _retryMoreUpdates),
+              retryLabel: l10n.loadFailedRetry,
             )
           else if (entries.isEmpty && _updatesLoading)
             const Padding(
@@ -683,19 +714,16 @@ class _CircleDetailViewState extends State<CircleDetailView> {
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (entries.isEmpty)
-            Text(l10n.circleUpdatesEmptyNote, style: AppText.muted)
-          else ...[
-            for (final entry in entries) entry.$2,
-            if (_updatesHasMore)
-              AppButton(
-                key: const Key('circle-updates-load-more'),
-                label: _updatesLoading ? l10n.loadingEllipsis : l10n.genericLoadMore,
-                variant: AppButtonVariant.white,
-                expand: true,
-                onPressed: _updatesLoading ? null : () => _loadPrayerUpdates(more: true),
-              ),
-          ],
+          else if (entries.isEmpty && !_updatesHasMore)
+            Text(l10n.circleUpdatesEmptyNote, style: AppText.muted),
+          if (_updatesHasMore && !_updatesFailed)
+            AppButton(
+              key: const Key('circle-updates-load-more'),
+              label: _updatesLoading ? l10n.loadingEllipsis : l10n.genericLoadMore,
+              variant: AppButtonVariant.white,
+              expand: true,
+              onPressed: _updatesLoading ? null : () => _loadPrayerUpdates(more: true),
+            ),
         ],
       ),
     ];

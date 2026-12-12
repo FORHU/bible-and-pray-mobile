@@ -564,6 +564,7 @@
   "circleStatRoundLabel": "{round}회차",
   "@circleStatRoundLabel": {"placeholders": {"round": {"type": "int"}}},
   "circleStatPrayersThisWeek": "이번 주 기도",
+  "circleUpdatesRefresh": "활동 새로 고침",
   "circleUpdatesHeader": "최신 소식",
   "circleUpdatesDashboardLabel": "대시보드",
   "circleUpdatesEmptyNote": "아직 이 서클에 활동이 없습니다.",

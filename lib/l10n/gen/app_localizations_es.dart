@@ -2097,6 +2097,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get circleStatPrayersThisWeek => 'oraciones esta semana';
 
   @override
+  String get circleUpdatesRefresh => 'Actualizar actividad';
+
+  @override
   String get circleUpdatesHeader => 'Lo último';
 
   @override
