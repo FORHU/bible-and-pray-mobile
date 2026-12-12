@@ -1970,6 +1970,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo quitar a este miembro. Revisa tu conexión e inténtalo de nuevo.';
 
   @override
+  String get circlePrayerPostFailedError =>
+      'No se pudo publicar tu petición. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get circlePrayerPostForbiddenError =>
+      'Ya no eres miembro de este círculo.';
+
+  @override
+  String get circleUnavailableError =>
+      'Este círculo está archivado, así que su muro de oración es solo de lectura.';
+
+  @override
   String get circleDetailTitle => 'Círculo';
 
   @override
@@ -2178,6 +2190,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get circlePrayerPostButton => 'Publicar';
+
+  @override
+  String get circlePrayerPostingEllipsis => 'Publicando…';
 
   @override
   String circleMembersVersesReadLabel(int count) {

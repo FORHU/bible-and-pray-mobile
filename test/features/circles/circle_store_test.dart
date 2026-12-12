@@ -1,0 +1,116 @@
+import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
+import 'package:biblenprayer/features/circles/stores/circle_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Records what [CircleStore] actually passed down to the repository, so the store cannot quietly
+/// rewrite or drop a page argument on its way to `GET /v1/circles/:id/prayers`.
+class _RecordingCircleRepository extends MockCircleRepository {
+  _RecordingCircleRepository() : super(latency: Duration.zero);
+
+  final List<({int page, int pageSize})> prayerReads = [];
+  final List<({String circleId, String title})> posts = [];
+
+  @override
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    prayerReads.add((page: page, pageSize: pageSize));
+    return super.fetchPrayerRequests(circleId, page: page, pageSize: pageSize);
+  }
+
+  @override
+  Future<CirclePrayerRequest> postPrayerRequest({
+    required String circleId,
+    required String title,
+  }) {
+    posts.add((circleId: circleId, title: title));
+    return super.postPrayerRequest(circleId: circleId, title: title);
+  }
+}
+
+void main() {
+  group('CircleStore and the prayer board', () {
+    test('a refresh reads page one and returns the whole page', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+
+      final page = await store.fetchPrayerRequests('c1');
+
+      expect(repo.prayerReads, [(page: 1, pageSize: 20)]);
+      expect(page.items, isNotEmpty);
+      expect(page.page, 1);
+      expect(page.total, page.items.length);
+    });
+
+    test('page and pageSize are passed down exactly as given', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+
+      await store.fetchPrayerRequests('c1', page: 3, pageSize: 5);
+
+      expect(repo.prayerReads, [(page: 3, pageSize: 5)]);
+    });
+
+    test('paging through the board yields each request once', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+      final whole = await store.fetchPrayerRequests('c1');
+
+      final gathered = <String>[];
+      for (var page = 1; gathered.length < whole.total; page++) {
+        final slice = await store.fetchPrayerRequests('c1', page: page, pageSize: 1);
+        expect(slice.items, isNotEmpty, reason: 'page $page should still have a row');
+        gathered.addAll(slice.items.map((r) => r.id));
+      }
+
+      expect(gathered.toSet().length, gathered.length, reason: 'no request appears twice');
+      expect(gathered, whole.items.map((r) => r.id).toList());
+    });
+
+    test('a page past the end is empty, and still reports the total', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+
+      final page = await store.fetchPrayerRequests('c1', page: 9);
+
+      expect(page.items, isEmpty);
+      expect(page.total, greaterThan(0));
+    });
+
+    test('creating a request forwards the circle and title untouched', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+
+      final created = await store.postPrayerRequest(circleId: 'c1', title: 'My exam');
+
+      expect(repo.posts, [(circleId: 'c1', title: 'My exam')]);
+      expect(created.title, 'My exam');
+      expect(created.status, CirclePrayerStatus.open);
+    });
+
+    test('a created request is on the next page the store reads', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+      final before = await store.fetchPrayerRequests('c1');
+
+      await store.postPrayerRequest(circleId: 'c1', title: 'My exam');
+      final after = await store.fetchPrayerRequests('c1');
+
+      expect(after.total, before.total + 1);
+      expect(after.items.map((r) => r.title), contains('My exam'));
+    });
+
+    test('the activity feed is paged through the store too', () async {
+      final repo = _RecordingCircleRepository();
+      final store = CircleStore(repo);
+
+      final page = await store.fetchPrayerUpdates('c1', page: 1, pageSize: 1);
+
+      expect(page.items.length, 1);
+      expect(page.pageSize, 1);
+      expect(page.total, greaterThanOrEqualTo(1));
+    });
+  });
+}

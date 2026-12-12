@@ -1955,6 +1955,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not remove this member. Check your connection and try again.';
 
   @override
+  String get circlePrayerPostFailedError =>
+      'Could not post your request. Check your connection and try again.';
+
+  @override
+  String get circlePrayerPostForbiddenError =>
+      'You are no longer a member of this circle.';
+
+  @override
+  String get circleUnavailableError =>
+      'This circle is archived, so its prayer board is read-only.';
+
+  @override
   String get circleDetailTitle => 'Circle';
 
   @override
@@ -2163,6 +2175,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get circlePrayerPostButton => 'Post';
+
+  @override
+  String get circlePrayerPostingEllipsis => 'Posting…';
 
   @override
   String circleMembersVersesReadLabel(int count) {

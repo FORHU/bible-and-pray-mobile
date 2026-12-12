@@ -251,6 +251,347 @@ void main() {
     await expectLater(repo.fetchMyCircles(), throwsFormatException);
   });
 
+  Map<String, dynamic> prayerJson({
+    String id = 'p1',
+    String title = 'A safe trip home',
+    String status = 'open',
+    Object? answeredAt,
+    bool mine = false,
+  }) => {
+    'id': id,
+    'circleId': 'c1',
+    'authorId': 'u7',
+    'authorName': 'Maria Santos',
+    'title': title,
+    'status': status,
+    'createdAt': '2026-01-01T00:00:00.000Z',
+    'answeredAt': answeredAt,
+    'prayedCount': 4,
+    'prayedByMe': true,
+    'savedByMe': false,
+    'mine': mine,
+  };
+
+  group('fetchPrayerRequests', () {
+    test('sends page and pageSize, and parses the page', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(
+          jsonEncode({
+            'message': {
+              'items': [prayerJson(), prayerJson(id: 'p2', title: 'A new job')],
+              'total': 7,
+              'page': 2,
+              'pageSize': 2,
+            },
+          }),
+          200,
+        );
+      });
+      final repo = ApiCircleRepository(client);
+
+      final page = await repo.fetchPrayerRequests('c1', page: 2, pageSize: 2);
+
+      expect(calls.single.method, 'GET');
+      expect(calls.single.url.path, '/v1/circles/c1/prayers');
+      expect(calls.single.url.queryParameters, {'page': '2', 'pageSize': '2'});
+      expect(calls.single.headers['authorization'], 'Bearer demo-token');
+      expect(page.items.map((r) => r.id), ['p1', 'p2']);
+      expect(page.total, 7);
+      expect(page.page, 2);
+      expect(page.pageSize, 2);
+    });
+
+    test('always sends page explicitly, since the endpoint requires it', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(
+          jsonEncode({
+            'message': {'items': [], 'total': 0, 'page': 1, 'pageSize': 20},
+          }),
+          200,
+        );
+      });
+      final repo = ApiCircleRepository(client);
+
+      await repo.fetchPrayerRequests('c1');
+
+      expect(
+        calls.single.url.queryParameters,
+        {'page': '1', 'pageSize': '20'},
+        reason: 'the default is sent on the wire, not left to the server',
+      );
+    });
+
+    test('parses every field the board actually sends', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({
+            'message': {
+              'items': [
+                prayerJson(
+                  status: 'answered',
+                  answeredAt: '2026-01-03T05:00:00.000Z',
+                  mine: true,
+                ),
+              ],
+              'total': 1,
+              'page': 1,
+              'pageSize': 20,
+            },
+          }),
+          200,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      final request = (await repo.fetchPrayerRequests('c1')).items.single;
+
+      expect(request.circleId, 'c1');
+      expect(request.authorId, 'u7');
+      expect(request.authorName, 'Maria Santos');
+      expect(request.title, 'A safe trip home');
+      expect(request.status, CirclePrayerStatus.answered);
+      expect(request.answeredAt, DateTime.parse('2026-01-03T05:00:00.000Z'));
+      expect(request.prayedCount, 4);
+      expect(request.prayedByMe, isTrue);
+      expect(request.savedByMe, isFalse);
+      expect(request.mine, isTrue);
+      // Nothing the endpoint never sends is invented.
+      expect(request.place, isNull);
+      expect(request.day, isNull);
+      expect(request.hoursLeft, isNull);
+      expect(request.hasVoice, isFalse);
+    });
+
+    test('keeps the order the server sent, rather than sorting', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({
+            'message': {
+              'items': [
+                prayerJson(id: 'newest', title: 'Newest'),
+                prayerJson(id: 'middle', title: 'Middle'),
+                prayerJson(id: 'oldest', title: 'Oldest'),
+              ],
+              'total': 3,
+              'page': 1,
+              'pageSize': 20,
+            },
+          }),
+          200,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      final page = await repo.fetchPrayerRequests('c1');
+
+      expect(page.items.map((r) => r.id), ['newest', 'middle', 'oldest']);
+    });
+
+    test('an empty board is an empty page, not an error', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({
+            'message': {'items': [], 'total': 0, 'page': 1, 'pageSize': 20},
+          }),
+          200,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      final page = await repo.fetchPrayerRequests('c1');
+
+      expect(page.items, isEmpty);
+      expect(page.total, 0);
+    });
+
+    test('missing items or pagination details throw FormatException', () async {
+      final bodies = <Map<String, Object?>>[
+        {'items': 'not a list', 'total': 0, 'page': 1, 'pageSize': 20},
+        {'items': [], 'total': null, 'page': 1, 'pageSize': 20},
+        {'items': [], 'total': 0, 'page': null, 'pageSize': 20},
+        {'items': [], 'total': 0, 'page': 1, 'pageSize': null},
+        <String, Object?>{},
+      ];
+      for (final body in bodies) {
+        final repo = ApiCircleRepository(
+          clientFor(
+            (request) async => http.Response(jsonEncode({'message': body}), 200),
+          ),
+        );
+        await expectLater(
+          repo.fetchPrayerRequests('c1'),
+          throwsFormatException,
+          reason: 'body $body should not parse',
+        );
+      }
+    });
+
+    test('a malformed row throws rather than being dropped silently', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({
+            'message': {
+              'items': [
+                {'id': 'p1', 'circleId': 'c1'},
+              ],
+              'total': 1,
+              'page': 1,
+              'pageSize': 20,
+            },
+          }),
+          200,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(repo.fetchPrayerRequests('c1'), throwsFormatException);
+    });
+
+    test('a 404 surfaces as NotFound, for a Circle you cannot read', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'circle_not_found', 'message': 'Gone.'}),
+          404,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.fetchPrayerRequests('c1'),
+        throwsA(isA<NotFound>().having((e) => e.code, 'code', 'circle_not_found')),
+      );
+    });
+
+    test('a 400 surfaces as BadRequest, carrying the validator\'s own text', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'invalid_request', 'message': '"page" is required'}),
+          400,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.fetchPrayerRequests('c1'),
+        throwsA(
+          isA<BadRequest>()
+              .having((e) => e.code, 'code', 'invalid_request')
+              .having((e) => e.message, 'message', '"page" is required'),
+        ),
+      );
+    });
+  });
+
+  group('postPrayerRequest', () {
+    test('POSTs the title and parses the created request', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(
+          jsonEncode({'message': prayerJson(id: 'new', title: 'My exam', mine: true)}),
+          201,
+        );
+      });
+      final repo = ApiCircleRepository(client);
+
+      final created = await repo.postPrayerRequest(circleId: 'c1', title: 'My exam');
+
+      expect(calls.single.method, 'POST');
+      expect(calls.single.url.path, '/v1/circles/c1/prayers');
+      expect(calls.single.headers['authorization'], 'Bearer demo-token');
+      expect(jsonDecode(calls.single.body), {'title': 'My exam'});
+      expect(created.id, 'new');
+      expect(created.title, 'My exam');
+      expect(created.mine, isTrue);
+      expect(created.status, CirclePrayerStatus.open);
+    });
+
+    test('sends only the title, and never a field the endpoint does not accept', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(jsonEncode({'message': prayerJson()}), 201);
+      });
+      final repo = ApiCircleRepository(client);
+
+      await repo.postPrayerRequest(circleId: 'c1', title: 'A safe trip home');
+
+      expect((jsonDecode(calls.single.body) as Map).keys, ['title']);
+    });
+
+    test('a 400 surfaces as BadRequest with the validator\'s message', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({
+            'code': 'invalid_request',
+            'message': '"title" length must be less than or equal to 60 characters long',
+          }),
+          400,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.postPrayerRequest(circleId: 'c1', title: 'x'),
+        throwsA(
+          isA<BadRequest>()
+              .having((e) => e.code, 'code', 'invalid_request')
+              .having(
+                (e) => e.message,
+                'message',
+                '"title" length must be less than or equal to 60 characters long',
+              ),
+        ),
+      );
+    });
+
+    test('a 409 surfaces as Conflict, for an archived Circle', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'circle_unavailable', 'message': 'Unavailable.'}),
+          409,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.postPrayerRequest(circleId: 'c1', title: 'A safe trip home'),
+        throwsA(isA<Conflict>().having((e) => e.code, 'code', 'circle_unavailable')),
+      );
+    });
+
+    test('a 404 surfaces as NotFound, for a membership that is gone', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'circle_not_found', 'message': 'Gone.'}),
+          404,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.postPrayerRequest(circleId: 'c1', title: 'A safe trip home'),
+        throwsA(isA<NotFound>().having((e) => e.code, 'code', 'circle_not_found')),
+      );
+    });
+
+    test('a response that is not a request throws FormatException', () async {
+      final client = clientFor(
+        (request) async => http.Response(jsonEncode({'message': null}), 201),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.postPrayerRequest(circleId: 'c1', title: 'A safe trip home'),
+        throwsFormatException,
+      );
+    });
+  });
+
   group('mapOrNull', () {
     test('keeps an absent body distinct from an empty one', () {
       // The distinction matters for the endpoints that answer `{message: null}` to mean "there is

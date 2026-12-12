@@ -3188,6 +3188,24 @@ abstract class AppLocalizations {
   /// **'Could not remove this member. Check your connection and try again.'**
   String get circleRemoveFailedError;
 
+  /// No description provided for @circlePrayerPostFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not post your request. Check your connection and try again.'**
+  String get circlePrayerPostFailedError;
+
+  /// No description provided for @circlePrayerPostForbiddenError.
+  ///
+  /// In en, this message translates to:
+  /// **'You are no longer a member of this circle.'**
+  String get circlePrayerPostForbiddenError;
+
+  /// No description provided for @circleUnavailableError.
+  ///
+  /// In en, this message translates to:
+  /// **'This circle is archived, so its prayer board is read-only.'**
+  String get circleUnavailableError;
+
   /// No description provided for @circleDetailTitle.
   ///
   /// In en, this message translates to:
@@ -3559,6 +3577,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Post'**
   String get circlePrayerPostButton;
+
+  /// No description provided for @circlePrayerPostingEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting…'**
+  String get circlePrayerPostingEllipsis;
 
   /// No description provided for @circleMembersVersesReadLabel.
   ///

@@ -1949,6 +1949,18 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hindi matanggal ang miyembrong ito. Tingnan ang koneksyon mo at subukan ulit.';
 
   @override
+  String get circlePrayerPostFailedError =>
+      'Hindi ma-post ang request mo. Tingnan ang koneksyon mo at subukan ulit.';
+
+  @override
+  String get circlePrayerPostForbiddenError =>
+      'Hindi na kayo miyembro ng circle na ito.';
+
+  @override
+  String get circleUnavailableError =>
+      'Naka-archive ang circle na ito, kaya read-only ang prayer board nito.';
+
+  @override
   String get circleDetailTitle => 'Circle';
 
   @override
@@ -2157,6 +2169,9 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get circlePrayerPostButton => 'I-post';
+
+  @override
+  String get circlePrayerPostingEllipsis => 'Nagpo-post…';
 
   @override
   String circleMembersVersesReadLabel(int count) {

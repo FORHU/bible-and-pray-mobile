@@ -1870,6 +1870,16 @@ class AppLocalizationsKo extends AppLocalizations {
       '구성원을 제거할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
 
   @override
+  String get circlePrayerPostFailedError =>
+      '요청을 게시할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
+
+  @override
+  String get circlePrayerPostForbiddenError => '더 이상 이 서클의 구성원이 아닙니다.';
+
+  @override
+  String get circleUnavailableError => '이 서클은 보관되어 기도 게시판을 읽기만 할 수 있습니다.';
+
+  @override
   String get circleDetailTitle => '서클';
 
   @override
@@ -2077,6 +2087,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get circlePrayerPostButton => '게시';
+
+  @override
+  String get circlePrayerPostingEllipsis => '게시 중…';
 
   @override
   String circleMembersVersesReadLabel(int count) {

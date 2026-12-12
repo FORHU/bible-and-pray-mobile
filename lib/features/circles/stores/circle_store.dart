@@ -217,6 +217,10 @@ class CircleStore extends LoadableStore {
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>
       _repository.postPrayerRequest(circleId: circleId, title: title);
 
+  /// Whether this Circle repository can pray for and save requests; see
+  /// [CircleRepository.supportsPrayerActions].
+  bool get supportsPrayerActions => _repository.supportsPrayerActions;
+
   Future<void> prayFor({required String circleId, required String requestId}) =>
       _repository.prayFor(circleId: circleId, requestId: requestId);
 

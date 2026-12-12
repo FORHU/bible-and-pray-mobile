@@ -64,6 +64,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   List<CirclePrayerRequest> _prayerRequests = const [];
   bool _prayersLoading = false;
   bool _prayersFailed = false;
+  bool _posting = false;
   int _prayersPage = 1;
   int _prayersTotal = 0;
 
@@ -208,6 +209,15 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   /// the Circle list itself, so a partial last page does not leave a dead "Load more".
   bool get _updatesHasMore => _prayerUpdates.length < _updatesTotal;
   bool get _prayersHasMore => _prayerRequests.length < _prayersTotal;
+
+  /// Whether Pray and Save do anything here. False against the live API until those endpoints are
+  /// wired up, so the Prayers tab withholds both controls rather than offering a tap that throws.
+  /// Asked of the repository, not of mock mode: see [CircleRepository.supportsPrayerActions].
+  bool get _canPrayAndSave => services.circles.supportsPrayerActions;
+
+  /// Whether anything on this board has an expiry to sort by. A Circle request loaded from the
+  /// API never does, so "Ending soon" would order a list of ties — it is withheld instead.
+  bool get _hasEndingSoon => _prayerRequests.any((r) => r.hoursLeft != null);
 
   bool get _canManage {
     final role = _circle?.role;
@@ -434,11 +444,44 @@ class _CircleDetailViewState extends State<CircleDetailView> {
 
   Future<void> _askForPrayer() async {
     final circle = _circle;
-    if (circle == null) return;
+    if (circle == null || _posting) return;
+    final l10n = AppLocalizations.of(context);
     final result = await showAppSheet<String>(context, (_) => const _AskForPrayerSheet());
-    if (result == null || result.trim().isEmpty) return;
-    final posted = await services.circles.postPrayerRequest(circleId: circle.id, title: result.trim());
-    if (mounted) setState(() => _prayerRequests = [posted, ..._prayerRequests]);
+    final title = result?.trim() ?? '';
+    if (title.isEmpty) return;
+    if (!mounted) return;
+    setState(() => _posting = true);
+    try {
+      final posted = await services.circles.postPrayerRequest(
+        circleId: circle.id,
+        title: title,
+      );
+      if (!mounted) return;
+      // Inserted at the head rather than re-read: the board is newest first, so this is where the
+      // server would put it too, and the request stays visible even where a re-read of page one
+      // would not have reached it yet. The total moves with it so `_prayersHasMore` keeps
+      // describing how much of the board is still unseen.
+      setState(() {
+        _prayerRequests = [posted, ..._prayerRequests];
+        _prayersTotal = _prayersTotal + 1;
+      });
+    } on BadRequest catch (error) {
+      // The API validates the title the same way the composer does, so this is the backstop for
+      // anything the composer let through; its own text is more specific than ours would be.
+      if (mounted) {
+        services.toasts.show(
+          error.message.isEmpty ? l10n.circlePrayerPostFailedError : error.message,
+        );
+      }
+    } on Conflict catch (_) {
+      if (mounted) services.toasts.show(l10n.circleUnavailableError);
+    } on NotFound catch (_) {
+      if (mounted) services.toasts.show(l10n.circlePrayerPostForbiddenError);
+    } catch (_) {
+      if (mounted) services.toasts.show(l10n.circlePrayerPostFailedError);
+    } finally {
+      if (mounted) setState(() => _posting = false);
+    }
   }
 
   Future<void> _prayFor(CirclePrayerRequest request) async {
@@ -692,13 +735,20 @@ class _CircleDetailViewState extends State<CircleDetailView> {
       CirclePrayerTab.history => visible.where((r) => r.status == CirclePrayerStatus.answered).toList(),
     };
     if (_onlySaved) visible = visible.where((r) => r.savedByMe).toList();
-    if (_onlyNotPrayedToday) visible = visible.where((r) => !r.prayedByMe).toList();
+    // Same for "Not prayed today": it exists to pick out what you still have to pray for, so it
+    // goes with the Pray button rather than outliving it as a filter nothing can clear.
+    if (_onlyNotPrayedToday && _canPrayAndSave) {
+      visible = visible.where((r) => !r.prayedByMe).toList();
+    }
+    // Falls back to newest whenever "Ending soon" is not on offer, so a selection made on one
+    // board cannot keep ordering another that has no expiries to order by.
+    final endingSoon = _prayerSort == _PrayerSort.endingSoon && _hasEndingSoon;
     visible.sort(
-      _prayerSort == _PrayerSort.newest
-          ? (a, b) => b.createdAt.compareTo(a.createdAt)
-          // A Circle request loaded from the API has no expiry, so it has no hours left either.
-          // Those sort last rather than first, where a missing value would otherwise land.
-          : (a, b) => (a.hoursLeft ?? 1 << 30).compareTo(b.hoursLeft ?? 1 << 30),
+      endingSoon
+          // A request with no expiry sorts last rather than first, where a missing value would
+          // otherwise land.
+          ? (a, b) => (a.hoursLeft ?? 1 << 30).compareTo(b.hoursLeft ?? 1 << 30)
+          : (a, b) => b.createdAt.compareTo(a.createdAt),
     );
     final emptyNote = switch (_prayerTab) {
       CirclePrayerTab.wall => l10n.circlePrayerEmptyNote,
@@ -716,56 +766,63 @@ class _CircleDetailViewState extends State<CircleDetailView> {
         selected: _prayerTab,
         onChanged: (tab) => setState(() => _prayerTab = tab),
       ),
-      Row(
-        children: gapped([
-          Expanded(
-            child: TextField(
-              key: const Key('circle-prayer-search'),
-              controller: _prayerSearch,
-              decoration: InputDecoration(
-                hintText: l10n.circlePrayerSearchHint,
-                prefixIcon: const Icon(LucideIcons.search, size: 18),
-                filled: true,
-                fillColor: AppColors.card,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.espresso)),
+      // Search and the filter chips are hidden while the board is in its failed state: there is
+      // no list to narrow, and leaving them would suggest the emptiness is something the reader
+      // filtered rather than something that went wrong.
+      if (!_prayersFailed)
+        Row(
+          children: gapped([
+            Expanded(
+              child: TextField(
+                key: const Key('circle-prayer-search'),
+                controller: _prayerSearch,
+                decoration: InputDecoration(
+                  hintText: l10n.circlePrayerSearchHint,
+                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                  filled: true,
+                  fillColor: AppColors.card,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.espresso)),
+                ),
               ),
             ),
-          ),
-        ], 10, axis: Axis.horizontal),
-      ),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _FilterChip(
-            key: const Key('circle-prayer-sort-newest'),
-            label: l10n.circlePrayerSortNewest,
-            selected: _prayerSort == _PrayerSort.newest,
-            onTap: () => setState(() => _prayerSort = _PrayerSort.newest),
-          ),
-          _FilterChip(
-            key: const Key('circle-prayer-sort-ending-soon'),
-            label: l10n.circlePrayerSortEndingSoon,
-            selected: _prayerSort == _PrayerSort.endingSoon,
-            onTap: () => setState(() => _prayerSort = _PrayerSort.endingSoon),
-          ),
-          _FilterChip(
-            key: const Key('circle-prayer-filter-saved'),
-            label: l10n.circlePrayerFilterSaved,
-            selected: _onlySaved,
-            onTap: () => setState(() => _onlySaved = !_onlySaved),
-          ),
-          _FilterChip(
-            key: const Key('circle-prayer-filter-not-prayed'),
-            label: l10n.circlePrayerFilterNotPrayedToday,
-            selected: _onlyNotPrayedToday,
-            onTap: () => setState(() => _onlyNotPrayedToday = !_onlyNotPrayedToday),
-          ),
-        ],
-      ),
+          ], 10, axis: Axis.horizontal),
+        ),
+      if (!_prayersFailed)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _FilterChip(
+              key: const Key('circle-prayer-sort-newest'),
+              label: l10n.circlePrayerSortNewest,
+              selected: !endingSoon,
+              onTap: () => setState(() => _prayerSort = _PrayerSort.newest),
+            ),
+            if (_hasEndingSoon)
+              _FilterChip(
+                key: const Key('circle-prayer-sort-ending-soon'),
+                label: l10n.circlePrayerSortEndingSoon,
+                selected: endingSoon,
+                onTap: () => setState(() => _prayerSort = _PrayerSort.endingSoon),
+              ),
+            _FilterChip(
+              key: const Key('circle-prayer-filter-saved'),
+              label: l10n.circlePrayerFilterSaved,
+              selected: _onlySaved,
+              onTap: () => setState(() => _onlySaved = !_onlySaved),
+            ),
+            if (_canPrayAndSave)
+              _FilterChip(
+                key: const Key('circle-prayer-filter-not-prayed'),
+                label: l10n.circlePrayerFilterNotPrayedToday,
+                selected: _onlyNotPrayedToday,
+                onTap: () => setState(() => _onlyNotPrayedToday = !_onlyNotPrayedToday),
+              ),
+          ],
+        ),
       if (_prayersFailed)
         _TabLoadError(
           key: const Key('circle-prayers-error'),
@@ -786,8 +843,8 @@ class _CircleDetailViewState extends State<CircleDetailView> {
           _CirclePrayerCard(
             l10n: l10n,
             request: request,
-            onPray: () => _prayFor(request),
-            onToggleSaved: () => _toggleSaved(request),
+            onPray: _canPrayAndSave ? () => _prayFor(request) : null,
+            onToggleSaved: _canPrayAndSave ? () => _toggleSaved(request) : null,
           ),
         if (_prayersHasMore)
           AppButton(
@@ -798,17 +855,18 @@ class _CircleDetailViewState extends State<CircleDetailView> {
             onPressed: _prayersLoading ? null : () => _loadPrayerRequests(more: true),
           ),
       ],
-      if (services.isMockMode)
-        Align(
-          alignment: Alignment.centerRight,
-          child: AppButton(
-            key: const Key('circle-ask-for-prayer'),
-            label: l10n.circlePrayerAskButton,
-            icon: LucideIcons.plus,
-            shadow: true,
-            onPressed: _askForPrayer,
-          ),
+      // Offered in both modes now that `POST /v1/circles/:id/prayers` is live. Disabled while a
+      // post is in flight, so a second tap cannot open the composer again and create a duplicate.
+      Align(
+        alignment: Alignment.centerRight,
+        child: AppButton(
+          key: const Key('circle-ask-for-prayer'),
+          label: _posting ? l10n.circlePrayerPostingEllipsis : l10n.circlePrayerAskButton,
+          icon: LucideIcons.plus,
+          shadow: true,
+          onPressed: _posting ? null : _askForPrayer,
         ),
+      ),
     ];
   }
 
@@ -1108,8 +1166,12 @@ class _CirclePrayerCard extends StatelessWidget {
 
   final AppLocalizations l10n;
   final CirclePrayerRequest request;
-  final VoidCallback onPray;
-  final VoidCallback onToggleSaved;
+
+  /// Null where the repository cannot pray or save (the live API, until those endpoints are wired
+  /// up). The card then drops both controls rather than offering a tap that would throw; see
+  /// [CircleRepository.supportsPrayerActions].
+  final VoidCallback? onPray;
+  final VoidCallback? onToggleSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -1155,22 +1217,38 @@ class _CirclePrayerCard extends StatelessWidget {
             playLabel: l10n.feedTapToHear,
             wave: WaveMini(seed: request.id.hashCode, bars: 14),
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            request.prayedByMe
-                ? StatusTag(l10n.requestYouPrayedTag, positive: true)
-                : AppButton(label: l10n.requestPrayButton, icon: LucideIcons.mic, small: true, onPressed: onPray),
-            CircleIconButton(
-              icon: request.savedByMe ? Icons.star : Icons.star_border,
-              iconColor: request.savedByMe ? AppColors.star : AppColors.muted,
-              semanticLabel: l10n.circlePrayerFilterSaved,
-              onPressed: onToggleSaved,
-              size: 36,
-              iconSize: 18,
-            ),
-          ],
-        ),
+        // With no actions on offer the row would be empty, so it is left out entirely — except
+        // where the server says you have already prayed, which is worth reporting even when you
+        // cannot act on it here.
+        if (onPray != null || onToggleSaved != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (request.prayedByMe)
+                StatusTag(l10n.requestYouPrayedTag, positive: true)
+              else
+                AppButton(
+                  label: l10n.requestPrayButton,
+                  icon: LucideIcons.mic,
+                  small: true,
+                  onPressed: onPray,
+                ),
+              if (onToggleSaved != null)
+                CircleIconButton(
+                  icon: request.savedByMe ? Icons.star : Icons.star_border,
+                  iconColor: request.savedByMe ? AppColors.star : AppColors.muted,
+                  semanticLabel: l10n.circlePrayerFilterSaved,
+                  onPressed: onToggleSaved,
+                  size: 36,
+                  iconSize: 18,
+                ),
+            ],
+          )
+        else if (request.prayedByMe)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StatusTag(l10n.requestYouPrayedTag, positive: true),
+          ),
       ],
     );
   }
@@ -1329,10 +1407,30 @@ class _AskForPrayerSheet extends StatefulWidget {
 class _AskForPrayerSheetState extends State<_AskForPrayerSheet> {
   final _title = TextEditingController();
 
+  /// Set the moment this sheet pops, so a second tap on Post cannot pop the Circle page out from
+  /// under the reader as well.
+  bool _submitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Without this the Post button keeps whatever enabled state it had when the sheet opened,
+    // since a controller only rebuilds its own field.
+    _title.addListener(() => setState(() {}));
+  }
+
   @override
   void dispose() {
     _title.dispose();
     super.dispose();
+  }
+
+  void _post() {
+    if (_submitted) return;
+    final title = _title.text.trim();
+    if (title.isEmpty) return;
+    setState(() => _submitted = true);
+    Navigator.of(context).pop(title);
   }
 
   @override
@@ -1345,6 +1443,9 @@ class _AskForPrayerSheetState extends State<_AskForPrayerSheet> {
           key: const Key('circle-ask-for-prayer-title'),
           controller: _title,
           textCapitalization: TextCapitalization.sentences,
+          // The API caps the title at the same number; stopping here keeps a request that could
+          // only come back a 400 from being sent at all.
+          inputFormatters: [LengthLimitingTextInputFormatter(circlePrayerTitleMax)],
           decoration: InputDecoration(
             hintText: l10n.circleAskForPrayerHint,
             filled: true,
@@ -1357,7 +1458,7 @@ class _AskForPrayerSheetState extends State<_AskForPrayerSheet> {
           key: const Key('circle-ask-for-prayer-post'),
           label: l10n.circlePrayerPostButton,
           expand: true,
-          onPressed: _title.text.trim().isEmpty ? null : () => Navigator.of(context).pop(_title.text.trim()),
+          onPressed: _title.text.trim().isEmpty || _submitted ? null : _post,
         ),
       ],
     );

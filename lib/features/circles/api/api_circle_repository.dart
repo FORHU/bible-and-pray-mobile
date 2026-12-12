@@ -268,29 +268,69 @@ class ApiCircleRepository implements CircleRepository {
   }) async => const CircleUpdatePage.empty();
 
   @override
-  /// Not wired to `GET /v1/circles/:id/prayers` yet (a later milestone): an empty page, so the
-  /// Prayers tab shows none in live mode, exactly as before.
   Future<CirclePrayerPage> fetchPrayerRequests(
     String circleId, {
     int page = 1,
     int pageSize = 20,
-  }) async => const CirclePrayerPage.empty();
+  }) async {
+    // `page` goes on the wire every time, never left to a default: the endpoint's own validator
+    // marks it required, so omitting it is a 400 rather than page one (see the API's
+    // `docs/CIRCLES_API.md`). `pageSize` is genuinely optional there, but sending it keeps the
+    // page we accumulate and the page the server slices the same size.
+    final query = Uri(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}).query;
+    final response = _map(
+      await _client.get('/v1/circles/$circleId/prayers?$query', auth: true),
+    );
+    final rawItems = response['items'];
+    final total = response['total'];
+    final responsePage = response['page'];
+    final responsePageSize = response['pageSize'];
+    if (rawItems is! List || total is! num || responsePage is! num || responsePageSize is! num) {
+      throw const FormatException(
+        'Circle prayer board response is missing items or pagination details.',
+      );
+    }
+    return CirclePrayerPage(
+      // The server orders the board newest first; nothing is re-sorted here, so what the Prayers
+      // tab accumulates stays in the server's own order until the UI applies one of its sort
+      // chips.
+      items: rawItems
+          .map((item) => CirclePrayerRequest.fromApi(_map(item)))
+          .toList(growable: false),
+      total: total.toInt(),
+      page: responsePage.toInt(),
+      pageSize: responsePageSize.toInt(),
+    );
+  }
 
   @override
-  /// Never called live: a caller must only offer "Ask for prayer" in mock mode (see the interface
-  /// note on [CircleRepository.postPrayerRequest]).
-  Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>
-      throw UnsupportedError('Circle prayer boards are mock-only; there is no live endpoint yet.');
+  Future<CirclePrayerRequest> postPrayerRequest({
+    required String circleId,
+    required String title,
+  }) async {
+    // 201, with the created request in full and in the same shape the list sends, so the caller
+    // can show it without a second read.
+    final response = await _client.post(
+      '/v1/circles/$circleId/prayers',
+      auth: true,
+      body: {'title': title},
+    );
+    return CirclePrayerRequest.fromApi(_map(response));
+  }
 
   @override
-  /// Never called live; see [postPrayerRequest].
+  bool get supportsPrayerActions => false;
+
+  @override
+  /// Not wired to `POST /v1/circles/:id/prayers/:requestId/pray` yet (a later milestone), which is
+  /// what [supportsPrayerActions] reports so the Prayers tab withholds the control.
   Future<void> prayFor({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Circle prayer boards are mock-only; there is no live endpoint yet.');
+      throw UnsupportedError('Praying for a Circle request is not wired up yet.');
 
   @override
-  /// Never called live; see [postPrayerRequest].
+  /// Not wired to `POST /v1/circles/:id/prayers/:requestId/save` yet; see [prayFor].
   Future<void> toggleSaved({required String circleId, required String requestId}) =>
-      throw UnsupportedError('Circle prayer boards are mock-only; there is no live endpoint yet.');
+      throw UnsupportedError('Saving a Circle request is not wired up yet.');
 
   @override
   Future<void> removeMember({required String circleId, required String userId}) async {
