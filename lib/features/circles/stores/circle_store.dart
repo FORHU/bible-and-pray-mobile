@@ -205,11 +205,14 @@ class CircleStore extends LoadableStore {
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) =>
       _repository.fetchBookProgress(circleId);
 
-  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId) =>
-      _repository.fetchPrayerUpdates(circleId);
+  Future<CircleUpdatePage> fetchPrayerUpdates(String circleId, {int page = 1, int pageSize = 20}) =>
+      _repository.fetchPrayerUpdates(circleId, page: page, pageSize: pageSize);
 
-  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId) =>
-      _repository.fetchPrayerRequests(circleId);
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) => _repository.fetchPrayerRequests(circleId, page: page, pageSize: pageSize);
 
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>
       _repository.postPrayerRequest(circleId: circleId, title: title);

@@ -47,12 +47,25 @@ class _CircleDetailViewState extends State<CircleDetailView> {
 
   List<CircleMember> _members = const [];
   bool _membersLoading = false;
+  bool _membersFailed = false;
   bool _membersHasMore = false;
   int _membersPage = 1;
 
   List<CircleBookProgress> _bookProgress = const [];
+  bool _bibleLoading = false;
+  bool _bibleFailed = false;
+
   List<CircleUpdate> _prayerUpdates = const [];
+  bool _updatesLoading = false;
+  bool _updatesFailed = false;
+  int _updatesPage = 1;
+  int _updatesTotal = 0;
+
   List<CirclePrayerRequest> _prayerRequests = const [];
+  bool _prayersLoading = false;
+  bool _prayersFailed = false;
+  int _prayersPage = 1;
+  int _prayersTotal = 0;
 
   CirclePrayerTab _prayerTab = CirclePrayerTab.wall;
   final _prayerSearch = TextEditingController();
@@ -110,7 +123,10 @@ class _CircleDetailViewState extends State<CircleDetailView> {
 
   Future<void> _loadMembers({bool more = false}) async {
     if (_membersLoading) return;
-    setState(() => _membersLoading = true);
+    setState(() {
+      _membersLoading = true;
+      _membersFailed = false;
+    });
     try {
       final page = more ? _membersPage + 1 : 1;
       final result = await services.circles.fetchMembers(circleId: widget.circleId, page: page);
@@ -121,42 +137,91 @@ class _CircleDetailViewState extends State<CircleDetailView> {
         _membersHasMore = result.hasMore;
       });
     } catch (_) {
-      // The Members tab simply stays as it was; the rest of the page still works.
+      if (mounted) setState(() => _membersFailed = true);
     } finally {
       if (mounted) setState(() => _membersLoading = false);
     }
   }
 
   Future<void> _loadBookProgress() async {
+    if (_bibleLoading) return;
+    setState(() {
+      _bibleLoading = true;
+      _bibleFailed = false;
+    });
     try {
       final progress = await services.circles.fetchBookProgress(widget.circleId);
       if (mounted) setState(() => _bookProgress = progress);
     } catch (_) {
-      // The Bible tab simply reads as "not tracked".
+      if (mounted) setState(() => _bibleFailed = true);
+    } finally {
+      if (mounted) setState(() => _bibleLoading = false);
     }
   }
 
-  Future<void> _loadPrayerUpdates() async {
+  Future<void> _loadPrayerUpdates({bool more = false}) async {
+    if (_updatesLoading) return;
+    setState(() {
+      _updatesLoading = true;
+      _updatesFailed = false;
+    });
     try {
-      final updates = await services.circles.fetchPrayerUpdates(widget.circleId);
-      if (mounted) setState(() => _prayerUpdates = updates);
+      final page = more ? _updatesPage + 1 : 1;
+      final result = await services.circles.fetchPrayerUpdates(widget.circleId, page: page);
+      if (!mounted) return;
+      setState(() {
+        _prayerUpdates = more ? [..._prayerUpdates, ...result.items] : result.items;
+        _updatesPage = page;
+        _updatesTotal = result.total;
+      });
     } catch (_) {
-      // Updates besides verse-readings simply stay empty.
+      if (mounted) setState(() => _updatesFailed = true);
+    } finally {
+      if (mounted) setState(() => _updatesLoading = false);
     }
   }
 
-  Future<void> _loadPrayerRequests() async {
+  Future<void> _loadPrayerRequests({bool more = false}) async {
+    if (_prayersLoading) return;
+    setState(() {
+      _prayersLoading = true;
+      _prayersFailed = false;
+    });
     try {
-      final requests = await services.circles.fetchPrayerRequests(widget.circleId);
-      if (mounted) setState(() => _prayerRequests = requests);
+      final page = more ? _prayersPage + 1 : 1;
+      final result = await services.circles.fetchPrayerRequests(widget.circleId, page: page);
+      if (!mounted) return;
+      setState(() {
+        _prayerRequests = more ? [..._prayerRequests, ...result.items] : result.items;
+        _prayersPage = page;
+        _prayersTotal = result.total;
+      });
     } catch (_) {
-      // The Prayers tab simply stays empty.
+      if (mounted) setState(() => _prayersFailed = true);
+    } finally {
+      if (mounted) setState(() => _prayersLoading = false);
     }
   }
+
+  /// Whether the activity feed and the prayer board have a further page to ask for. Both compare
+  /// what has been accumulated against the server's total, the way [CircleStore.hasMore] does for
+  /// the Circle list itself, so a partial last page does not leave a dead "Load more".
+  bool get _updatesHasMore => _prayerUpdates.length < _updatesTotal;
+  bool get _prayersHasMore => _prayerRequests.length < _prayersTotal;
 
   bool get _canManage {
     final role = _circle?.role;
     return role == CircleRole.owner || role == CircleRole.admin;
+  }
+
+  /// Whether to offer Remove on [member]'s row. Three conditions, all of them the backend's own:
+  /// only an owner or admin may remove anyone (`circle_forbidden`), nobody may remove the owner
+  /// (`owner_cannot_be_removed`), and removing yourself is Leave, not Remove. Deliberately not
+  /// gated on mock mode -- the live endpoint exists, so the button means the same either way.
+  bool _canRemove(CircleMember member) {
+    if (!_canManage) return false;
+    if (member.role == CircleRole.owner) return false;
+    return member.userId != services.session.user.id;
   }
 
   /// The most recent member voice-reading, for the Listen button: filtered from the app-wide
@@ -341,10 +406,29 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     final l10n = AppLocalizations.of(context);
     try {
       await services.circles.removeMember(circleId: circle.id, userId: member.userId);
-      if (mounted) setState(() => _members = _members.where((m) => m.userId != member.userId).toList());
+      if (!mounted) return;
+      setState(() => _members = _members.where((m) => m.userId != member.userId).toList());
       services.toasts.show(l10n.circleMemberRemovedToast(member.displayName));
+      // Re-read the page so the list matches the server rather than only this local edit: the
+      // roles and the total may both have moved since it was loaded.
+      _loadMembers();
+    } on Forbidden catch (error) {
+      if (!mounted) return;
+      services.toasts.show(
+        error.code == 'owner_cannot_be_removed'
+            ? l10n.circleRemoveOwnerError
+            : l10n.circleRemoveForbiddenError,
+      );
+      // Our idea of who may do what was wrong; reload so the buttons stop lying.
+      _loadMembers();
+    } on NotFound catch (_) {
+      if (!mounted) return;
+      // They had already left, or someone else removed them. Nothing went wrong for the reader,
+      // so say so plainly and refresh the stale list.
+      services.toasts.show(l10n.circleRemoveAlreadyGoneError(member.displayName));
+      _loadMembers();
     } catch (_) {
-      services.toasts.show(l10n.circleSaveFailedError);
+      if (mounted) services.toasts.show(l10n.circleRemoveFailedError);
     }
   }
 
@@ -473,6 +557,10 @@ class _CircleDetailViewState extends State<CircleDetailView> {
             message: switch (update.kind) {
               CircleUpdateKind.prayerAsked => l10n.circleUpdateAskedLabel(update.personName, update.message),
               CircleUpdateKind.prayerAnswered => l10n.circleUpdatePrayedLabel(update.personName, update.message),
+              CircleUpdateKind.prayerRequestAnswered =>
+                l10n.circleUpdateRequestAnsweredLabel(update.personName, update.message),
+              CircleUpdateKind.readingChanged =>
+                l10n.circleUpdateReadingChangedLabel(update.personName, update.message),
             },
             time: relativeTime(l10n, update.occurredAt),
           ),
@@ -508,10 +596,32 @@ class _CircleDetailViewState extends State<CircleDetailView> {
               ),
             ],
           ),
-          if (entries.isEmpty)
+          if (_updatesFailed)
+            _TabLoadError(
+              key: const Key('circle-updates-error'),
+              message: l10n.circleUpdatesLoadFailedError,
+              onRetry: _updatesLoading ? null : _loadPrayerUpdates,
+              retryLabel: _updatesLoading ? l10n.loadingEllipsis : l10n.loadFailedRetry,
+            )
+          else if (entries.isEmpty && _updatesLoading)
+            const Padding(
+              key: Key('circle-updates-loading'),
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (entries.isEmpty)
             Text(l10n.circleUpdatesEmptyNote, style: AppText.muted)
-          else
+          else ...[
             for (final entry in entries) entry.$2,
+            if (_updatesHasMore)
+              AppButton(
+                key: const Key('circle-updates-load-more'),
+                label: _updatesLoading ? l10n.loadingEllipsis : l10n.genericLoadMore,
+                variant: AppButtonVariant.white,
+                expand: true,
+                onPressed: _updatesLoading ? null : () => _loadPrayerUpdates(more: true),
+              ),
+          ],
         ],
       ),
     ];
@@ -521,6 +631,16 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     final percent = circle.percent;
     final round = circle.round;
     final finished = circle.timesFinished;
+    if (_bibleFailed) {
+      return [
+        _TabLoadError(
+          key: const Key('circle-bible-error'),
+          message: l10n.circleProgressLoadFailedError,
+          onRetry: _bibleLoading ? null : _loadBookProgress,
+          retryLabel: _bibleLoading ? l10n.loadingEllipsis : l10n.loadFailedRetry,
+        ),
+      ];
+    }
     if (percent == null || round == null || finished == null || _bookProgress.isEmpty) {
       return [KeepNote(l10n.circleProgressNotTrackedNote)];
     }
@@ -568,7 +688,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     var visible = _prayerRequests.where((r) => query.isEmpty || r.title.toLowerCase().contains(query)).toList();
     visible = switch (_prayerTab) {
       CirclePrayerTab.wall => visible.where((r) => r.status == CirclePrayerStatus.open).toList(),
-      CirclePrayerTab.forMe => visible.where((r) => r.authorName == 'You').toList(),
+      CirclePrayerTab.forMe => visible.where((r) => r.mine || r.authorName == 'You').toList(),
       CirclePrayerTab.history => visible.where((r) => r.status == CirclePrayerStatus.answered).toList(),
     };
     if (_onlySaved) visible = visible.where((r) => r.savedByMe).toList();
@@ -576,7 +696,9 @@ class _CircleDetailViewState extends State<CircleDetailView> {
     visible.sort(
       _prayerSort == _PrayerSort.newest
           ? (a, b) => b.createdAt.compareTo(a.createdAt)
-          : (a, b) => a.hoursLeft.compareTo(b.hoursLeft),
+          // A Circle request loaded from the API has no expiry, so it has no hours left either.
+          // Those sort last rather than first, where a missing value would otherwise land.
+          : (a, b) => (a.hoursLeft ?? 1 << 30).compareTo(b.hoursLeft ?? 1 << 30),
     );
     final emptyNote = switch (_prayerTab) {
       CirclePrayerTab.wall => l10n.circlePrayerEmptyNote,
@@ -644,9 +766,22 @@ class _CircleDetailViewState extends State<CircleDetailView> {
           ),
         ],
       ),
-      if (visible.isEmpty)
+      if (_prayersFailed)
+        _TabLoadError(
+          key: const Key('circle-prayers-error'),
+          message: l10n.circlePrayersLoadFailedError,
+          onRetry: _prayersLoading ? null : _loadPrayerRequests,
+          retryLabel: _prayersLoading ? l10n.loadingEllipsis : l10n.loadFailedRetry,
+        )
+      else if (_prayerRequests.isEmpty && _prayersLoading)
+        const Padding(
+          key: Key('circle-prayers-loading'),
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (visible.isEmpty)
         Text(emptyNote, style: AppText.muted)
-      else
+      else ...[
         for (final request in visible)
           _CirclePrayerCard(
             l10n: l10n,
@@ -654,6 +789,15 @@ class _CircleDetailViewState extends State<CircleDetailView> {
             onPray: () => _prayFor(request),
             onToggleSaved: () => _toggleSaved(request),
           ),
+        if (_prayersHasMore)
+          AppButton(
+            key: const Key('circle-prayers-load-more'),
+            label: _prayersLoading ? l10n.loadingEllipsis : l10n.genericLoadMore,
+            variant: AppButtonVariant.white,
+            expand: true,
+            onPressed: _prayersLoading ? null : () => _loadPrayerRequests(more: true),
+          ),
+      ],
       if (services.isMockMode)
         Align(
           alignment: Alignment.centerRight,
@@ -684,15 +828,20 @@ class _CircleDetailViewState extends State<CircleDetailView> {
             if (_leaveError != null) Text(_leaveError!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
           ], 8),
         ),
-      if (_members.isEmpty && _membersLoading)
+      if (_members.isEmpty && _membersFailed)
+        _TabLoadError(
+          key: const Key('circle-members-error'),
+          message: l10n.circleMembersLoadFailedError,
+          onRetry: _membersLoading ? null : _loadMembers,
+          retryLabel: _membersLoading ? l10n.loadingEllipsis : l10n.loadFailedRetry,
+        )
+      else if (_members.isEmpty && _membersLoading)
         const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
       else
         for (final member in _members)
           _MemberRow(
             member: member,
-            onRemove: _canManage && services.isMockMode && member.userId != 'me'
-                ? () => _removeMember(member)
-                : null,
+            onRemove: _canRemove(member) ? () => _removeMember(member) : null,
           ),
       if (_membersHasMore)
         AppButton(
@@ -964,6 +1113,11 @@ class _CirclePrayerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A request loaded from the API has no round, no location and no recording, so each of these
+    // is skipped rather than shown as a zero (see [CirclePrayerRequest]'s class note).
+    final day = request.day;
+    final place = request.place;
+    final hoursLeft = request.hoursLeft;
     return Panel(
       children: [
         Row(
@@ -973,21 +1127,24 @@ class _CirclePrayerCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      StatusTag(l10n.requestDayPill(request.day)),
-                    ],
-                  ),
+                  if (day != null)
+                    Row(
+                      children: [
+                        StatusTag(l10n.requestDayPill(day)),
+                      ],
+                    ),
                   Text(request.title, style: AppText.h3.copyWith(fontSize: 15)),
                   Text(
-                    '${request.authorName} · ${request.place}',
+                    place == null ? request.authorName : '${request.authorName} · $place',
                     style: AppText.small,
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-            CountdownRing(hoursLeft: request.hoursLeft),
+            if (hoursLeft != null) ...[
+              const SizedBox(width: 10),
+              CountdownRing(hoursLeft: hoursLeft),
+            ],
           ],
         ),
         if (request.hasVoice)
@@ -1015,6 +1172,33 @@ class _CirclePrayerCard extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// What a tab shows when its own network call failed: the reason, and a Retry that reloads only
+/// that tab. One failing tab must not blank the whole Circle page, which is why each tab carries
+/// its own error rather than sharing [_CircleDetailViewState._loadError].
+class _TabLoadError extends StatelessWidget {
+  const _TabLoadError({
+    super.key,
+    required this.message,
+    required this.retryLabel,
+    required this.onRetry,
+  });
+
+  final String message;
+  final String retryLabel;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: gapped([
+        Text(message, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
+        AppButton(label: retryLabel, variant: AppButtonVariant.white, expand: true, onPressed: onRetry),
+      ], 8),
     );
   }
 }

@@ -135,5 +135,62 @@ void main() {
       expect(updated.name, 'New name');
       expect(updated.visibility, CircleVisibility.public);
     });
+
+    test('removeMember drops the member from the list it then serves', () async {
+      final repo = MockCircleRepository(latency: Duration.zero);
+      final before = await repo.fetchMembers(circleId: 'c2');
+      final target = before.items.firstWhere((m) => m.userId != 'me');
+
+      await repo.removeMember(circleId: 'c2', userId: target.userId);
+
+      final after = await repo.fetchMembers(circleId: 'c2');
+      expect(after.items.map((m) => m.userId), isNot(contains(target.userId)));
+      expect(after.items.length, before.items.length - 1);
+    });
+
+    test('the prayer board and the activity feed come back as pages', () async {
+      final repo = MockCircleRepository(latency: Duration.zero);
+
+      final prayers = await repo.fetchPrayerRequests('c1');
+      expect(prayers.items, isNotEmpty);
+      expect(prayers.total, prayers.items.length);
+      expect(prayers.page, 1);
+
+      final updates = await repo.fetchPrayerUpdates('c1');
+      expect(updates.items, isNotEmpty);
+      expect(updates.total, updates.items.length);
+      expect(updates.page, 1);
+    });
+
+    test('a page past the end is empty rather than an error', () async {
+      final repo = MockCircleRepository(latency: Duration.zero);
+
+      final prayers = await repo.fetchPrayerRequests('c1', page: 9);
+      expect(prayers.items, isEmpty);
+      expect(prayers.total, greaterThan(0), reason: 'the total still describes the whole board');
+      expect(prayers.page, 9);
+
+      final updates = await repo.fetchPrayerUpdates('c1', page: 9);
+      expect(updates.items, isEmpty);
+      expect(updates.total, greaterThan(0));
+    });
+
+    test('pageSize slices the board, and the pages together are the whole of it', () async {
+      final repo = MockCircleRepository(latency: Duration.zero);
+      final whole = await repo.fetchPrayerUpdates('c1');
+
+      final first = await repo.fetchPrayerUpdates('c1', pageSize: 1);
+      expect(first.items.length, 1);
+      expect(first.pageSize, 1);
+      expect(first.total, whole.total);
+
+      final gathered = <String>[];
+      for (var page = 1; gathered.length < whole.total; page++) {
+        final slice = await repo.fetchPrayerUpdates('c1', page: page, pageSize: 1);
+        expect(slice.items, isNotEmpty, reason: 'page $page should still have a row');
+        gathered.addAll(slice.items.map((u) => u.message));
+      }
+      expect(gathered, whole.items.map((u) => u.message).toList());
+    });
   });
 }

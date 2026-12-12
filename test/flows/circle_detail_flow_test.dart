@@ -1,3 +1,4 @@
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
@@ -20,12 +21,14 @@ import 'helpers.dart';
 /// Updates/Bible/Prayers/Members tabs. `circles_flow_test.dart` keeps covering Create, Discover,
 /// join-by-code, settings and Leave; this file covers what is new in the redesign.
 ///
-/// [_LiveLikeCircleRepository] mirrors `ApiCircleRepository`'s actual Phase 1 behaviour (see
-/// `CircleRepository`'s own class note): no per-Circle progress, activity feed or prayer board, and
-/// no member-removal endpoint. `fetchDetail` is overridden the same way `Circle.fromApi` leaves a
-/// live Circle: no member ids, no progress. The gating this proves (Remove and "Ask for prayer"
-/// hidden, Updates/Bible reading as empty/not-tracked) is driven by `isMockMode` and by those empty
-/// responses, not by any live-mode special case in the view.
+/// [_LiveLikeCircleRepository] mirrors what `ApiCircleRepository` actually answers today (see
+/// `CircleRepository`'s own class note): no per-Circle progress, and an empty activity feed and
+/// prayer board until later milestones wire those endpoints up. Member removal is *not* stubbed
+/// out — `DELETE /circles/:id/members/:userId` is live, so a live-shape Circle offers Remove on
+/// the same terms a mock one does. `fetchDetail` is overridden the same way `Circle.fromApi`
+/// leaves a live Circle: no member ids, no progress. What this proves is that the gating still
+/// standing ("Ask for prayer", Updates/Bible reading as empty/not-tracked) comes from `isMockMode`
+/// and from those empty responses, not from any live-mode special case in the view.
 class _LiveLikeCircleRepository extends MockCircleRepository {
   _LiveLikeCircleRepository() : super(latency: Duration.zero);
 
@@ -48,23 +51,82 @@ class _LiveLikeCircleRepository extends MockCircleRepository {
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) async => const [];
 
   @override
-  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId) async => const [];
+  Future<CircleUpdatePage> fetchPrayerUpdates(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async => const CircleUpdatePage.empty();
 
   @override
-  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId) async => const [];
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async => const CirclePrayerPage.empty();
 
   @override
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) {
     throw UnsupportedError('Phase 1 has no per-Circle prayer board.');
   }
 
+  // removeMember is deliberately *not* overridden: it is a live endpoint now, so this repository
+  // removes the member the way the API does.
+}
+
+/// A Circle whose roles the test picks, so the three separate reasons Remove can be withheld can
+/// be told apart: [viewerRole] is the role the circle reports for you, and [ownerId] names which
+/// member row carries [CircleRole.owner]. [removalError] makes `removeMember` fail the way the API
+/// can, and [removeCalls]/[memberFetches] record what the view actually asked for.
+class _RoledCircleRepository extends _LiveLikeCircleRepository {
+  _RoledCircleRepository({required this.viewerRole, this.ownerId, this.removalError});
+
+  final CircleRole viewerRole;
+  final String? ownerId;
+  final Object? removalError;
+  int removeCalls = 0;
+  int memberFetches = 0;
+
   @override
-  Future<void> removeMember({required String circleId, required String userId}) {
-    throw UnsupportedError('Phase 1 has no member-removal endpoint.');
+  Future<Circle> fetchDetail(String id) async =>
+      (await super.fetchDetail(id)).copyWith(role: viewerRole);
+
+  @override
+  Future<CircleMembersPage> fetchMembers({
+    required String circleId,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    memberFetches++;
+    final result = await super.fetchMembers(circleId: circleId, page: page, pageSize: pageSize);
+    return CircleMembersPage(
+      items: [
+        for (final member in result.items)
+          CircleMember(
+            userId: member.userId,
+            displayName: member.displayName,
+            role: member.userId == 'me'
+                ? viewerRole
+                : (member.userId == ownerId ? CircleRole.owner : member.role),
+            joinedAt: member.joinedAt,
+            versesRead: member.versesRead,
+          ),
+      ],
+      page: result.page,
+      pageSize: result.pageSize,
+      hasMore: result.hasMore,
+    );
+  }
+
+  @override
+  Future<void> removeMember({required String circleId, required String userId}) async {
+    removeCalls++;
+    final error = removalError;
+    if (error != null) throw error;
+    return super.removeMember(circleId: circleId, userId: userId);
   }
 }
 
-Services _liveLikeServices() => Services(
+Services _liveLikeServices({CircleRepository? circles}) => Services(
   authRepository: MockAuthRepository(latency: Duration.zero),
   tokenStore: MemoryTokenStore(),
   bibleRepository: MockBibleRepository(latency: Duration.zero),
@@ -74,7 +136,7 @@ Services _liveLikeServices() => Services(
   ),
   offlineLibrary: MemoryOfflineLibrary(),
   prayerRepository: MockPrayerRepository(latency: Duration.zero),
-  circleRepository: _LiveLikeCircleRepository(),
+  circleRepository: circles ?? _LiveLikeCircleRepository(),
   pointsRepository: MockPointsRepository(latency: Duration.zero),
   playback: SimulatedPlaybackEngine(),
   newRecorder: SimulatedRecorder.new,
@@ -240,6 +302,104 @@ void main() {
       expect(find.text('Maria Santos'), findsNothing);
       expect(find.text('Maria Santos removed.'), findsOneWidget);
     });
+
+    testWidgets('an owner can remove members, and never their own row', (tester) async {
+      final circles = _RoledCircleRepository(viewerRole: CircleRole.owner);
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+
+      // Four rows: three named members plus "You", the owner. Only the three get Remove.
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Remove'), findsNWidgets(3), reason: 'the owner\'s own row is not removable');
+
+      await tapText(tester, 'Remove');
+      expect(circles.removeCalls, 1);
+      expect(find.text('Maria Santos'), findsNothing);
+      expect(find.text('Maria Santos removed.'), findsOneWidget);
+    });
+
+    testWidgets('an admin is not offered Remove on the owner\'s row', (tester) async {
+      // p0 (Maria Santos) is this circle's owner, and the viewer is its admin: the admin may
+      // remove the other two named members, but not the owner and not themselves.
+      final circles = _RoledCircleRepository(viewerRole: CircleRole.admin, ownerId: 'p0');
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+
+      expect(find.text('Maria Santos'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget, reason: 'her row is badged as the owner');
+      expect(find.text('Remove'), findsNWidgets(2), reason: 'not the owner, not yourself');
+    });
+
+    testWidgets('an ordinary member is offered no removal at all', (tester) async {
+      final circles = _RoledCircleRepository(viewerRole: CircleRole.member, ownerId: 'p0');
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+
+      expect(find.text('Maria Santos'), findsOneWidget, reason: 'the list still loads');
+      expect(find.text('Remove'), findsNothing);
+      expect(circles.removeCalls, 0);
+    });
+
+    testWidgets('a 403 says so and reloads the list instead of dropping the row', (tester) async {
+      final circles = _RoledCircleRepository(
+        viewerRole: CircleRole.admin,
+        removalError: const Forbidden('Forbidden.', 'circle_forbidden'),
+      );
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+      final fetchesBefore = circles.memberFetches;
+
+      await tapText(tester, 'Remove');
+      expect(circles.removeCalls, 1);
+      expect(find.text('You are not allowed to remove members of this circle.'), findsOneWidget);
+      expect(find.text('Maria Santos'), findsOneWidget, reason: 'she is still a member');
+      expect(circles.memberFetches, greaterThan(fetchesBefore), reason: 'the list is re-read');
+    });
+
+    testWidgets('removing the owner reports that rule by its own name', (tester) async {
+      final circles = _RoledCircleRepository(
+        viewerRole: CircleRole.admin,
+        removalError: const Forbidden('Forbidden.', 'owner_cannot_be_removed'),
+      );
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+
+      await tapText(tester, 'Remove');
+      expect(find.text('The circle\u2019s owner cannot be removed.'), findsOneWidget);
+    });
+
+    testWidgets('a stale 404 refreshes rather than reporting a failure', (tester) async {
+      // Someone else removed her first. Nothing went wrong for this reader, so the message says
+      // she is gone, not that the app broke, and the stale list is re-read.
+      final circles = _RoledCircleRepository(
+        viewerRole: CircleRole.admin,
+        removalError: const NotFound('Not found.', 'circle_not_found'),
+      );
+      await startApp(tester, using: _liveLikeServices(circles: circles));
+      await tapKey(tester, 'nav-circles');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
+      final fetchesBefore = circles.memberFetches;
+
+      await tapText(tester, 'Remove');
+      expect(find.text('Maria Santos is no longer a member of this circle.'), findsOneWidget);
+      expect(
+        find.text('Could not remove this member. Check your connection and try again.'),
+        findsNothing,
+        reason: 'a stale row is not a failure',
+      );
+      expect(circles.memberFetches, greaterThan(fetchesBefore));
+    });
   });
 
   group('Listen', () {
@@ -325,7 +485,7 @@ void main() {
 
   group('mock versus live mode', () {
     testWidgets(
-      'Updates, Bible progress, "Ask for prayer" and member removal are all mock-mode only',
+      'Updates, Bible progress and "Ask for prayer" stay mock-mode only; removal does not',
       (tester) async {
         await startApp(tester, using: _liveLikeServices());
         await tapKey(tester, 'nav-circles');
@@ -344,10 +504,16 @@ void main() {
         await tapText(tester, 'Prayers');
         expect(find.byKey(const Key('circle-ask-for-prayer')), findsNothing);
 
-        // Members: editing settings is still a real action, but removal is hidden entirely.
+        // Members: editing settings is still a real action, and so is removal now — the viewer is
+        // this circle's admin, and `DELETE /circles/:id/members/:userId` is a live endpoint. Three
+        // named members get a Remove button; "You" does not.
         await tapText(tester, 'Members');
         expect(find.byKey(const Key('circle-edit')), findsOneWidget, reason: 'still an admin action');
-        expect(find.text('Remove'), findsNothing, reason: 'Phase 1 has no member-removal endpoint');
+        expect(
+          find.text('Remove'),
+          findsNWidgets(3),
+          reason: 'removal is gated by role and identity, not by mock mode',
+        );
 
         // Listen: nothing to play, since a live Circle has no member ids either.
         final listen = tester.widget<AppButton>(find.byKey(const Key('circle-detail-listen')));

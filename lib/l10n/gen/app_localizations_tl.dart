@@ -1916,6 +1916,39 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hindi makaalis. Tingnan ang koneksyon mo at subukan ulit.';
 
   @override
+  String get circleUpdatesLoadFailedError =>
+      'Hindi ma-load ang aktibidad ng circle na ito.';
+
+  @override
+  String get circleProgressLoadFailedError =>
+      'Hindi ma-load ang Bible progress ng circle na ito.';
+
+  @override
+  String get circlePrayersLoadFailedError =>
+      'Hindi ma-load ang mga prayer request ng circle na ito.';
+
+  @override
+  String get circleMembersLoadFailedError =>
+      'Hindi ma-load ang mga miyembro ng circle na ito.';
+
+  @override
+  String get circleRemoveOwnerError =>
+      'Hindi matatanggal ang may-ari ng circle.';
+
+  @override
+  String get circleRemoveForbiddenError =>
+      'Wala kang permiso na magtanggal ng miyembro sa circle na ito.';
+
+  @override
+  String circleRemoveAlreadyGoneError(String name) {
+    return 'Hindi na miyembro si $name ng circle na ito.';
+  }
+
+  @override
+  String get circleRemoveFailedError =>
+      'Hindi matanggal ang miyembrong ito. Tingnan ang koneksyon mo at subukan ulit.';
+
+  @override
   String get circleDetailTitle => 'Circle';
 
   @override
@@ -2032,6 +2065,16 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String circleUpdatePrayedLabel(String name, String message) {
     return 'Nanalangin si $name para sa $message';
+  }
+
+  @override
+  String circleUpdateRequestAnsweredLabel(String name, String message) {
+    return 'Minarkahan ni $name na nasagot ang “$message”';
+  }
+
+  @override
+  String circleUpdateReadingChangedLabel(String name, String message) {
+    return 'Ginawang $message ni $name ang reading ng circle';
   }
 
   @override

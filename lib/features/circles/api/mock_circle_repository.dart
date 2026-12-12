@@ -421,9 +421,13 @@ class MockCircleRepository implements CircleRepository {
   });
 
   @override
-  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId) => _respond(() {
+  Future<CircleUpdatePage> fetchPrayerUpdates(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) => _respond(() {
     _find(circleId);
-    return switch (circleId) {
+    final all = switch (circleId) {
       'c1' => [
         CircleUpdate(
           kind: CircleUpdateKind.prayerAsked,
@@ -446,15 +450,33 @@ class MockCircleRepository implements CircleRepository {
           occurredAt: DateTime.now().subtract(const Duration(days: 1)),
         ),
       ],
-      _ => const [],
+      _ => const <CircleUpdate>[],
     };
+    final slice = _pageSlice(all, page, pageSize);
+    return CircleUpdatePage(items: slice, total: all.length, page: page, pageSize: pageSize);
   });
 
   @override
-  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId) => _respond(() {
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) => _respond(() {
     _find(circleId);
-    return List.unmodifiable(_prayerRequests[circleId] ?? const []);
+    final all = _prayerRequests[circleId] ?? const <CirclePrayerRequest>[];
+    final slice = _pageSlice(all, page, pageSize);
+    return CirclePrayerPage(items: slice, total: all.length, page: page, pageSize: pageSize);
   });
+
+  /// Slices [all] the way a paginated endpoint would, so the example data exercises the same
+  /// load-more path the live API will.
+  static List<T> _pageSlice<T>(List<T> all, int page, int pageSize) {
+    final start = (page - 1) * pageSize;
+    if (start >= all.length) {
+      return List<T>.unmodifiable(<T>[]);
+    }
+    return List<T>.unmodifiable(all.skip(start).take(pageSize));
+  }
 
   @override
   Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>

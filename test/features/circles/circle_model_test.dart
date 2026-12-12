@@ -1,4 +1,5 @@
 import 'package:biblenprayer/features/circles/models/circle.dart';
+import 'package:biblenprayer/features/circles/models/circle_experience.dart';
 import 'package:biblenprayer/shared/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -180,5 +181,152 @@ void main() {
 
   test('sceneForId is stable for the same id', () {
     expect(sceneForId('same-id'), sceneForId('same-id'));
+  });
+
+  group('CirclePrayerRequest.fromApi', () {
+    Map<String, dynamic> prayerJson({Object? status = 'open', Object? answeredAt}) => {
+      'id': 'p1',
+      'circleId': 'c1',
+      'authorId': 'u7',
+      'authorName': 'Maria Santos',
+      'title': 'A safe trip home',
+      'status': status,
+      'createdAt': '2026-01-01T00:00:00.000Z',
+      'answeredAt': answeredAt,
+      'prayedCount': 4,
+      'prayedByMe': true,
+      'savedByMe': false,
+      'mine': true,
+    };
+
+    test('parses every field the endpoint actually sends', () {
+      final request = CirclePrayerRequest.fromApi(prayerJson());
+
+      expect(request.id, 'p1');
+      expect(request.circleId, 'c1');
+      expect(request.authorId, 'u7');
+      expect(request.authorName, 'Maria Santos');
+      expect(request.title, 'A safe trip home');
+      expect(request.status, CirclePrayerStatus.open);
+      expect(request.createdAt, DateTime.parse('2026-01-01T00:00:00.000Z'));
+      expect(request.prayedCount, 4);
+      expect(request.prayedByMe, isTrue);
+      expect(request.savedByMe, isFalse);
+      expect(request.mine, isTrue);
+    });
+
+    test('leaves the four prototype-only fields null rather than inventing them', () {
+      final request = CirclePrayerRequest.fromApi(prayerJson());
+
+      expect(request.place, isNull, reason: 'a Circle request has no location');
+      expect(request.day, isNull, reason: 'a Circle request has no 24-hour round');
+      expect(request.hoursLeft, isNull, reason: 'a Circle request never expires');
+      expect(request.hasVoice, isFalse);
+      expect(request.voiceSeconds, 0);
+    });
+
+    test('an answered request carries its status and answeredAt', () {
+      final request = CirclePrayerRequest.fromApi(
+        prayerJson(status: 'answered', answeredAt: '2026-01-03T05:00:00.000Z'),
+      );
+
+      expect(request.status, CirclePrayerStatus.answered);
+      expect(request.answeredAt, DateTime.parse('2026-01-03T05:00:00.000Z'));
+    });
+
+    test('an open request has no answeredAt', () {
+      expect(CirclePrayerRequest.fromApi(prayerJson()).answeredAt, isNull);
+    });
+
+    test('absent counters and flags read as zero and false, not as a crash', () {
+      final request = CirclePrayerRequest.fromApi({
+        'id': 'p2',
+        'circleId': 'c1',
+        'title': 'Only the required fields',
+        'createdAt': '2026-01-01T00:00:00.000Z',
+      });
+
+      expect(request.authorName, 'Member', reason: 'a placeholder, never an empty byline');
+      expect(request.authorId, isNull);
+      expect(request.prayedCount, 0);
+      expect(request.prayedByMe, isFalse);
+      expect(request.savedByMe, isFalse);
+      expect(request.mine, isFalse);
+      expect(request.status, CirclePrayerStatus.open);
+    });
+
+    test('a missing id, title or createdAt throws FormatException', () {
+      for (final missing in ['id', 'circleId', 'title', 'createdAt']) {
+        final json = prayerJson()..remove(missing);
+        expect(
+          () => CirclePrayerRequest.fromApi(json),
+          throwsFormatException,
+          reason: 'without $missing there is no request to show',
+        );
+      }
+    });
+  });
+
+  group('CircleUpdate.tryFromApi', () {
+    Map<String, dynamic> activityJson({String kind = 'prayer_asked', Object? requestId = 'p1'}) => {
+      'id': 'a1',
+      'circleId': 'c1',
+      'kind': kind,
+      'actorId': 'u7',
+      'actorName': 'Maria Santos',
+      'requestId': requestId,
+      'message': 'A safe trip home',
+      'createdAt': '2026-01-01T00:00:00.000Z',
+    };
+
+    test('parses an activity row in full', () {
+      final update = CircleUpdate.tryFromApi(activityJson())!;
+
+      expect(update.id, 'a1');
+      expect(update.kind, CircleUpdateKind.prayerAsked);
+      expect(update.actorId, 'u7');
+      expect(update.personName, 'Maria Santos');
+      expect(update.requestId, 'p1');
+      expect(update.message, 'A safe trip home');
+      expect(update.occurredAt, DateTime.parse('2026-01-01T00:00:00.000Z'));
+    });
+
+    test('maps all four kinds the API sends', () {
+      expect(CircleUpdateKind.tryParse('prayer_asked'), CircleUpdateKind.prayerAsked);
+      expect(CircleUpdateKind.tryParse('prayer_answered'), CircleUpdateKind.prayerAnswered);
+      expect(
+        CircleUpdateKind.tryParse('prayer_request_answered'),
+        CircleUpdateKind.prayerRequestAnswered,
+        reason: 'the author marking it answered, not somebody praying for it',
+      );
+      expect(CircleUpdateKind.tryParse('reading_changed'), CircleUpdateKind.readingChanged);
+    });
+
+    test('a reading_changed row has no request id', () {
+      final update = CircleUpdate.tryFromApi(
+        activityJson(kind: 'reading_changed', requestId: null),
+      )!;
+
+      expect(update.kind, CircleUpdateKind.readingChanged);
+      expect(update.requestId, isNull);
+    });
+
+    test('an unknown kind is dropped, not thrown, so a newer API cannot break the feed', () {
+      expect(CircleUpdateKind.tryParse('prayer_shouted'), isNull);
+      expect(CircleUpdateKind.tryParse(null), isNull);
+      expect(CircleUpdate.tryFromApi(activityJson(kind: 'prayer_shouted')), isNull);
+    });
+
+    test('a known kind missing its id or createdAt throws FormatException', () {
+      for (final missing in ['id', 'createdAt']) {
+        final json = activityJson()..remove(missing);
+        expect(() => CircleUpdate.tryFromApi(json), throwsFormatException);
+      }
+    });
+
+    test('an absent actorName reads as a placeholder, not an empty line', () {
+      final json = activityJson()..remove('actorName');
+      expect(CircleUpdate.tryFromApi(json)!.personName, 'Member');
+    });
   });
 }

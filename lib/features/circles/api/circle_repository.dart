@@ -108,11 +108,11 @@ class CircleInvite {
 /// Circle membership and access: lists, creation, joining (public or by invitation code), leaving,
 /// invitation management, member listing and settings updates.
 ///
-/// Mirrors bible-and-pray-api's Phase 1 Circles contract one method at a time (see that repo's
-/// `docs/CIRCLES_API.md`). That phase has no role-promotion, member-removal, ownership-transfer,
-/// archive or suspension endpoint, and tracks no Circle Bible progress, so no method here offers
-/// them. [ApiCircleRepository] talks to the live API; [MockCircleRepository] serves the
-/// prototype's example circles.
+/// Mirrors bible-and-pray-api's Circles contract one method at a time (see that repo's
+/// `docs/CIRCLES_API.md`). It still has no role-promotion, ownership-transfer, archive or
+/// suspension endpoint, and tracks no Circle Bible progress, so no method here offers them.
+/// [ApiCircleRepository] talks to the live API; [MockCircleRepository] serves the prototype's
+/// example circles.
 abstract interface class CircleRepository {
   /// Circles you belong to, including archived ones you already belong to.
   Future<CirclePage> fetchMyCircles({int page = 1, int pageSize = 20});
@@ -184,15 +184,25 @@ abstract interface class CircleRepository {
   /// progress is not tracked (always empty for a Circle loaded from the API; see [Circle.percent]).
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId);
 
-  /// Recent prayer-related activity (asked, answered) for the Circle's Updates tab, newest first.
+  /// One page of the Circle's own activity feed for its Updates tab, newest first.
+  ///
   /// Verse-readings are not part of this: they come from [BibleStore.recentReadings], filtered to
-  /// this Circle's members. Empty for a Circle loaded from the API: Phase 1 has no per-Circle
-  /// activity feed.
-  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId);
+  /// this Circle's members. Backed by `GET /v1/circles/:id/updates`, which paginates; the live
+  /// implementation still answers with an empty page until that milestone lands.
+  Future<CircleUpdatePage> fetchPrayerUpdates(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  });
 
-  /// A Circle's own prayer requests, newest first. Always empty for a Circle loaded from the API:
-  /// Phase 1 has no per-Circle prayer board (see [CirclePrayerRequest]'s class note).
-  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId);
+  /// One page of a Circle's own prayer requests, newest first. Backed by
+  /// `GET /v1/circles/:id/prayers`, which paginates; the live implementation still answers with an
+  /// empty page until that milestone lands.
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  });
 
   /// Posts a new request to the Circle's own board. Mock mode only: there is nowhere to post this
   /// live yet, so a caller must not offer this action outside mock mode.
@@ -206,7 +216,11 @@ abstract interface class CircleRepository {
   /// [postPrayerRequest].
   Future<void> toggleSaved({required String circleId, required String requestId});
 
-  /// Removes a member from the Circle. Owner/admin only, mock mode only: Phase 1 has no
-  /// member-removal endpoint at all, so a caller must not offer this action outside mock mode.
+  /// Removes an active member from the Circle. Owner/admin only, and the owner can never be
+  /// removed by anyone. Backed by `DELETE /v1/circles/:id/members/:userId`.
+  ///
+  /// Throws [Forbidden] (`owner_cannot_be_removed`) for the owner's own row, and [NotFound]
+  /// (`circle_not_found`) when [userId] is no longer an active member — the API deliberately does
+  /// not confirm who is or is not a member, so a caller should treat that as "refresh the list".
   Future<void> removeMember({required String circleId, required String userId});
 }

@@ -1843,6 +1843,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get circleLeaveFailedError => '나갈 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
 
   @override
+  String get circleUpdatesLoadFailedError => '이 서클의 활동을 불러올 수 없습니다.';
+
+  @override
+  String get circleProgressLoadFailedError => '이 서클의 성경 진행률을 불러올 수 없습니다.';
+
+  @override
+  String get circlePrayersLoadFailedError => '이 서클의 기도 요청을 불러올 수 없습니다.';
+
+  @override
+  String get circleMembersLoadFailedError => '이 서클의 구성원을 불러올 수 없습니다.';
+
+  @override
+  String get circleRemoveOwnerError => '서클 소유자는 제거할 수 없습니다.';
+
+  @override
+  String get circleRemoveForbiddenError => '이 서클의 구성원을 제거할 권한이 없습니다.';
+
+  @override
+  String circleRemoveAlreadyGoneError(String name) {
+    return '$name님은 더 이상 이 서클의 구성원이 아닙니다.';
+  }
+
+  @override
+  String get circleRemoveFailedError =>
+      '구성원을 제거할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.';
+
+  @override
   String get circleDetailTitle => '서클';
 
   @override
@@ -1959,6 +1986,16 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String circleUpdatePrayedLabel(String name, String message) {
     return '$name님이 $message를 위해 기도했습니다';
+  }
+
+  @override
+  String circleUpdateRequestAnsweredLabel(String name, String message) {
+    return '$name님이 “$message”을 응답됨으로 표시했습니다';
+  }
+
+  @override
+  String circleUpdateReadingChangedLabel(String name, String message) {
+    return '$name님이 서클의 읽기를 $message(으)로 설정했습니다';
   }
 
   @override
