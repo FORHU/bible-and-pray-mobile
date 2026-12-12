@@ -4,6 +4,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/sheet.dart';
 import '../models/circle.dart';
@@ -50,12 +51,14 @@ class _JoinByCodeSheetState extends State<JoinByCodeSheet> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.code == 'invite_invalid'
-            ? 'This code is invalid or no longer available.'
-            : error.message;
+        _error = switch (error) {
+          NetworkError() => AppLocalizations.of(context).offlineConnectRetry,
+          _ when error.code == 'invite_invalid' => AppLocalizations.of(context).circleCodeInvalidError,
+          _ => error.message,
+        };
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not join. Check your connection and try again.');
+      if (mounted) setState(() => _error = AppLocalizations.of(context).circleJoinFailedError);
     } finally {
       if (mounted) setState(() => _joining = false);
     }
@@ -63,19 +66,20 @@ class _JoinByCodeSheetState extends State<JoinByCodeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final joined = _joinedCircle;
     if (joined != null) {
       return SheetBody(
         children: [
-          SuccessView(title: 'Joined', body: 'You are now part of ${joined.name}.'),
+          SuccessView(title: l10n.circleJoinedTitle, body: l10n.circleJoinedBody(joined.name)),
         ],
       );
     }
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Churches, fellowships, friends', title: 'Join with a code'),
-        const Text(
-          'Ask the circle for its invitation code, then enter it below.',
+        SheetHeader(kicker: l10n.circlesKicker, title: l10n.circleJoinWithCodeTitle),
+        Text(
+          l10n.circleJoinCodeInstructions,
           style: AppText.muted,
         ),
         TextField(
@@ -86,7 +90,7 @@ class _JoinByCodeSheetState extends State<JoinByCodeSheet> {
           onSubmitted: (_) => _redeem(),
           style: const TextStyle(fontSize: 15, color: AppColors.ink),
           decoration: InputDecoration(
-            hintText: 'Invitation code',
+            hintText: l10n.circleInvitationCodeHint,
             hintStyle: const TextStyle(color: AppColors.faint),
             filled: true,
             fillColor: AppColors.card,
@@ -100,7 +104,7 @@ class _JoinByCodeSheetState extends State<JoinByCodeSheet> {
         if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
         AppButton(
           key: const Key('join-code-submit'),
-          label: _joining ? 'Joining…' : 'Join circle',
+          label: _joining ? l10n.circleJoiningEllipsis : l10n.circleJoinCircleButton,
           expand: true,
           onPressed: _code.text.trim().isEmpty || _joining ? null : _redeem,
         ),

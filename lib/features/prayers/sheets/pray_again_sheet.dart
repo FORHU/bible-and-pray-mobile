@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/sheet.dart';
@@ -27,12 +28,13 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
   bool _posting = false;
   String? _error;
 
-  Future<void> _post() async {
+  Future<void> _post(BuildContext context) async {
     if (_posting) return;
     setState(() {
       _posting = true;
       _error = null;
     });
+    final l10n = AppLocalizations.of(context);
     final user = services.session.user;
     try {
       await services.prayers.prayAgain(
@@ -44,8 +46,7 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'Could not post this round. Check your connection and try again.',
+          () => _error = l10n.prayAgainPostFailedError,
         );
       }
     } finally {
@@ -55,15 +56,14 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final entry = services.prayers.historyById(widget.historyId);
     if (_posted) {
       return SheetBody(
         children: [
           SuccessView(
-            title: 'Round ${entry.round} is on the wall',
-            body:
-                '“${entry.title}” is open for another 24 hours. The ${formatCount(entry.people)} people who '
-                'prayed before stay on your list.',
+            title: l10n.prayAgainPostedTitle(entry.round),
+            body: l10n.prayAgainPostedBody(entry.title, formatCount(entry.people)),
           ),
         ],
       );
@@ -71,8 +71,8 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
     return SheetBody(
       children: [
         SheetHeader(
-          kicker: 'Pray again · round ${entry.round + 1}',
-          title: 'Post it for another 24 hours',
+          kicker: l10n.prayAgainKicker(entry.round + 1),
+          title: l10n.prayAgainPostItTitle,
         ),
         Panel(
           gap: 8,
@@ -80,8 +80,8 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
             Text(entry.title, style: AppText.h3),
             Text(
               entry.kind == RequestKind.voice
-                  ? 'Your recording has expired. This round shares your request title as text.'
-                  : 'Your original request will be shared again. Previous rounds and the people who prayed stay in History.',
+                  ? l10n.prayAgainVoiceExpiredNote
+                  : l10n.prayAgainTextSharedNote,
               style: AppText.small,
             ),
           ],
@@ -91,16 +91,16 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           children: [
             SummaryRow(
-              label: 'Prayed so far',
-              value: '${formatCount(entry.people)} people',
+              label: l10n.prayedSoFarLabel,
+              value: l10n.peopleCountValue(formatCount(entry.people)),
             ),
-            const SummaryRow(
-              label: 'This round',
-              value: '24 hours · up to ${PrayerRequest.maxPrayers} prayers',
+            SummaryRow(
+              label: l10n.thisRoundLabel,
+              value: l10n.thisRoundValue(PrayerRequest.maxPrayers),
             ),
-            const SummaryRow(
-              label: 'Limit',
-              value: 'One active round at a time',
+            SummaryRow(
+              label: l10n.limitLabel,
+              value: l10n.oneActiveRoundValue,
               last: true,
             ),
           ],
@@ -111,10 +111,10 @@ class _PrayAgainSheetState extends State<PrayAgainSheet> {
             style: const TextStyle(color: AppColors.warmText, fontSize: 13),
           ),
         AppButton(
-          label: _posting ? 'Posting…' : 'Post again',
+          label: _posting ? l10n.postingEllipsis : l10n.postAgainButton,
           icon: LucideIcons.refreshCw,
           expand: true,
-          onPressed: _posting || !entry.canPrayAgain ? null : _post,
+          onPressed: _posting || !entry.canPrayAgain ? null : () => _post(context),
         ),
       ],
     );

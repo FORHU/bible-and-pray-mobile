@@ -3,10 +3,39 @@ import 'dart:async';
 import '../../../app/api/api_exception.dart';
 import '../../../shared/people.dart';
 import '../../../shared/scene.dart';
+import '../../bible/api/mock_bible_data.dart';
 import 'circle_repository.dart';
 import 'sample_circles.dart';
 
 export 'circle_repository.dart';
+
+/// Which member of a Circle outranks "member", besides the viewer's own role: Pastor Ben runs
+/// Davao Victory Church day to day, matching the prototype's screenshots. Every other member of
+/// every circle is a plain member.
+const _memberRoleOverrides = <String, Map<String, CircleRole>>{
+  'c1': {'p5': CircleRole.admin},
+};
+
+/// Verses each example person has personally voiced this round, for the Members tab. One global
+/// map, not one per circle: the prototype shows Maria Santos at the same count (16) in both circles
+/// she belongs to.
+const _versesReadByPersonId = <String, int>{
+  'p0': 16, // Maria Santos
+  'p1': 23, // Kim Ji-hoon
+  'p2': 30, // Lola Remedios
+  'p3': 37, // Joshua Reyes
+  'p4': 14, // Anna Müller
+  'p5': 11, // Pastor Ben
+  'p6': 18, // Grace Lim
+  'p7': 25, // Tito Ramon
+};
+
+/// "You", in the example data: not one of `mockPeople`, so not in the map above.
+const _meVersesRead = 23;
+
+/// Genesis alone has a nonzero count, since the prototype's circles have each barely started their
+/// current round: Davao Victory Church (round 4) further along than Santos Family (round 1).
+const _genesisVersesReadByCircle = <String, int>{'c1': 248, 'c2': 21};
 
 class _Invite {
   _Invite({
@@ -45,6 +74,41 @@ class MockCircleRepository implements CircleRepository {
   final Map<String, List<_Invite>> _invites = {};
   int _nextInviteId = 0;
   int _nextCircleId = 0;
+
+  /// Each circle's own prayer board, seeded once and mutated by [postPrayerRequest], [prayFor] and
+  /// [toggleSaved]. Nothing here is loaded, persisted or shared: a fresh session starts over, the
+  /// same as every other example circle state.
+  final Map<String, List<CirclePrayerRequest>> _prayerRequests = {
+    'c1': [
+      CirclePrayerRequest(
+        id: 'c1-prayer-1',
+        circleId: 'c1',
+        authorName: 'Pastor Ben',
+        place: 'Manila',
+        title: 'Strength for Pastor Ben this Sunday',
+        hasVoice: true,
+        voiceSeconds: 38,
+        createdAt: DateTime.now().subtract(const Duration(hours: 8)),
+        day: 1,
+        hoursLeft: 16,
+        prayedCount: 8,
+      ),
+    ],
+    'c2': [
+      CirclePrayerRequest(
+        id: 'c2-prayer-1',
+        circleId: 'c2',
+        authorName: 'Grace Lim',
+        place: 'Singapore',
+        title: "Tita Grace's visa interview",
+        createdAt: DateTime.now().subtract(const Duration(hours: 4)),
+        day: 1,
+        hoursLeft: 20,
+        prayedCount: 3,
+      ),
+    ],
+  };
+  int _nextPrayerRequestId = 0;
 
   static final _discoverSeed = [
     const Circle(
@@ -86,22 +150,36 @@ class MockCircleRepository implements CircleRepository {
 
   Circle _find(String id) {
     final index = _indexOf(id);
-    if (index == -1) throw const NotFound('Circle not found.', 'circle_not_found');
+    if (index == -1)
+      throw const NotFound('Circle not found.', 'circle_not_found');
     return _circles[index];
   }
 
   CirclePage _slice(List<Circle> all, int page, int pageSize) {
     final start = (page - 1) * pageSize;
-    final items = start >= all.length ? const <Circle>[] : all.skip(start).take(pageSize).toList();
-    return CirclePage(items: items, total: all.length, page: page, pageSize: pageSize);
+    final items = start >= all.length
+        ? const <Circle>[]
+        : all.skip(start).take(pageSize).toList();
+    return CirclePage(
+      items: items,
+      total: all.length,
+      page: page,
+      pageSize: pageSize,
+    );
   }
 
   @override
   Future<CirclePage> fetchMyCircles({int page = 1, int pageSize = 20}) =>
-      _respond(() => _slice(_circles.where((c) => c.joined).toList(), page, pageSize));
+      _respond(
+        () => _slice(_circles.where((c) => c.joined).toList(), page, pageSize),
+      );
 
   @override
-  Future<CirclePage> discover({String q = '', int page = 1, int pageSize = 20}) => _respond(() {
+  Future<CirclePage> discover({
+    String q = '',
+    int page = 1,
+    int pageSize = 20,
+  }) => _respond(() {
     final term = q.trim().toLowerCase();
     final found = _circles
         .where((c) => c.visibility == CircleVisibility.public)
@@ -140,7 +218,8 @@ class MockCircleRepository implements CircleRepository {
   @override
   Future<CircleJoinResult> joinPublic(String id) => _respond(() {
     final index = _indexOf(id);
-    if (index == -1) throw const NotFound('Circle not found.', 'circle_not_found');
+    if (index == -1)
+      throw const NotFound('Circle not found.', 'circle_not_found');
     final circle = _circles[index];
     if (circle.joined) return CircleJoinResult(circle: circle, joined: false);
     final joined = circle.copyWith(joined: true, role: CircleRole.member);
@@ -151,7 +230,8 @@ class MockCircleRepository implements CircleRepository {
   @override
   Future<void> leave(String id) => _respond(() {
     final index = _indexOf(id);
-    if (index == -1) throw const NotFound('Circle not found.', 'circle_not_found');
+    if (index == -1)
+      throw const NotFound('Circle not found.', 'circle_not_found');
     final circle = _circles[index];
     if (circle.role == CircleRole.owner) {
       throw const Conflict(
@@ -182,7 +262,10 @@ class MockCircleRepository implements CircleRepository {
       _circles[index] = joined;
       return CircleJoinResult(circle: joined, joined: true);
     }
-    throw const NotFound('This invitation code is invalid or unavailable.', 'invite_invalid');
+    throw const NotFound(
+      'This invitation code is invalid or unavailable.',
+      'invite_invalid',
+    );
   });
 
   @override
@@ -218,8 +301,13 @@ class MockCircleRepository implements CircleRepository {
   });
 
   @override
-  Future<void> revokeInvite({required String circleId, required String inviteId}) => _respond(() {
-    final invite = _invites[circleId]?.where((i) => i.id == inviteId).firstOrNull;
+  Future<void> revokeInvite({
+    required String circleId,
+    required String inviteId,
+  }) => _respond(() {
+    final invite = _invites[circleId]
+        ?.where((i) => i.id == inviteId)
+        .firstOrNull;
     if (invite != null) invite.active = false;
   });
 
@@ -230,17 +318,41 @@ class MockCircleRepository implements CircleRepository {
     int pageSize = 20,
   }) => _respond(() {
     final circle = _find(circleId);
-    final members = [
-      if (circle.role != null)
-        CircleMember(userId: 'me', displayName: 'You', role: circle.role!, joinedAt: DateTime.now()),
+    final overrides = _memberRoleOverrides[circleId] ?? const {};
+    // "You" goes last, before sorting: an elevated role still floats you to the top (Santos
+    // Family's admin), but an ordinary member stays wherever insertion order puts you (after every
+    // named member, matching Davao Victory Church's screenshot).
+    final unsorted = [
       for (final id in circle.memberIds)
         CircleMember(
           userId: id,
           displayName: personById(id).name,
-          role: CircleRole.member,
+          role: overrides[id] ?? CircleRole.member,
           joinedAt: DateTime.now(),
+          versesRead: _versesReadByPersonId[id],
+        ),
+      if (circle.role != null)
+        CircleMember(
+          userId: 'me',
+          displayName: 'You',
+          role: circle.role!,
+          joinedAt: DateTime.now(),
+          versesRead: _meVersesRead,
         ),
     ];
+    int rank(CircleRole role) => switch (role) {
+      CircleRole.owner => 0,
+      CircleRole.admin => 1,
+      CircleRole.member => 2,
+    };
+    // `List.sort` is not stable, so the original (insertion) order is carried along explicitly as
+    // a tiebreaker, rather than relying on one.
+    final indexed = unsorted.indexed.toList()
+      ..sort((a, b) {
+        final byRank = rank(a.$2.role).compareTo(rank(b.$2.role));
+        return byRank != 0 ? byRank : a.$1.compareTo(b.$1);
+      });
+    final members = [for (final (_, member) in indexed) member];
     final start = (page - 1) * pageSize;
     final items = start >= members.length
         ? const <CircleMember>[]
@@ -263,7 +375,8 @@ class MockCircleRepository implements CircleRepository {
     String country = '',
   }) => _respond(() {
     final index = _indexOf(circleId);
-    if (index == -1) throw const NotFound('Circle not found.', 'circle_not_found');
+    if (index == -1)
+      throw const NotFound('Circle not found.', 'circle_not_found');
     final updated = _circles[index].copyWith(
       name: name,
       description: description.isEmpty ? null : description,
@@ -275,10 +388,130 @@ class MockCircleRepository implements CircleRepository {
     return updated;
   });
 
+  @override
+  Future<List<CircleMilestone>> fetchRecentMilestones() => _respond(
+    () => [
+      CircleMilestone(
+        id: 'milestone-c1-round-3',
+        circleId: 'c1',
+        circleName: 'Davao Victory Church',
+        message: 'Our Bible was finished for the 3rd time. Round 4 has begun.',
+        occurredAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+    ],
+  );
+
+  @override
+  Future<List<CircleBookProgress>> fetchBookProgress(String circleId) => _respond(() {
+    _find(circleId);
+    final genesisVerses = _genesisVersesReadByCircle[circleId] ?? 0;
+    return [
+      for (var i = 0; i < MockBibleData.canon.length; i++)
+        CircleBookProgress(
+          bookId: MockBibleData.canon[i].$1.toLowerCase().replaceAll(' ', ''),
+          name: MockBibleData.canon[i].$1,
+          order: i + 1,
+          chapters: MockBibleData.canon[i].$3,
+          totalVerses: MockBibleData.canon[i].$4,
+          // The circles have each barely started their current round: only Genesis has any
+          // voicing to show yet, matching the prototype's screenshots.
+          versesRead: i == 0 ? genesisVerses : 0,
+        ),
+    ];
+  });
+
+  @override
+  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId) => _respond(() {
+    _find(circleId);
+    return switch (circleId) {
+      'c1' => [
+        CircleUpdate(
+          kind: CircleUpdateKind.prayerAsked,
+          personName: 'Pastor Ben',
+          message: 'Strength for Pastor Ben this Sunday',
+          occurredAt: DateTime.now().subtract(const Duration(hours: 5)),
+        ),
+        CircleUpdate(
+          kind: CircleUpdateKind.prayerAnswered,
+          personName: 'Joshua Reyes',
+          message: "Maria's request",
+          occurredAt: DateTime.now().subtract(const Duration(hours: 6)),
+        ),
+      ],
+      'c2' => [
+        CircleUpdate(
+          kind: CircleUpdateKind.prayerAsked,
+          personName: 'Grace Lim',
+          message: "Tita Grace's visa interview",
+          occurredAt: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      ],
+      _ => const [],
+    };
+  });
+
+  @override
+  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId) => _respond(() {
+    _find(circleId);
+    return List.unmodifiable(_prayerRequests[circleId] ?? const []);
+  });
+
+  @override
+  Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>
+      _respond(() {
+        _find(circleId);
+        final request = CirclePrayerRequest(
+          id: 'mock-circle-prayer-${_nextPrayerRequestId++}',
+          circleId: circleId,
+          authorName: 'You',
+          place: '',
+          title: title,
+          createdAt: DateTime.now(),
+          day: 1,
+          hoursLeft: 24,
+        );
+        final list = _prayerRequests.putIfAbsent(circleId, () => []);
+        list.insert(0, request);
+        return request;
+      });
+
+  @override
+  Future<void> prayFor({required String circleId, required String requestId}) => _respond(() {
+    final list = _prayerRequests[circleId];
+    if (list == null) return;
+    final index = list.indexWhere((r) => r.id == requestId);
+    if (index == -1 || list[index].prayedByMe) return;
+    list[index] = list[index].copyWith(prayedByMe: true, prayedCount: list[index].prayedCount + 1);
+  });
+
+  @override
+  Future<void> toggleSaved({required String circleId, required String requestId}) => _respond(() {
+    final list = _prayerRequests[circleId];
+    if (list == null) return;
+    final index = list.indexWhere((r) => r.id == requestId);
+    if (index == -1) return;
+    list[index] = list[index].copyWith(savedByMe: !list[index].savedByMe);
+  });
+
+  @override
+  Future<void> removeMember({required String circleId, required String userId}) => _respond(() {
+    final index = _indexOf(circleId);
+    if (index == -1)
+      throw const NotFound('Circle not found.', 'circle_not_found');
+    final circle = _circles[index];
+    _circles[index] = circle.copyWith(
+      memberIds: circle.memberIds.where((id) => id != userId).toList(),
+    );
+  });
+
   static String _generateCode() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const chars =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     final seed = DateTime.now().microsecondsSinceEpoch;
-    return List.generate(43, (i) => chars[(seed + i * 7) % chars.length]).join();
+    return List.generate(
+      43,
+      (i) => chars[(seed + i * 7) % chars.length],
+    ).join();
   }
 }
 

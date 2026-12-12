@@ -3,9 +3,31 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../app/services.dart';
 import 'recorder.dart';
 
 enum RecorderPhase { idle, recording, done }
+
+/// "Allow the microphone to record. You can change it in your device settings.", read from
+/// outside any widget (a [RecorderController] is plain Dart, not a widget), kept in step with the
+/// ARB catalogs by hand instead.
+String _microphoneDeniedMessage(String localeCode) => switch (localeCode) {
+  'ko' => '녹음하려면 마이크를 허용하세요. 기기 설정에서 변경할 수 있습니다.',
+  'es' => 'Permite el micrófono para grabar. Puedes cambiarlo en la configuración de tu dispositivo.',
+  'tl' => 'Payagan ang mikropono para makarekord. Maaari mo itong baguhin sa mga setting ng iyong device.',
+  'ja' => '録音するにはマイクを許可してください。デバイスの設定で変更できます。',
+  _ => 'Allow the microphone to record. You can change it in your device settings.',
+};
+
+/// "The microphone could not start. Please try again.", for the same reason as
+/// [_microphoneDeniedMessage].
+String _microphoneStartFailedMessage(String localeCode) => switch (localeCode) {
+  'ko' => '마이크를 시작할 수 없습니다. 다시 시도해 주세요.',
+  'es' => 'No se pudo iniciar el micrófono. Inténtalo de nuevo.',
+  'tl' => 'Hindi nagsimula ang mikropono. Subukan ulit.',
+  'ja' => 'マイクを起動できませんでした。もう一度お試しください。',
+  _ => 'The microphone could not start. Please try again.',
+};
 
 /// Runs one recording: the clock, the scrolling waveform, the progress ring, and the automatic
 /// stop at [maxSeconds]. Used by the verse, prayer and new-request sheets.
@@ -56,7 +78,8 @@ class RecorderController extends ChangeNotifier {
       _phase = RecorderPhase.idle;
       _elapsed = Duration.zero;
       _levels = List.filled(bars, _quiet);
-      _error = e is MicrophoneDenied ? e.message : 'The microphone could not start. Please try again.';
+      final localeCode = services.locale.language.code;
+      _error = e is MicrophoneDenied ? _microphoneDeniedMessage(localeCode) : _microphoneStartFailedMessage(localeCode);
       notifyListeners();
     }
   }

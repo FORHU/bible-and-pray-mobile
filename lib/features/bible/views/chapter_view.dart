@@ -8,6 +8,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -48,9 +49,9 @@ class ChapterView extends StatelessWidget {
           // Offline from the downloads list, the Bible may not have loaded: read the copy anyway.
           if (!bible.isLoaded && (version == null || bible.error == null)) {
             if (bible.error != null) {
-              return const Center(
+              return Center(
                 child: Text(
-                  'Connect to the internet to read this chapter.',
+                  AppLocalizations.of(context).bibleConnectToRead,
                   style: AppText.muted,
                 ),
               );
@@ -89,6 +90,9 @@ class _ChapterScreen extends StatefulWidget {
 }
 
 class _ChapterScreenState extends State<_ChapterScreen> {
+  /// The verse whose detail sheet is currently open, for [VerseRow]'s selected outline.
+  int? _selectedVerse;
+
   late final store = ChapterStore(
     repository: services.bible.repository,
     bible: services.bible,
@@ -117,6 +121,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
       stores: [store],
       alsoListenTo: [services.player, services.bible],
       builder: (context) {
+        final l10n = AppLocalizations.of(context);
         final ch = store.chapter;
         final bible = services.bible;
         final book = bible.isLoaded && widget.version == bible.version
@@ -127,7 +132,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
             ? bible.editions.where((e) => e.id == widget.version).firstOrNull
             : null;
         final label = edition == null
-            ? 'Downloaded'
+            ? l10n.tagDownloaded
             : '${edition.language} · ${edition.translation}';
         final query = bible.isLoaded && widget.version == bible.version
             ? ''
@@ -141,30 +146,34 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               back: '/bible/${widget.bookId}$query',
             ),
             Row(
+              // spaceBetween, not a Spacer: it still pins TextSizeControl to the far edge with
+              // the button at its natural width, but (unlike Spacer, which claims a fixed share
+              // of the row regardless) it leaves the Flexible button free to use all the space
+              // TextSizeControl doesn't need, so it only ellipsizes once truly out of room.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                AppButton(
-                  label: 'Play chapter',
-                  icon: Icons.play_arrow_rounded,
-                  onPressed: store.voicesUnavailable
-                      ? null
-                      : () => _playChapter(ch),
+                // Flexible, not a bare child: in Spanish and Tagalog this label is long enough
+                // that, alongside the fixed-width TextSizeControl, it overflowed the row at
+                // narrow widths. AppButton already ellipsizes its label once given a bound.
+                Flexible(
+                  child: AppButton(
+                    label: l10n.biblePlayChapter,
+                    icon: Icons.play_arrow_rounded,
+                    onPressed: store.voicesUnavailable
+                        ? null
+                        : () => _playChapter(ch),
+                  ),
                 ),
-                const Spacer(),
                 const TextSizeControl(),
               ],
             ),
-            if (store.isFromDownload)
-              const KeepNote(
-                'Downloaded: this chapter reads without internet.',
-              ),
+            if (store.isFromDownload) KeepNote(l10n.bibleDownloadedChapterNote),
             if (store.voicesUnavailable)
-              const KeepNote(
-                'You are offline. Voices and recording come back when you are connected.',
-              )
+              KeepNote(l10n.bibleOfflineVoicesNote)
             else
               NextVerseCard(
                 store: store,
-                onRead: (verse) => showVerseSheet(context, store, verse),
+                onRead: (verse) => _openVerse(context, verse),
               ),
             FullBleed(
               child: Padding(
@@ -197,11 +206,12 @@ class _ChapterScreenState extends State<_ChapterScreen> {
   }
 
   Widget _verseRow(BuildContext context, Verse verse) {
+    final l10n = AppLocalizations.of(context);
     final reading = store.readingOf(verse.number);
     final reader = reading == null ? null : Reader.of(reading);
     final firstInLine = verse.number == store.nextOpenVerse && store.canRead;
     final review = reading != null && reading.status.awaitingReview
-        ? ' · under review'
+        ? l10n.bibleUnderReviewSuffix
         : '';
     return VerseRow(
       verse: verse,
@@ -215,13 +225,20 @@ class _ChapterScreenState extends State<_ChapterScreen> {
       tag: reader != null
           ? '${reader.label}$review'
           : store.voicesUnavailable
-          ? 'Voices are unavailable offline'
+          ? l10n.bibleVoicesUnavailableOffline
           : firstInLine
-          ? 'Next in line. Tap to voice it.'
-          : 'Open, waiting for a voice',
+          ? l10n.bibleNextInLine
+          : l10n.bibleOpenWaitingForVoice,
       playing: services.player.isPlaying(verseKey(verse)),
-      onTap: () => showVerseSheet(context, store, verse.number),
+      selected: verse.number == _selectedVerse,
+      onTap: () => _openVerse(context, verse.number),
     );
+  }
+
+  Future<void> _openVerse(BuildContext context, int number) async {
+    setState(() => _selectedVerse = number);
+    await showVerseSheet(context, store, number);
+    if (mounted) setState(() => _selectedVerse = null);
   }
 
   void _playChapter(Chapter ch) {
@@ -231,7 +248,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
           verseItem(verse, reading),
     ];
     if (items.isEmpty) {
-      services.toasts.show('No verse in this chapter has a voice yet');
+      services.toasts.show(AppLocalizations.of(context).bibleNoVoiceYet);
       return;
     }
     services.player.playQueue(items);
@@ -244,7 +261,7 @@ PlaybackItem verseItem(Verse verse, Reading reading) {
   return PlaybackItem(
     key: verseKey(verse),
     label: verse.reference,
-    subtitle: 'Read by ${reader.label}',
+    subtitle: readByName(reader.label),
     text: verse.text,
     voice: reader.voice,
     url: reading.audioUrl,
@@ -273,6 +290,7 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return PhotoCard(
       scene: chapter.artwork,
       seed: 3 + chapter.number,
@@ -285,7 +303,7 @@ class _Hero extends StatelessWidget {
               CircleIconButton(
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
-                semanticLabel: 'Back to ${chapter.book}',
+                semanticLabel: l10n.bibleBackToBook(chapter.book),
                 onPressed: () => context.go(back),
               ),
               Flexible(child: Pill(edition)),
@@ -299,8 +317,8 @@ class _Hero extends StatelessWidget {
               children: [
                 Text(
                   of == null
-                      ? 'Chapter ${chapter.number}'
-                      : 'Chapter ${chapter.number} of $of',
+                      ? l10n.bibleChapterLabelPlain(chapter.number)
+                      : l10n.bibleChapterOf(chapter.number, of!),
                   style: TextStyle(
                     fontSize: 13,
                     color: AppColors.card.withValues(alpha: .85),
@@ -341,22 +359,23 @@ class _MarkAsRead extends StatelessWidget {
     return ListenableBuilder(
       listenable: reading,
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         final read = reading.isRead(version, bookId, chapter);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppButton(
               key: const Key('mark-read'),
-              label: read ? 'Marked as read' : 'Mark as read',
+              label: read ? l10n.bibleMarkedAsRead : l10n.bibleMarkAsRead,
               icon: read ? LucideIcons.check : null,
               variant: read ? AppButtonVariant.white : AppButtonVariant.dark,
               expand: true,
-              onPressed: () => _toggle(!read),
+              onPressed: () => _toggle(context, !read),
             ),
             if (read) ...[
               const SizedBox(height: 6),
-              const Text(
-                'Tap again to unmark it.',
+              Text(
+                l10n.bibleTapToUnmark,
                 textAlign: TextAlign.center,
                 style: AppText.small,
               ),
@@ -367,7 +386,8 @@ class _MarkAsRead extends StatelessWidget {
     );
   }
 
-  Future<void> _toggle(bool read) async {
+  Future<void> _toggle(BuildContext context, bool read) async {
+    final l10n = AppLocalizations.of(context);
     try {
       final sent = await services.bible.reading.setRead(
         version,
@@ -376,14 +396,12 @@ class _MarkAsRead extends StatelessWidget {
         read: read,
       );
       if (!sent) {
-        services.toasts.show(
-          'Saved on this device. It reaches your account when you are back online.',
-        );
+        services.toasts.show(l10n.bibleSavedOnDevice);
       }
     } on Unauthorized {
-      services.toasts.show(
-        'Sign in with your email account to track your reading.',
-      );
+      services.toasts.show(l10n.bibleSignInToTrackReading);
+    } on NetworkError {
+      services.toasts.show(l10n.offlineConnectRetry);
     } on ApiException catch (e) {
       services.toasts.show(e.message);
     }
@@ -406,13 +424,14 @@ class _Pager extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final hasNext = chapters == null || number < chapters!;
     return Row(
       children: [
         if (number > 1)
           AppButton(
             key: const Key('previous-chapter'),
-            label: 'Chapter ${number - 1}',
+            label: l10n.bibleChapterLabelPlain(number - 1),
             icon: LucideIcons.chevronLeft,
             small: true,
             variant: AppButtonVariant.white,
@@ -422,7 +441,7 @@ class _Pager extends StatelessWidget {
         if (hasNext)
           AppButton(
             key: const Key('next-chapter'),
-            label: 'Chapter ${number + 1}',
+            label: l10n.bibleChapterLabelPlain(number + 1),
             small: true,
             variant: AppButtonVariant.white,
             onPressed: () => context.go('/bible/$bookId/${number + 1}$query'),

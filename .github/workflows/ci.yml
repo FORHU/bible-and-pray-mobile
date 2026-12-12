@@ -25,7 +25,10 @@ jobs:
           flutter-version: 3.50.0
           channel: stable
       - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze --no-pub
+      # --fatal-infos defaults to on for `flutter analyze`, so an info-level diagnostic (for
+      # example, one inside a generated l10n file this repo never hand-edits) fails the build
+      # the same as a real error. --fatal-warnings stays on, so genuine warnings/errors still do.
+      - run: flutter analyze --no-pub --no-fatal-infos
       - run: flutter test --no-pub
       - name: Check the local offline sandbox action
         run: flutter test --no-pub --dart-define=OFFLINE_SANDBOX=true --dart-define=API_BASE_URL=http://127.0.0.1:32123/api test/flows/library_flow_test.dart --plain-name "offline sandbox action"

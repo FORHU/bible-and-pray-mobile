@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/api/api_diagnostics.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/sheet.dart';
@@ -38,6 +39,7 @@ class _AccountSheetState extends State<AccountSheet> {
   /// Rebuilds when the session changes, so saving a profile edit in the sheet pushed on top of
   /// this one shows up here the moment it pops back to this one.
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final session = services.session;
     final user = session.user;
     final profileLine = [
@@ -46,7 +48,7 @@ class _AccountSheetState extends State<AccountSheet> {
     ].where((part) => part.isNotEmpty).join(' · ');
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Your account'),
+        SheetHeader(kicker: l10n.accountKicker),
         Row(
           children: [
             UserAvatar(initials: user.initials),
@@ -58,7 +60,7 @@ class _AccountSheetState extends State<AccountSheet> {
                   Text(user.name, style: AppText.h3),
                   const SizedBox(height: 2),
                   Text(
-                    session.account?.email ?? 'Example account',
+                    session.account?.email ?? l10n.accountExampleAccountLabel,
                     style: AppText.muted,
                   ),
                   if (profileLine.isNotEmpty) ...[
@@ -73,14 +75,14 @@ class _AccountSheetState extends State<AccountSheet> {
         if (!session.isExample)
           AppButton(
             key: const Key('account-edit-profile'),
-            label: 'Edit profile',
+            label: l10n.accountEditProfileButton,
             variant: AppButtonVariant.white,
             expand: true,
             onPressed: () => showEditProfileSheet(context),
           ),
         AppButton(
           key: const Key('account-sign-out'),
-          label: _busy ? 'Signing out…' : 'Sign out',
+          label: _busy ? l10n.accountSigningOutEllipsis : l10n.accountSignOutButton,
           variant: AppButtonVariant.white,
           expand: true,
           onPressed: _busy ? null : _signOut,

@@ -8,6 +8,7 @@ import 'package:biblenprayer/features/bible/models/verse.dart';
 import 'package:biblenprayer/features/bible/views/chapter_view.dart';
 import 'package:biblenprayer/features/prayers/components/prayer_voice_row.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
 import 'package:biblenprayer/shared/audio/device_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: ReportCard(item: item)),
       ),
     );

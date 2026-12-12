@@ -1,6 +1,8 @@
 import '../models/circle.dart';
+import '../models/circle_experience.dart';
 
 export '../models/circle.dart';
+export '../models/circle_experience.dart';
 
 /// One page of Circles, as `GET /v1/circles` and `GET /v1/circles/discover` return it.
 class CirclePage {
@@ -25,12 +27,17 @@ class CircleMember {
     required this.displayName,
     required this.role,
     required this.joinedAt,
+    this.versesRead,
   });
 
   final String userId;
   final String displayName;
   final CircleRole role;
   final DateTime joinedAt;
+
+  /// Verses this member has personally voiced, for the Members tab. Null for a Circle loaded from
+  /// the API: Phase 1 tracks no per-Circle Bible activity at all (see [Circle.percent]'s note).
+  final int? versesRead;
 }
 
 /// A page of a Circle's members. Deliberately has no `total`, so nothing here can expose a member
@@ -47,6 +54,25 @@ class CircleMembersPage {
   final int page;
   final int pageSize;
   final bool hasMore;
+}
+
+/// A Circle finishing a round of its own Bible ("Our Bible was finished for the 3rd time. Round 4
+/// has begun."), for the Home feed's All tab. Phase 1 tracks no per-Circle Bible progress (see the
+/// interface note below), so this is mock data only until that exists.
+class CircleMilestone {
+  const CircleMilestone({
+    required this.id,
+    required this.circleId,
+    required this.circleName,
+    required this.message,
+    required this.occurredAt,
+  });
+
+  final String id;
+  final String circleId;
+  final String circleName;
+  final String message;
+  final DateTime occurredAt;
 }
 
 /// What joining a Circle (directly, or by redeeming an invitation) returns: the Circle as it now
@@ -127,7 +153,10 @@ abstract interface class CircleRepository {
   });
 
   /// Revokes one invitation. Owner/admin only.
-  Future<void> revokeInvite({required String circleId, required String inviteId});
+  Future<void> revokeInvite({
+    required String circleId,
+    required String inviteId,
+  });
 
   /// A page of a Circle's members. Active members only.
   Future<CircleMembersPage> fetchMembers({
@@ -146,4 +175,38 @@ abstract interface class CircleRepository {
     String language = '',
     String country = '',
   });
+
+  /// Recent round-finished milestones for Circles you belong to, newest first, for the Home
+  /// feed. Mock data only for now; the live API returns none (see [CircleMilestone]).
+  Future<List<CircleMilestone>> fetchRecentMilestones();
+
+  /// Every book's collective progress in the Circle's current round, in canon order. Empty when
+  /// progress is not tracked (always empty for a Circle loaded from the API; see [Circle.percent]).
+  Future<List<CircleBookProgress>> fetchBookProgress(String circleId);
+
+  /// Recent prayer-related activity (asked, answered) for the Circle's Updates tab, newest first.
+  /// Verse-readings are not part of this: they come from [BibleStore.recentReadings], filtered to
+  /// this Circle's members. Empty for a Circle loaded from the API: Phase 1 has no per-Circle
+  /// activity feed.
+  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId);
+
+  /// A Circle's own prayer requests, newest first. Always empty for a Circle loaded from the API:
+  /// Phase 1 has no per-Circle prayer board (see [CirclePrayerRequest]'s class note).
+  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId);
+
+  /// Posts a new request to the Circle's own board. Mock mode only: there is nowhere to post this
+  /// live yet, so a caller must not offer this action outside mock mode.
+  Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title});
+
+  /// Marks one of the Circle's own requests as prayed for by you. Mock mode only; see
+  /// [postPrayerRequest].
+  Future<void> prayFor({required String circleId, required String requestId});
+
+  /// Toggles whether you have saved one of the Circle's own requests. Mock mode only; see
+  /// [postPrayerRequest].
+  Future<void> toggleSaved({required String circleId, required String requestId});
+
+  /// Removes a member from the Circle. Owner/admin only, mock mode only: Phase 1 has no
+  /// member-removal endpoint at all, so a caller must not offer this action outside mock mode.
+  Future<void> removeMember({required String circleId, required String userId});
 }

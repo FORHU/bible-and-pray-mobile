@@ -4,6 +4,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/sheet.dart';
 
@@ -54,20 +55,20 @@ class _AuthSheetState extends State<AuthSheet> {
     _emailTaken = false;
   });
 
-  bool _validate() {
+  bool _validate(AppLocalizations l10n) {
     final email = _email.text.trim();
     final password = _password.text;
     setState(() {
-      _nameError = _creating && _name.text.trim().length > maxNameLength ? 'Keep your name under 100 characters.' : null;
+      _nameError = _creating && _name.text.trim().length > maxNameLength ? l10n.authNameTooLongError : null;
       _emailError = email.isEmpty
-          ? 'Enter your email.'
+          ? l10n.authEnterEmailError
           : !_emailPattern.hasMatch(email)
-          ? 'That doesn’t look like an email.'
+          ? l10n.authInvalidEmailError
           : null;
       _passwordError = password.isEmpty
-          ? 'Enter your password.'
+          ? l10n.authEnterPasswordError
           : _creating && password.length < 8
-          ? 'Use at least 8 characters.'
+          ? l10n.authPasswordTooShortError
           : null;
       _formError = null;
       _emailTaken = false;
@@ -76,7 +77,8 @@ class _AuthSheetState extends State<AuthSheet> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_validate()) return;
+    final l10n = AppLocalizations.of(context);
+    if (_busy || !_validate(l10n)) return;
     setState(() => _busy = true);
     try {
       if (_creating) {
@@ -91,11 +93,11 @@ class _AuthSheetState extends State<AuthSheet> {
         _busy = false;
         _emailTaken = _creating && error is Conflict;
         _formError = switch (error) {
-          BadRequest() => 'Check your email and password.',
-          Unauthorized() => 'Wrong email or password.',
-          Conflict() => 'That email already has an account.',
-          NetworkError() => 'Can’t reach BibleNPrayer. Check your connection.',
-          _ => 'Something went wrong. Try again.',
+          BadRequest() => l10n.authBadRequestError,
+          Unauthorized() => l10n.authUnauthorizedError,
+          Conflict() => l10n.authConflictError,
+          NetworkError() => l10n.authNetworkError(l10n.appName),
+          _ => l10n.genericSomethingWentWrongError,
         };
       });
     }
@@ -103,15 +105,16 @@ class _AuthSheetState extends State<AuthSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AutofillGroup(
       child: SheetBody(
         children: [
-          SheetHeader(kicker: 'BibleNPrayer', title: _creating ? 'Create your account' : 'Welcome back'),
+          SheetHeader(kicker: l10n.appName, title: _creating ? l10n.authCreateAccountTitle : l10n.authWelcomeBackTitle),
           if (_creating)
             _AuthField(
               key: const Key('auth-name'),
               controller: _name,
-              hint: 'Name (optional)',
+              hint: l10n.authNameOptionalHint,
               error: _nameError,
               busy: _busy,
               autofill: AutofillHints.name,
@@ -120,7 +123,7 @@ class _AuthSheetState extends State<AuthSheet> {
           _AuthField(
             key: const Key('auth-email'),
             controller: _email,
-            hint: 'Email',
+            hint: l10n.authEmailHint,
             error: _emailError,
             busy: _busy,
             keyboard: TextInputType.emailAddress,
@@ -129,7 +132,7 @@ class _AuthSheetState extends State<AuthSheet> {
           _AuthField(
             key: const Key('auth-password'),
             controller: _password,
-            hint: _creating ? 'Password (at least 8 characters)' : 'Password',
+            hint: _creating ? l10n.authPasswordWithMinHint : l10n.authPasswordHint,
             error: _passwordError,
             busy: _busy,
             obscure: true,
@@ -141,7 +144,7 @@ class _AuthSheetState extends State<AuthSheet> {
             children: [
               AppButton(
                 key: const Key('auth-submit'),
-                label: _busy ? 'Please wait…' : (_creating ? 'Create account' : 'Sign in'),
+                label: _busy ? l10n.authPleaseWaitEllipsis : (_creating ? l10n.authCreateAccountButton : l10n.authSignInButton),
                 expand: true,
                 onPressed: _busy ? null : _submit,
               ),
@@ -155,11 +158,11 @@ class _AuthSheetState extends State<AuthSheet> {
                 ),
               ],
               if (_emailTaken)
-                AppButton(label: 'Sign in instead', variant: AppButtonVariant.plain, expand: true, onPressed: _switchMode),
+                AppButton(label: l10n.authSignInInsteadButton, variant: AppButtonVariant.plain, expand: true, onPressed: _switchMode),
             ],
           ),
           AppButton(
-            label: _creating ? 'Have an account? Sign in' : 'New here? Create an account',
+            label: _creating ? l10n.authSwitchToSignInLink : l10n.authSwitchToCreateLink,
             variant: AppButtonVariant.plain,
             small: true,
             expand: true,

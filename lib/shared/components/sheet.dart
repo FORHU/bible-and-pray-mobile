@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../l10n/gen/app_localizations.dart';
 import 'app_button.dart';
 import 'layout.dart';
 
@@ -83,7 +84,7 @@ class SheetHeader extends StatelessWidget {
         const SizedBox(width: 12),
         Semantics(
           button: true,
-          label: 'Close',
+          label: AppLocalizations.of(context).genericClose,
           child: Material(
             color: AppColors.card,
             shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
@@ -123,7 +124,7 @@ class SuccessView extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 300),
             child: Text(body, textAlign: TextAlign.center, style: AppText.muted),
           ),
-          AppButton(label: 'Done', expand: true, onPressed: () => Navigator.of(context).pop()),
+          AppButton(label: AppLocalizations.of(context).doneButton, expand: true, onPressed: () => Navigator.of(context).pop()),
         ], 12),
       ),
     );

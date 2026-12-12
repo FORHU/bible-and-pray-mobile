@@ -12,18 +12,21 @@ import 'helpers.dart';
 /// that. There is no circles endpoint, so nothing is created, joined or left.
 void main() {
   group('the bottom bar', () {
-    testWidgets('runs Home, Bible, Prayers, Circles, Points, in that order', (tester) async {
+    testWidgets('runs Home, Bible, Prayers, Circles, Points, in that order, Points hidden from the bar', (
+      tester,
+    ) async {
       await startApp(tester);
 
       expect(AppShell.tabOrder, ['Home', 'Bible', 'Prayers', 'Circles', 'Points']);
       expect(AppShell.tabPaths, ['/home', '/bible', '/prayers', '/circles', '/points']);
 
-      // Circles is beside Prayers, and Points is last.
+      // Circles is beside Prayers, and Points is last, even though it is not in the rendered bar.
       expect(AppShell.tabOrder.indexOf('Circles'), AppShell.tabOrder.indexOf('Prayers') + 1);
       expect(AppShell.tabOrder.last, 'Points');
 
-      // Each tab is on screen exactly once: no duplicate entries.
-      for (final label in AppShell.tabOrder) {
+      // The visible bar holds only the four shown tabs: no Points button, no duplicates.
+      expect(find.byKey(const Key('nav-points')), findsNothing);
+      for (final label in ['Home', 'Bible', 'Prayers', 'Circles']) {
         expect(find.byKey(Key('nav-${label.toLowerCase()}')), findsOneWidget, reason: label);
       }
     });
@@ -34,7 +37,8 @@ void main() {
       await tapKey(tester, 'nav-circles');
       expect(find.text('Your circles'), findsOneWidget);
 
-      await tapKey(tester, 'nav-points');
+      // Points has no bottom-bar button, but its route, wallet and balance still work.
+      await goToRoute(tester, '/points');
       expect(find.text('Add points'), findsOneWidget);
       expect(find.text('Your circles'), findsNothing);
 
@@ -180,6 +184,7 @@ void main() {
 
       await tapKey(tester, 'circle-c3'); // Tuesday Bible Study: an ordinary member, not the owner.
       expect(find.text('Tuesday Bible Study'), findsWidgets);
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-leave')), findsOneWidget);
 
       await tapKey(tester, 'circle-leave');
@@ -195,10 +200,10 @@ void main() {
 
       // Santos Family: the example data's admin circle.
       await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-edit')), findsOneWidget);
       expect(find.byKey(const Key('circle-leave')), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Close'));
-      await settle(tester);
+      await tapKey(tester, 'circle-detail-back');
 
       // A circle you just created makes you its owner, who cannot leave.
       await tapKey(tester, 'circle-create');
@@ -206,6 +211,7 @@ void main() {
       await tapKey(tester, 'create-circle-submit');
       await tapText(tester, 'Done');
       await tapText(tester, 'My New Circle');
+      await tapText(tester, 'Members');
       expect(find.byKey(const Key('circle-edit')), findsOneWidget);
       expect(find.byKey(const Key('circle-leave')), findsNothing);
     });

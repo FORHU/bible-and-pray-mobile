@@ -4,6 +4,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/sheet.dart';
 
@@ -43,25 +44,26 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     super.dispose();
   }
 
-  bool _validate() {
+  bool _validate(AppLocalizations l10n) {
     final name = _name.text.trim();
     final city = _city.text.trim();
     final country = _country.text.trim();
     final church = _church.text.trim();
     setState(() {
-      _nameError = name.length > maxNameLength ? 'Keep your name under 100 characters.' : null;
-      _cityError = city.length > maxPlaceLength ? 'Keep your city under 100 characters.' : null;
-      _countryError = country.length > maxPlaceLength ? 'Keep your country under 100 characters.' : null;
-      _churchError = church.length > maxChurchLength ? 'Keep your church under 150 characters.' : null;
+      _nameError = name.length > maxNameLength ? l10n.editProfileNameTooLongError : null;
+      _cityError = city.length > maxPlaceLength ? l10n.editProfileCityTooLongError : null;
+      _countryError = country.length > maxPlaceLength ? l10n.editProfileCountryTooLongError : null;
+      _churchError = church.length > maxChurchLength ? l10n.editProfileChurchTooLongError : null;
       _formError = (name.isEmpty && city.isEmpty && country.isEmpty && church.isEmpty)
-          ? 'Fill in at least one field.'
+          ? l10n.editProfileFillOneFieldError
           : null;
     });
     return _nameError == null && _cityError == null && _countryError == null && _churchError == null && _formError == null;
   }
 
   Future<void> _submit() async {
-    if (_busy || !_validate()) return;
+    final l10n = AppLocalizations.of(context);
+    if (_busy || !_validate(l10n)) return;
     setState(() => _busy = true);
     final name = _name.text.trim();
     final city = _city.text.trim();
@@ -74,17 +76,17 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         country: country.isEmpty ? null : country,
         church: church.isEmpty ? null : church,
       );
-      services.toasts.show('Profile updated.');
+      services.toasts.show(l10n.editProfileUpdatedToast);
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _formError = switch (error) {
-          BadRequest() => 'Check your details and try again.',
-          Unauthorized() => 'Sign in again to update your profile.',
-          NetworkError() => 'Can’t reach BibleNPrayer. Check your connection.',
-          _ => 'Something went wrong. Try again.',
+          BadRequest() => l10n.editProfileBadRequestError,
+          Unauthorized() => l10n.editProfileUnauthorizedError,
+          NetworkError() => l10n.authNetworkError(l10n.appName),
+          _ => l10n.genericSomethingWentWrongError,
         };
       });
     }
@@ -92,22 +94,23 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Your account', title: 'Edit profile'),
+        SheetHeader(kicker: l10n.accountKicker, title: l10n.editProfileTitle),
         _ProfileField(
           key: const Key('profile-name'),
           controller: _name,
-          hint: 'Name',
+          hint: l10n.editProfileNameHint,
           error: _nameError,
           busy: _busy,
           words: true,
         ),
-        _ProfileField(key: const Key('profile-city'), controller: _city, hint: 'City', error: _cityError, busy: _busy, words: true),
+        _ProfileField(key: const Key('profile-city'), controller: _city, hint: l10n.editProfileCityHint, error: _cityError, busy: _busy, words: true),
         _ProfileField(
           key: const Key('profile-country'),
           controller: _country,
-          hint: 'Country',
+          hint: l10n.editProfileCountryHint,
           error: _countryError,
           busy: _busy,
           words: true,
@@ -115,7 +118,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         _ProfileField(
           key: const Key('profile-church'),
           controller: _church,
-          hint: 'Church',
+          hint: l10n.editProfileChurchHint,
           error: _churchError,
           busy: _busy,
           words: true,
@@ -126,7 +129,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           children: [
             AppButton(
               key: const Key('profile-save'),
-              label: _busy ? 'Saving…' : 'Save',
+              label: _busy ? l10n.circleSavingEllipsis : l10n.genericSave,
               expand: true,
               onPressed: _busy ? null : _submit,
             ),

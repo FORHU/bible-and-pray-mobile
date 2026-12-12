@@ -11,6 +11,29 @@ import 'api_exception.dart';
 
 const _httpTraceEnabled = kApiDiagnosticsEnabled;
 
+/// "The recording upload failed. Please try again.", one of the few user-visible strings this
+/// client synthesizes itself rather than relays from the server. [ApiClient] is plain Dart with no
+/// [BuildContext] to read `AppLocalizations` from, so the caller gives it the interface language's
+/// code instead (see [ApiClient.localeCode]), and this switch is kept in step with the ARB
+/// catalogs by hand.
+String uploadFailedMessage(String localeCode) => switch (localeCode) {
+  'ko' => '녹음 업로드에 실패했습니다. 다시 시도해 주세요.',
+  'es' => 'No se pudo subir la grabación. Inténtalo de nuevo.',
+  'tl' => 'Nabigo ang pag-upload ng rekording. Subukan ulit.',
+  'ja' => '録音のアップロードに失敗しました。もう一度お試しください。',
+  _ => 'The recording upload failed. Please try again.',
+};
+
+/// "Please wait a moment and try again.", for the same reason as [uploadFailedMessage]: the
+/// server's own 429 response carried no message to relay.
+String rateLimitedDefaultMessage(String localeCode) => switch (localeCode) {
+  'ko' => '잠시 후 다시 시도해 주세요.',
+  'es' => 'Espera un momento e inténtalo de nuevo.',
+  'tl' => 'Maghintay sandali at subukan ulit.',
+  'ja' => '少し待ってからもう一度お試しください。',
+  _ => 'Please wait a moment and try again.',
+};
+
 /// Gives the client the current access token, and a fresh one when the API says it expired.
 abstract interface class TokenAccess {
   /// The current access token, or null when there is none.
@@ -53,17 +76,24 @@ class ApiClient {
     required String baseUrl,
     this.timeout = const Duration(seconds: 10),
     ApiDiagnosticCollector? diagnostics,
+    String Function()? localeCode,
   }) : _base = baseUrl.endsWith('/')
            ? baseUrl.substring(0, baseUrl.length - 1)
            : baseUrl,
        _diagnostics = _httpTraceEnabled
            ? diagnostics ?? apiDiagnosticCollector
-           : null;
+           : null,
+       _localeCode = localeCode ?? (() => 'en');
 
   final http.Client _http;
   final String _base;
   final Duration timeout;
   final ApiDiagnosticCollector? _diagnostics;
+
+  /// The interface language's code, for the few messages this client must word itself (see
+  /// [uploadFailedMessage], [rateLimitedDefaultMessage]) rather than relay from the server.
+  /// Defaults to English when the caller gives none (most tests).
+  final String Function() _localeCode;
 
   /// Used by calls made with `auth: true`. Set once the session exists.
   TokenAccess? tokens;
@@ -126,18 +156,22 @@ class ApiClient {
   Future<Object?> delete(String path, {bool auth = false}) =>
       _send('DELETE', path, auth: auth);
 
-  /// Posts [bytes] as the body, such as a recording (`audio/wav`).
+  /// Posts [bytes] as the body, such as a recording (`audio/wav`). [headers] adds to, and never
+  /// replaces, the method's own headers (content-type, authorization): use it for extra metadata
+  /// that must not go in the URL, such as prayer text percent-encoded into a request header.
   Future<Object?> postBytes(
     String path,
     List<int> bytes, {
     required String contentType,
     bool auth = false,
+    Map<String, String>? headers,
   }) => _send(
     'POST',
     path,
     bytes: bytes,
     contentType: contentType,
     auth: auth,
+    headers: headers,
     limit: const Duration(seconds: 60),
   );
 
@@ -158,9 +192,7 @@ class ApiClient {
       _traceRequestStatus('POST', url, response.statusCode, redactUrl: true);
       await response.stream.drain<void>().timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const ServerError(
-          'The recording upload failed. Please try again.',
-        );
+        throw ServerError(uploadFailedMessage(_localeCode()));
       }
     } on TimeoutException {
       _diagnostics?.recordFailure(
@@ -262,6 +294,7 @@ class ApiClient {
     bool auth = false,
     bool envelope = true,
     Duration? limit,
+    Map<String, String>? headers,
     void Function(double progress)? onProgress,
   }) async {
     final response = await _sendResponse(
@@ -272,6 +305,7 @@ class ApiClient {
       contentType: contentType,
       auth: auth,
       limit: limit ?? timeout,
+      headers: headers,
       onProgress: onProgress,
     );
     return _unwrap(response, envelope: envelope);
@@ -287,6 +321,7 @@ class ApiClient {
     String accept = 'application/json',
     Duration? limit,
     Duration? totalLimit,
+    Map<String, String>? headers,
     void Function(double progress)? onProgress,
   }) async {
     final deadline = totalLimit == null ? null : _RequestDeadline(totalLimit);
@@ -310,6 +345,7 @@ class ApiClient {
       auth: auth,
       accept: accept,
       limit: requestLimit(),
+      headers: headers,
       onProgress: onProgress,
       deadline: deadline,
     );
@@ -386,6 +422,7 @@ class ApiClient {
     required String accept,
     required Duration limit,
     required void Function(double progress)? onProgress,
+    Map<String, String>? headers,
     _RequestDeadline? deadline,
   }) async {
     final abort = deadline == null ? null : Completer<void>();
@@ -407,6 +444,7 @@ class ApiClient {
     }
     final token = auth ? tokens?.accessToken : null;
     if (token != null) request.headers['authorization'] = 'Bearer $token';
+    if (headers != null) request.headers.addAll(headers);
     if (abort != null && deadline != null) {
       return _sendWithOverallDeadline(request, abort, deadline, onProgress);
     }
@@ -539,7 +577,7 @@ class ApiClient {
       404 => NotFound(text, code),
       409 => Conflict(text, code),
       429 => RateLimited(
-        message is String ? message : 'Please wait a moment and try again.',
+        message is String ? message : rateLimitedDefaultMessage(_localeCode()),
         code,
         _retryAt(response.headers),
       ),

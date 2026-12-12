@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/playback.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -82,8 +83,7 @@ class _AllPrayerVoicesSheetState extends State<_AllPrayerVoicesSheet> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'Could not load every prayer. Check your connection and retry.',
+          () => _error = AppLocalizations.of(context).voicesLoadAllFailed,
         );
       }
     } finally {
@@ -93,17 +93,18 @@ class _AllPrayerVoicesSheetState extends State<_AllPrayerVoicesSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: services.player,
       builder: (context, _) => SheetBody(
         children: [
-          SheetHeader(kicker: 'Prayer Wall', title: widget.title),
+          SheetHeader(kicker: l10n.prayerWallKicker, title: widget.title),
           if (_loading) const LinearProgressIndicator(),
           if (_error != null)
             Row(
               children: [
                 Expanded(child: Text(_error!, style: AppText.small)),
-                TextButton(onPressed: _load, child: const Text('Retry')),
+                TextButton(onPressed: _load, child: Text(l10n.bibleActionRetry)),
               ],
             ),
           Column(
@@ -118,7 +119,7 @@ class _AllPrayerVoicesSheetState extends State<_AllPrayerVoicesSheet> {
                 ),
               if (!_loading && _error == null && _voices.isEmpty)
                 Text(
-                  'No prayer recordings are available for this request.',
+                  l10n.voicesNoneForRequest,
                   style: AppText.small,
                 ),
             ], 8),
@@ -129,6 +130,54 @@ class _AllPrayerVoicesSheetState extends State<_AllPrayerVoicesSheet> {
   }
 }
 
+/// "Prayer partner", for a [PlaybackItem] built with no [BuildContext] (a pure prayer-voice
+/// construction, reachable from outside any widget), kept in step with the ARB catalogs by hand
+/// instead, for the same reason as [Reader._you].
+String prayerPartnerFallbackName(String localeCode) => switch (localeCode) {
+  'ko' => '기도 동반자',
+  'es' => 'Compañero de oración',
+  'tl' => 'Kasamang nananalangin',
+  'ja' => '祈りの仲間',
+  _ => 'Prayer partner',
+};
+
+/// "Prayer from {name}", for the same reason as [prayerPartnerFallbackName].
+String prayerFromNameLabel(String localeCode, String name) => switch (localeCode) {
+  'ko' => '$name의 기도',
+  'es' => 'Oración de $name',
+  'tl' => 'Panalangin mula kay $name',
+  'ja' => '$nameさんの祈り',
+  _ => 'Prayer from $name',
+};
+
+/// "{name}'s prayer": the request's own voice, by the person who asked for it — a different
+/// identity from whoever is praying in response (see [prayerFromNameLabel]), for the same reason
+/// as [prayerPartnerFallbackName]. Only used once a real display name is known; an anonymous
+/// request or one with no name on file keeps the generic "Your request"/"Their request" label
+/// instead (see [requesterLabelFor]), rather than invent an identity.
+String requesterPrayerLabel(String localeCode, String name) => switch (localeCode) {
+  'ko' => '$name의 기도',
+  'es' => 'La oración de $name',
+  'tl' => 'Panalangin ni $name',
+  'ja' => '$nameさんの祈り',
+  _ => "$name's prayer",
+};
+
+/// [PrayerRequest.author] values that are not a real name (see its own doc comment): the
+/// backend sends the literal "Anonymous" when the owner chose to hide their name, and "A prayer
+/// partner" when they didn't but have none on file. Neither is ever wrapped in a possessive label.
+const _notARealName = {'Anonymous', 'A prayer partner'};
+
+/// The request's voice-playback title: "{name}'s prayer" once [request]'s owner has a real,
+/// known display name, or the existing generic ownership label when the name is anonymous,
+/// missing, or not yet loaded.
+String requesterLabelFor(AppLocalizations l10n, String localeCode, PrayerRequest request) {
+  final author = request.author.trim();
+  final hasRealName = author.isNotEmpty && !_notARealName.contains(author);
+  if (hasRealName) return requesterPrayerLabel(localeCode, author);
+  return request.isMine ? l10n.yourRequestLabel : l10n.theirRequestLabel;
+}
+
 /// What the player shows while [voice] plays: "Prayer from Maria Santos", then the request title.
 PlaybackItem prayerPlayback(
   VoicePrayer voice, {
@@ -136,12 +185,13 @@ PlaybackItem prayerPlayback(
   required String requestTitle,
   void Function()? onStarted,
 }) {
+  final localeCode = services.locale.language.code;
   final person = _mockPerson(voice);
-  final name = voice.displayName ?? person?.name ?? 'Prayer partner';
+  final name = voice.displayName ?? person?.name ?? prayerPartnerFallbackName(localeCode);
   final audioUrl = _usablePrayerAudioUrl(voice.audioUrl);
   return PlaybackItem(
     key: key,
-    label: 'Prayer from $name',
+    label: prayerFromNameLabel(localeCode, name),
     subtitle: requestTitle,
     text: voice.transcript,
     voice: person == null ? 0 : mockPeople.indexOf(person),
@@ -187,6 +237,7 @@ class PrayerVoiceRow extends StatelessWidget {
     this.bars = 14,
     this.textWidth = 110,
     this.compact = false,
+    this.responseTint = false,
     this.trailing = const [],
     this.onStarted,
   });
@@ -198,6 +249,10 @@ class PrayerVoiceRow extends StatelessWidget {
   final int bars;
   final double textWidth;
   final bool compact;
+
+  /// The Wall card's warm-tan look for a response under the original recording. Scoped to this
+  /// row only: [VoiceRow]'s own `compact` background is unchanged for every other caller.
+  final bool responseTint;
   final List<Widget> trailing;
 
   /// Called only after the playback engine confirms that the voice has started.
@@ -205,8 +260,10 @@ class PrayerVoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final localeCode = services.locale.language.code;
     final person = _mockPerson(voice);
-    final name = voice.displayName ?? person?.name ?? 'Prayer partner';
+    final name = voice.displayName ?? person?.name ?? prayerPartnerFallbackName(localeCode);
     final audioUrl = _usablePrayerAudioUrl(voice.audioUrl);
     // Playable means a URL or a bundled clip. Without either, a repository that does not simulate
     // missing audio says so plainly rather than offering a play button that would do nothing.
@@ -221,9 +278,9 @@ class PrayerVoiceRow extends StatelessWidget {
             ? const EdgeInsets.fromLTRB(6, 6, 10, 6)
             : const EdgeInsets.fromLTRB(8, 8, 12, 8),
         decoration: BoxDecoration(
-          color: compact ? AppColors.bg : AppColors.card,
+          color: responseTint ? AppColors.warmSoft : (compact ? AppColors.bg : AppColors.card),
           borderRadius: BorderRadius.circular(compact ? 16 : 18),
-          border: Border.all(color: AppColors.line),
+          border: responseTint ? null : Border.all(color: AppColors.line),
         ),
         child: Row(
           children: [
@@ -238,16 +295,16 @@ class PrayerVoiceRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Prayer from $name',
+                    prayerFromNameLabel(localeCode, name),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink,
                     ),
                   ),
-                  const Text(
-                    'Prayer recording unavailable or expired',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                  Text(
+                    l10n.prayerRecordingUnavailable,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                   ),
                 ],
               ),
@@ -256,7 +313,7 @@ class PrayerVoiceRow extends StatelessWidget {
         ),
       );
     }
-    final location = voice.city ?? person?.city ?? 'Location not shared';
+    final location = voice.city ?? person?.city ?? l10n.locationNotShared;
     return ListenableBuilder(
       listenable: services.player,
       builder: (context, _) {
@@ -266,16 +323,18 @@ class PrayerVoiceRow extends StatelessWidget {
         return VoiceRow(
           title: name,
           subtitle: failed
-              ? 'Could not play - tap to retry'
+              ? l10n.bibleCouldNotPlayRetry
               : loading
-              ? 'Loading recording...'
-              : '$location · ${formatClock(voice.seconds)}',
+              ? l10n.bibleLoadingRecording
+              : l10n.requestLocationDuration(location, formatClock(voice.seconds)),
           textWidth: textWidth,
           compact: compact,
+          backgroundColor: responseTint ? AppColors.warmSoft : null,
+          borderColor: responseTint ? Colors.transparent : null,
           playLabel: failed
-              ? 'Retry prayer from $name'
-              : 'Play prayer from $name',
-          stopLabel: 'Stop prayer from $name',
+              ? l10n.retryPrayerFromName(name)
+              : l10n.playPrayerFromName(name),
+          stopLabel: l10n.stopPrayerFromName(name),
           showStop: playing,
           onPlay: () {
             services.player.play(

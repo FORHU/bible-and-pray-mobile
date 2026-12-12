@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../models/prayer_request.dart';
+import '../sheets/cancel_request_sheet.dart';
 import '../sheets/love_gift_sheet.dart';
 import 'my_requests_section.dart';
 import 'prayer_voice_row.dart';
@@ -28,16 +30,15 @@ class MyRequestPage extends StatefulWidget {
 class _MyRequestPageState extends State<MyRequestPage> {
   bool _answering = false;
 
-  Future<void> _markAnswered(String requestId) async {
+  Future<void> _markAnswered(BuildContext context, String requestId) async {
     if (_answering) return;
     setState(() => _answering = true);
+    final l10n = AppLocalizations.of(context);
     try {
       await services.prayers.markAnswered(requestId);
-      services.toasts.show(
-        'Request marked answered. Your replies are in History.',
-      );
+      services.toasts.show(l10n.myRequestMarkedAnsweredToast);
     } catch (_) {
-      services.toasts.show('Could not update this request. Try again.');
+      services.toasts.show(l10n.requestUpdateFailedToast);
     } finally {
       if (mounted) setState(() => _answering = false);
     }
@@ -45,6 +46,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final prayers = services.prayers;
     final m = widget.request;
     final voices = m.voices;
@@ -57,21 +59,21 @@ class _MyRequestPageState extends State<MyRequestPage> {
             CircleIconButton(
               icon: LucideIcons.chevronLeft,
               iconSize: 20,
-              semanticLabel: 'Back to your requests',
+              semanticLabel: l10n.myRequestBackSemantics,
               onPressed: prayers.closeMyRequest,
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Your request',
-                style: TextStyle(
+                l10n.yourRequestLabel,
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                   color: AppColors.ink,
                 ),
               ),
             ),
-            CapChip('${m.hoursLeft}h left'),
+            CapChip(l10n.hoursLeftChip(m.hoursLeft)),
           ],
         ),
         PhotoCard(
@@ -85,12 +87,12 @@ class _MyRequestPageState extends State<MyRequestPage> {
             children: [
               PillRow(
                 left: Pill(
-                  m.anonymous ? 'Posted anonymously' : 'Posted with your name',
+                  m.anonymous ? l10n.postedAnonymously : l10n.postedWithName,
                 ),
                 right: Pill(
                   m.answered
-                      ? 'God answered'
-                      : '${m.prayedCount} / ${PrayerRequest.maxPrayers} prayers',
+                      ? l10n.godAnsweredLabel
+                      : l10n.prayersCountChip(m.prayedCount, PrayerRequest.maxPrayers),
                   light: true,
                 ),
               ),
@@ -116,7 +118,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'people prayed for you',
+                          l10n.peoplePrayedForYou,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.card.withValues(alpha: .85),
@@ -131,18 +133,18 @@ class _MyRequestPageState extends State<MyRequestPage> {
           ),
         ),
         if (m.kind == RequestKind.voice && m.originalRequest != null)
-          RequestBody(request: m.originalRequest!, big: true),
-        if (m.kind == RequestKind.text && m.text != null)
+          RequestBody(request: m.originalRequest!, big: true, textLabel: l10n.yourWrittenRequestLabel)
+        else if (m.text != null)
           WrittenRequest(
             text: m.text!,
             big: true,
-            label: 'Your written request',
+            label: l10n.yourWrittenRequestLabel,
           ),
         Row(
           children: [
             Expanded(
               child: AppButton(
-                label: 'Play all',
+                label: l10n.myRequestsPlayAll,
                 icon: Icons.play_arrow_rounded,
                 expand: true,
                 onPressed: voices.isEmpty
@@ -158,7 +160,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
               Expanded(
                 child: m.answered
                     ? AppButton(
-                        label: m.gifted ? 'Gift sent' : 'Love gift',
+                        label: m.gifted ? l10n.giftSentLabel : l10n.loveGiftLabel,
                         icon: LucideIcons.gift,
                         variant: AppButtonVariant.white,
                         expand: true,
@@ -168,7 +170,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
                       )
                     : AppButton(
                         key: Key('mark-answered-mine-${m.id}'),
-                        label: _answering ? 'Marking' : 'God answered',
+                        label: _answering ? l10n.markingLabel : l10n.godAnsweredLabel,
                         variant: AppButtonVariant.white,
                         expand: true,
                         trailing: _answering
@@ -182,26 +184,30 @@ class _MyRequestPageState extends State<MyRequestPage> {
                             : null,
                         onPressed: _answering
                             ? null
-                            : () => _markAnswered(m.id),
+                            : () => _markAnswered(context, m.id),
                       ),
               ),
             ],
           ],
         ),
+        if (prayers.supportsHistoryActions && !m.answered)
+          AppButton(
+            key: Key('cancel-request-${m.id}'),
+            label: l10n.myRequestCancelButton,
+            variant: AppButtonVariant.plain,
+            expand: true,
+            onPressed: () => showCancelRequestSheet(context, m.id),
+          ),
         KeepNote(
           prayers.supportsHistoryActions
-              ? 'The voices are kept for ${m.hoursLeft} more hours, then deleted to save storage. Your request text '
-                    'and the names of everyone who prayed stay in History, so you can pray again or thank them later.'
-              : 'The voices are kept for ${m.hoursLeft} more hours, then deleted. The request status and names of '
-                    'people who prayed are retained.',
+              ? l10n.historyDeletedKeepNote(m.hoursLeft)
+              : l10n.historyRetainedKeepNote(m.hoursLeft),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: gapped([
             if (voices.isEmpty)
-              const FinePrint(
-                'No prayers yet. Your request is on the wall now.',
-              ),
+              FinePrint(l10n.noPrayersYetFinePrint),
             for (var i = 0; i < voices.length; i++)
               PrayerVoiceRow(
                 voice: voices[i],
@@ -211,7 +217,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
                 bars: 18,
                 textWidth: 116,
                 trailing: [
-                  if (prayers.isNewVoice(m.id, i)) const CountBadge('new'),
+                  if (prayers.isNewVoice(m.id, i)) CountBadge(l10n.voiceNewBadge),
                 ],
                 onStarted: () => prayers.heardPrayer(m.id, i),
               ),
@@ -232,7 +238,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: LinkLabel(
-                      '+ ${formatCount(m.prayedCount - voices.length)} more prayers',
+                      l10n.morePrayersLinkLabel(m.prayedCount - voices.length),
                       chevron: true,
                     ),
                   ),

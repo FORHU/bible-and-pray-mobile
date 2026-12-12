@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/api/api_diagnostics.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 
 const _diagnosticsChannel = MethodChannel('com.forhu.biblenprayer/diagnostics');
@@ -24,7 +25,7 @@ class ApiDiagnosticsAction extends StatelessWidget {
     if (!enabled) return const SizedBox.shrink();
     return AppButton(
       key: const Key('account-api-diagnostics'),
-      label: 'Diagnostics',
+      label: AppLocalizations.of(context).accountDiagnosticsButton,
       variant: AppButtonVariant.white,
       expand: true,
       onPressed: onPressed,

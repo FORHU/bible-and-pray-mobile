@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -65,6 +66,7 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
       stores: [services.prayers, services.points],
       alsoListenTo: [services.player],
       builder: (context) {
+        final l10n = AppLocalizations.of(context);
         final prayers = services.prayers;
         final tab = prayers.tab;
         if (prayers.openRequestId case final id?) {
@@ -74,34 +76,44 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
         }
         final (kicker, title) = switch (tab) {
           PrayerTab.wall => (
-            '${prayers.openCount} open requests',
-            'Someone needs your voice',
+            l10n.wallOpenRequestsKicker(prayers.openCount),
+            l10n.wallNeedsVoiceTitle,
           ),
           PrayerTab.mine => (
-            '${prayers.myRequests.length} of ${PrayerStore.maxOpenRequests} open requests',
-            'Your prayer requests',
+            l10n.mineOpenRequestsKicker(prayers.myRequests.length, PrayerStore.maxOpenRequests),
+            l10n.minePrayerRequestsTitle,
           ),
-          PrayerTab.history => ('Your past requests', 'Prayer history'),
+          PrayerTab.history => (l10n.historyPastRequestsKicker, l10n.historyTitle),
         };
         return Stack(
           children: [
             TabScreen(
               children: [
-                const TopBar(title: 'Prayers'),
+                TopBar(title: l10n.navPrayers),
                 TitleBlock(kicker: kicker, title: title),
                 const _PrayerTabs(),
                 switch (tab) {
                   PrayerTab.wall => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _WallControls(),
-                      if (prayers.wallError != null)
+                      // Not const: it reads services.prayers.filters directly, so it must be a
+                      // new (non-identical) instance each rebuild or Flutter's element diffing
+                      // skips rebuilding it entirely and its selected-state pills never update.
+                      _WallControls(),
+                      // A fixed gap below the filter/action controls, distinct from the 12px
+                      // between cards: without it the controls sit flush against the wall content.
+                      const SizedBox(height: 16),
+                      if (prayers.wallError != null) ...[
                         _WallLoadError(
                           message: prayers.wallError!,
                           onRetry: prayers.retryWallLoad,
                         ),
-                      if (prayers.wallLoading && prayers.requests.isNotEmpty)
+                        const SizedBox(height: 16),
+                      ],
+                      if (prayers.wallLoading && prayers.requests.isNotEmpty) ...[
                         const LinearProgressIndicator(minHeight: 2),
+                        const SizedBox(height: 16),
+                      ],
                       if (prayers.requests.isEmpty && prayers.wallLoading)
                         const Padding(
                           padding: EdgeInsets.all(24),
@@ -117,17 +129,19 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
                           for (final r in prayers.requests)
                             RequestCard(request: r),
                         ], 12),
-                      if (prayers.hasMoreWall || prayers.loadingMore)
+                      if (prayers.hasMoreWall || prayers.loadingMore) ...[
+                        const SizedBox(height: 16),
                         AppButton(
                           label: prayers.loadingMore
-                              ? 'Loading…'
-                              : 'Load more requests',
+                              ? l10n.loadingEllipsis
+                              : l10n.wallLoadMoreRequests,
                           variant: AppButtonVariant.white,
                           expand: true,
                           onPressed: prayers.loadingMore || prayers.wallLoading
                               ? null
                               : prayers.loadMore,
                         ),
+                      ],
                     ],
                   ),
                   PrayerTab.mine => const MyRequestsSection(),
@@ -141,7 +155,7 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
                 // Clear of the now-playing bar when it is showing.
                 bottom: services.player.current != null ? 88 : 16,
                 child: AppButton(
-                  label: 'Ask for prayer',
+                  label: l10n.askForPrayerButton,
                   icon: LucideIcons.plus,
                   shadow: true,
                   onPressed: () => showNewRequestSheet(context),
@@ -175,7 +189,9 @@ class _WallControlsState extends State<_WallControls> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: gapped([
       TextField(
@@ -188,7 +204,7 @@ class _WallControlsState extends State<_WallControls> {
           );
         },
         decoration: InputDecoration(
-          hintText: 'Search requests',
+          hintText: l10n.prayerSearchHint,
           prefixIcon: const Icon(LucideIcons.search, size: 18),
           filled: true,
           fillColor: AppColors.card,
@@ -216,38 +232,29 @@ class _WallControlsState extends State<_WallControls> {
           children: gapped(
             [
               _WallPill(
-                'Newest',
+                l10n.wallSortNewest,
                 selected:
                     services.prayers.filters.sort == PrayerWallSort.newest,
                 onTap: () => _set(sort: PrayerWallSort.newest),
               ),
               _WallPill(
-                'Ending soon',
+                l10n.wallSortEndingSoon,
                 selected:
                     services.prayers.filters.sort == PrayerWallSort.endingSoon,
                 onTap: () => _set(sort: PrayerWallSort.endingSoon),
               ),
               _WallPill(
-                'Saved',
+                l10n.wallFilterSaved,
                 selected: services.prayers.filters.savedOnly,
                 onTap: () => _set(saved: !services.prayers.filters.savedOnly),
               ),
               _WallPill(
-                'Not prayed today',
+                l10n.wallFilterNotPrayedToday,
                 selected: services.prayers.filters.notPrayedToday,
                 onTap: () =>
                     _set(notPrayed: !services.prayers.filters.notPrayedToday),
               ),
-              AppButton(
-                label: 'Filters',
-                icon: LucideIcons.slidersHorizontal,
-                small: true,
-                variant: AppButtonVariant.white,
-                onPressed: () => showAppSheet<void>(
-                  context,
-                  (_) => const _PrayerFilterSheet(),
-                ),
-              ),
+              _FiltersButton(),
             ],
             7,
             axis: Axis.horizontal,
@@ -255,12 +262,43 @@ class _WallControlsState extends State<_WallControls> {
         ),
       ),
     ], 12),
-  );
+    );
+  }
 
   void _set({PrayerWallSort? sort, bool? saved, bool? notPrayed}) {
     final current = services.prayers.filters;
     services.prayers.updateFilters(
       current.copyWith(sort: sort, savedOnly: saved, notPrayedToday: notPrayed),
+    );
+  }
+}
+
+/// Matches the artifact's `.fbtn`: a plain white button, filled dark with the active count once a
+/// category or prayer-count filter is set from the filter sheet, as a persistent-selection state
+/// (unlike the ordinary "Load more" or "Ask for prayer" buttons, which never carry a selection).
+class _FiltersButton extends StatelessWidget {
+  const _FiltersButton();
+
+  static int _activeCount(PrayerWallFilters filters) {
+    var n = 0;
+    if (filters.category != null) n++;
+    // The filter sheet always sends the slider's current bounds, even when left at its full
+    // 0–100 default: only count the prayer-count filter as active once it has actually narrowed.
+    if ((filters.minimumPrayerCount ?? 0) > 0 || (filters.maximumPrayerCount ?? 100) < 100) n++;
+    return n;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final active = _activeCount(services.prayers.filters);
+    return AppButton(
+      key: const Key('prayer-filters-button'),
+      label: active > 0 ? l10n.filtersButtonActive(active) : l10n.filtersButtonLabel,
+      icon: LucideIcons.slidersHorizontal,
+      small: true,
+      variant: active > 0 ? AppButtonVariant.dark : AppButtonVariant.white,
+      onPressed: () => showAppSheet<void>(context, (_) => const _PrayerFilterSheet()),
     );
   }
 }
@@ -311,22 +349,24 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
   );
 
   @override
-  Widget build(BuildContext context) => SheetBody(
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SheetBody(
     children: [
-      const SheetHeader(kicker: 'Prayer Wall', title: 'Filters'),
-      const Text('Category', style: AppText.h3),
+      SheetHeader(kicker: l10n.prayerWallKicker, title: l10n.filtersTitle),
+      Text(l10n.genericCategory, style: AppText.h3),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           _WallPill(
-            'All',
+            l10n.categoryAllOption,
             selected: _category == null,
             onTap: () => setState(() => _category = null),
           ),
           for (final category in services.prayers.categories)
             _WallPill(
-              category,
+              prayerCategoryLabel(l10n, category),
               selected: _category == category,
               onTap: () => setState(() => _category = category),
             ),
@@ -334,7 +374,7 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
       ),
       Row(
         children: [
-          const Expanded(child: Text('Prayer count', style: AppText.h3)),
+          Expanded(child: Text(l10n.filterPrayerCountLabel, style: AppText.h3)),
           Text(
             '${_count.start.round()}–${_count.end.round()}',
             style: AppText.muted,
@@ -349,19 +389,19 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
         activeColor: AppColors.espresso,
         onChanged: (value) => setState(() => _count = value),
       ),
-      const Row(
+      Row(
         children: [
-          Icon(LucideIcons.languages, size: 17, color: AppColors.muted),
-          SizedBox(width: 8),
-          Expanded(child: Text('Language')),
-          StatusTag('English'),
+          const Icon(LucideIcons.languages, size: 17, color: AppColors.muted),
+          const SizedBox(width: 8),
+          Expanded(child: Text(l10n.filterLanguageLabel)),
+          StatusTag(l10n.languageNameEnglish),
         ],
       ),
       Row(
         children: [
           Expanded(
             child: AppButton(
-              label: 'Clear',
+              label: l10n.genericClear,
               variant: AppButtonVariant.white,
               onPressed: () {
                 services.prayers.updateFilters(
@@ -377,7 +417,7 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: AppButton(
-              label: 'Show requests',
+              label: l10n.filterShowRequests,
               onPressed: () {
                 services.prayers.updateFilters(
                   services.prayers.filters.copyWith(
@@ -394,7 +434,8 @@ class _PrayerFilterSheetState extends State<_PrayerFilterSheet> {
         ],
       ),
     ],
-  );
+    );
+  }
 }
 
 class _WallEmpty extends StatelessWidget {
@@ -411,7 +452,9 @@ class _WallEmpty extends StatelessWidget {
       filters.maximumPrayerCount != null;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
     padding: const EdgeInsets.all(22),
     decoration: BoxDecoration(
       color: AppColors.card,
@@ -424,21 +467,22 @@ class _WallEmpty extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           filtered
-              ? 'No requests match these filters'
-              : 'No open prayer requests yet',
+              ? l10n.wallEmptyFilteredTitle
+              : l10n.wallEmptyTitle,
           style: AppText.h3,
         ),
         const SizedBox(height: 4),
         Text(
           filtered
-              ? 'Try another search or clear a filter.'
-              : 'Tap Ask for prayer to share a request.',
+              ? l10n.wallEmptyFilteredBody
+              : l10n.wallEmptyBody,
           textAlign: TextAlign.center,
           style: AppText.muted,
         ),
       ],
     ),
-  );
+    );
+  }
 }
 
 class _WallLoadError extends StatelessWidget {
@@ -462,7 +506,7 @@ class _WallLoadError extends StatelessWidget {
             style: const TextStyle(color: AppColors.noteText, fontSize: 13),
           ),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Retry')),
+        TextButton(onPressed: onRetry, child: Text(AppLocalizations.of(context).bibleActionRetry)),
       ],
     ),
   );
@@ -476,17 +520,18 @@ class _PrayerTabs extends StatelessWidget {
       Watch([services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final prayers = services.prayers;
     final newPrayers = prayers.newPrayerCount;
     return SegmentedTabs<PrayerTab>(
       segments: [
-        const Segment(value: PrayerTab.wall, label: 'Wall'),
+        Segment(value: PrayerTab.wall, label: l10n.prayerTabWall),
         Segment(
           value: PrayerTab.mine,
-          label: 'For me',
+          label: l10n.prayerTabForMe,
           badge: newPrayers > 0 ? CountBadge('$newPrayers') : null,
         ),
-        const Segment(value: PrayerTab.history, label: 'History'),
+        Segment(value: PrayerTab.history, label: l10n.prayerTabHistory),
       ],
       selected: prayers.tab,
       onChanged: prayers.showTab,

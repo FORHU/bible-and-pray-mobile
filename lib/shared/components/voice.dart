@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../people.dart';
 import 'basics.dart';
 
@@ -131,7 +132,7 @@ class CountdownRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '$hoursLeft hours left',
+      label: AppLocalizations.of(context).countdownHoursLeftSemantics(hoursLeft),
       child: SizedBox(
         width: 42,
         height: 42,
@@ -193,6 +194,8 @@ class VoiceRow extends StatelessWidget {
     this.wave,
     this.trailing = const [],
     this.compact = false,
+    this.backgroundColor,
+    this.borderColor,
     this.showStop = false,
     this.stopLabel,
     this.onStop,
@@ -209,6 +212,14 @@ class VoiceRow extends StatelessWidget {
   final Widget? wave;
   final List<Widget> trailing;
   final bool compact;
+
+  /// Overrides the usual bg-or-card background (a prayer response's warm tan, say), leaving every
+  /// other caller's look untouched.
+  final Color? backgroundColor;
+
+  /// Overrides the usual hairline border (a prayer response has none), leaving every other
+  /// caller's look untouched.
+  final Color? borderColor;
   final bool showStop;
   final String? stopLabel;
   final VoidCallback? onStop;
@@ -253,16 +264,16 @@ class VoiceRow extends StatelessWidget {
           ? const EdgeInsets.fromLTRB(6, 6, 10, 6)
           : const EdgeInsets.fromLTRB(8, 8, 12, 8),
       decoration: BoxDecoration(
-        color: compact ? AppColors.bg : AppColors.card,
+        color: backgroundColor ?? (compact ? AppColors.bg : AppColors.card),
         borderRadius: BorderRadius.circular(compact ? 16 : 18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: borderColor ?? AppColors.line),
       ),
       child: Row(
         children: [
           PlayButton(
             onPressed: showStop ? (onStop ?? onPlay) : onPlay,
             semanticLabel: showStop
-                ? (stopLabel ?? 'Stop playback')
+                ? (stopLabel ?? AppLocalizations.of(context).voiceRowStopPlaybackSemantics)
                 : playLabel,
             size: compact ? 32 : 40,
             showStop: showStop,

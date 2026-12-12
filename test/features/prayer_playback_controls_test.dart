@@ -12,6 +12,8 @@ import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/features/prayers/components/prayer_voice_row.dart';
 import 'package:biblenprayer/features/prayers/components/request_body.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations_en.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +131,145 @@ void main() {
     expect(services.player.current, isNull);
   });
 
+  testWidgets('a request with a real author name shows a possessive prayer title', (
+    tester,
+  ) async {
+    const request = PrayerRequest(
+      id: 'request-2',
+      title: 'Please pray for healing',
+      author: 'Hannah',
+      place: 'Davao',
+      hoursLeft: 12,
+      prayedCount: 1,
+      transcript: 'Please pray for healing.',
+      voices: [],
+      requestSeconds: 8,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/request-2.wav',
+    );
+    await tester.pumpWidget(_app(const RequestBody(request: request)));
+
+    expect(find.text("Hannah's prayer"), findsOneWidget);
+    expect(find.text('Your request'), findsNothing);
+    expect(find.text('Their request'), findsNothing);
+  });
+
+  testWidgets('your own request with a real name also shows the possessive title, not "Your request"', (
+    tester,
+  ) async {
+    const request = PrayerRequest(
+      id: 'request-3',
+      title: 'Please pray for healing',
+      author: 'Robert',
+      place: 'Davao',
+      hoursLeft: 12,
+      prayedCount: 1,
+      transcript: 'Please pray for healing.',
+      voices: [],
+      requestSeconds: 8,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/request-3.wav',
+      isMine: true,
+    );
+    await tester.pumpWidget(_app(const RequestBody(request: request)));
+
+    expect(find.text("Robert's prayer"), findsOneWidget);
+    expect(find.text('Your request'), findsNothing);
+  });
+
+  testWidgets('an anonymous request keeps the generic label, not "Anonymous\'s prayer"', (
+    tester,
+  ) async {
+    const request = PrayerRequest(
+      id: 'request-4',
+      title: 'Please pray for healing',
+      author: 'Anonymous',
+      place: 'Davao',
+      hoursLeft: 12,
+      prayedCount: 1,
+      transcript: 'Please pray for healing.',
+      voices: [],
+      requestSeconds: 8,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/request-4.wav',
+    );
+    await tester.pumpWidget(_app(const RequestBody(request: request)));
+
+    expect(find.text('Their request'), findsOneWidget);
+    expect(find.text("Anonymous's prayer"), findsNothing);
+  });
+
+  testWidgets('a request with no name on file keeps the generic label, not "A prayer partner\'s prayer"', (
+    tester,
+  ) async {
+    const request = PrayerRequest(
+      id: 'request-5',
+      title: 'Please pray for healing',
+      author: 'A prayer partner',
+      place: 'Davao',
+      hoursLeft: 12,
+      prayedCount: 1,
+      transcript: 'Please pray for healing.',
+      voices: [],
+      requestSeconds: 8,
+      kind: RequestKind.voice,
+      requestAudioUrl: 'https://audio.example/request-5.wav',
+    );
+    await tester.pumpWidget(_app(const RequestBody(request: request)));
+
+    expect(find.text('Their request'), findsOneWidget);
+    expect(find.text("A prayer partner's prayer"), findsNothing);
+  });
+
+  test('requesterPrayerLabel uses a genuine possessive form in every supported language', () {
+    expect(requesterPrayerLabel('en', 'Maria'), "Maria's prayer");
+    expect(requesterPrayerLabel('es', 'Maria'), 'La oración de Maria');
+    expect(requesterPrayerLabel('tl', 'Maria'), 'Panalangin ni Maria');
+    expect(requesterPrayerLabel('ja', 'Maria'), 'Mariaさんの祈り');
+    expect(requesterPrayerLabel('ko', 'Maria'), 'Maria의 기도');
+  });
+
+  test('requesterLabelFor falls back to the generic label only when no real name is known', () {
+    final l10n = AppLocalizationsEn();
+    const named = PrayerRequest(
+      id: 'r',
+      title: 't',
+      author: 'Maria',
+      place: '',
+      hoursLeft: 1,
+      prayedCount: 0,
+      transcript: 't',
+      voices: [],
+      requestSeconds: 0,
+    );
+    const anonymous = PrayerRequest(
+      id: 'r',
+      title: 't',
+      author: 'Anonymous',
+      place: '',
+      hoursLeft: 1,
+      prayedCount: 0,
+      transcript: 't',
+      voices: [],
+      requestSeconds: 0,
+    );
+    const noNameOnFile = PrayerRequest(
+      id: 'r',
+      title: 't',
+      author: 'A prayer partner',
+      place: '',
+      hoursLeft: 1,
+      prayedCount: 0,
+      transcript: 't',
+      voices: [],
+      requestSeconds: 0,
+      isMine: true,
+    );
+    expect(requesterLabelFor(l10n, 'en', named), "Maria's prayer");
+    expect(requesterLabelFor(l10n, 'en', anonymous), 'Their request');
+    expect(requesterLabelFor(l10n, 'en', noNameOnFile), 'Your request');
+  });
+
   testWidgets('playback errors and disposed rows do not leave a stale Stop', (
     tester,
   ) async {
@@ -155,7 +296,11 @@ void main() {
   });
 }
 
-Widget _app(Widget child) => MaterialApp(home: Scaffold(body: child));
+Widget _app(Widget child) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: child),
+);
 
 Widget _responseRow(String key, String name) => PrayerVoiceRow(
   voice: VoicePrayer(
