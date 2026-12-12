@@ -3140,6 +3140,54 @@ abstract class AppLocalizations {
   /// **'Could not leave. Check your connection and try again.'**
   String get circleLeaveFailedError;
 
+  /// No description provided for @circleUpdatesLoadFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this circle’s activity.'**
+  String get circleUpdatesLoadFailedError;
+
+  /// No description provided for @circleProgressLoadFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this circle’s Bible progress.'**
+  String get circleProgressLoadFailedError;
+
+  /// No description provided for @circlePrayersLoadFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this circle’s prayer requests.'**
+  String get circlePrayersLoadFailedError;
+
+  /// No description provided for @circleMembersLoadFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this circle’s members.'**
+  String get circleMembersLoadFailedError;
+
+  /// No description provided for @circleRemoveOwnerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The circle’s owner cannot be removed.'**
+  String get circleRemoveOwnerError;
+
+  /// No description provided for @circleRemoveForbiddenError.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not allowed to remove members of this circle.'**
+  String get circleRemoveForbiddenError;
+
+  /// No description provided for @circleRemoveAlreadyGoneError.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer a member of this circle.'**
+  String circleRemoveAlreadyGoneError(String name);
+
+  /// No description provided for @circleRemoveFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove this member. Check your connection and try again.'**
+  String get circleRemoveFailedError;
+
   /// No description provided for @circleDetailTitle.
   ///
   /// In en, this message translates to:
@@ -3361,6 +3409,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} prayed for {message}'**
   String circleUpdatePrayedLabel(String name, String message);
+
+  /// No description provided for @circleUpdateRequestAnsweredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} marked “{message}” answered'**
+  String circleUpdateRequestAnsweredLabel(String name, String message);
+
+  /// No description provided for @circleUpdateReadingChangedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} set the circle’s reading to {message}'**
+  String circleUpdateReadingChangedLabel(String name, String message);
 
   /// No description provided for @circleBibleOverlineLabel.
   ///

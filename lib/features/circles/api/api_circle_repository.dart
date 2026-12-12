@@ -1,7 +1,7 @@
 import '../../../app/api/api_client.dart';
 import 'circle_repository.dart';
 
-/// Circle calls backed by bible-and-pray-api's Phase 1 Circles API (`/v1/circles`).
+/// Circle calls backed by bible-and-pray-api's Circles API (`/v1/circles`).
 class ApiCircleRepository implements CircleRepository {
   ApiCircleRepository(this._client);
 
@@ -259,13 +259,22 @@ class ApiCircleRepository implements CircleRepository {
   Future<List<CircleBookProgress>> fetchBookProgress(String circleId) async => const [];
 
   @override
-  /// Phase 1 has no per-Circle activity feed; the Updates tab shows only members' own
-  /// verse-readings (from `BibleStore.recentReadings`) in live mode, with no prayer-related items.
-  Future<List<CircleUpdate>> fetchPrayerUpdates(String circleId) async => const [];
+  /// Not wired to `GET /v1/circles/:id/updates` yet (a later milestone): an empty page, so the
+  /// Updates tab shows only members' own verse-readings in live mode, exactly as before.
+  Future<CircleUpdatePage> fetchPrayerUpdates(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async => const CircleUpdatePage.empty();
 
   @override
-  /// Phase 1 has no per-Circle prayer board; the Prayers tab simply shows none in live mode.
-  Future<List<CirclePrayerRequest>> fetchPrayerRequests(String circleId) async => const [];
+  /// Not wired to `GET /v1/circles/:id/prayers` yet (a later milestone): an empty page, so the
+  /// Prayers tab shows none in live mode, exactly as before.
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async => const CirclePrayerPage.empty();
 
   @override
   /// Never called live: a caller must only offer "Ask for prayer" in mock mode (see the interface
@@ -284,20 +293,36 @@ class ApiCircleRepository implements CircleRepository {
       throw UnsupportedError('Circle prayer boards are mock-only; there is no live endpoint yet.');
 
   @override
-  /// Never called live: a caller must only offer member removal in mock mode, since Phase 1 has no
-  /// such endpoint at all (see the interface note on [CircleRepository.removeMember]).
-  Future<void> removeMember({required String circleId, required String userId}) =>
-      throw UnsupportedError('Phase 1 has no member-removal endpoint.');
+  Future<void> removeMember({required String circleId, required String userId}) async {
+    final response = _map(
+      await _client.delete('/v1/circles/$circleId/members/$userId', auth: true),
+    );
+    if (response['removed'] != true) {
+      throw const FormatException(
+        'Remove member response did not confirm the change.',
+      );
+    }
+  }
 
   static String _visibility(CircleVisibility visibility) =>
       visibility == CircleVisibility.private ? 'private' : 'public';
 
-  static Map<String, dynamic> _map(Object? value) =>
-      value is Map<String, dynamic>
-      ? value
-      : value is Map
-      ? value.cast<String, dynamic>()
-      : <String, dynamic>{};
+  /// A JSON object from a response body, with null preserved as null.
+  ///
+  /// Some Circle reads answer `{message: null}` to mean "nothing is set at all" — the shared
+  /// reading selection does (`GET /v1/circles/:id/reading`). Flattening that to an empty map would
+  /// turn "no selection" into a selection whose every field happens to be missing, so callers that
+  /// can be told "nothing" must read it through here and branch on null themselves.
+  static Map<String, dynamic>? mapOrNull(Object? value) {
+    if (value == null) return null;
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return value.cast<String, dynamic>();
+    return <String, dynamic>{};
+  }
+
+  /// [mapOrNull] for the responses that must be an object: an absent body reads as empty, which
+  /// then fails the explicit field checks at each call site rather than passing silently.
+  static Map<String, dynamic> _map(Object? value) => mapOrNull(value) ?? <String, dynamic>{};
 
   static String _string(Object? value) => value is String ? value : '';
 }

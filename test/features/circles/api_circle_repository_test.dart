@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:biblenprayer/app/api/api_client.dart';
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/features/circles/api/api_circle_repository.dart';
 import 'package:biblenprayer/features/circles/api/circle_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -248,5 +249,106 @@ void main() {
     final repo = ApiCircleRepository(client);
 
     await expectLater(repo.fetchMyCircles(), throwsFormatException);
+  });
+
+  group('mapOrNull', () {
+    test('keeps an absent body distinct from an empty one', () {
+      // The distinction matters for the endpoints that answer `{message: null}` to mean "there is
+      // none" (the shared reading selection). Folding null into an empty map would turn "no
+      // reading set" into "a reading with every field missing", so null stays null.
+      expect(ApiCircleRepository.mapOrNull(null), isNull);
+      expect(ApiCircleRepository.mapOrNull(<String, dynamic>{}), isEmpty);
+    });
+
+    test('passes a map through and widens a Map<dynamic, dynamic>', () {
+      expect(ApiCircleRepository.mapOrNull({'a': 1}), {'a': 1});
+      expect(ApiCircleRepository.mapOrNull(<dynamic, dynamic>{'a': 1}), {'a': 1});
+    });
+
+    test('a non-map body reads as empty rather than throwing here', () {
+      // Each parser decides what a missing field means; this helper only normalises the shape.
+      expect(ApiCircleRepository.mapOrNull('not a map'), isEmpty);
+      expect(ApiCircleRepository.mapOrNull(<int>[1, 2]), isEmpty);
+    });
+  });
+
+  group('removeMember', () {
+    test('sends a DELETE to the member and accepts {removed: true}', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(jsonEncode({'message': {'removed': true}}), 200);
+      });
+      final repo = ApiCircleRepository(client);
+
+      await repo.removeMember(circleId: 'c1', userId: 'u9');
+
+      expect(calls.single.method, 'DELETE');
+      expect(calls.single.url.path, '/v1/circles/c1/members/u9');
+      expect(calls.single.headers['authorization'], 'Bearer demo-token');
+    });
+
+    test('percent-encodes ids rather than letting them change the path', () async {
+      final calls = <http.Request>[];
+      final client = clientFor((request) async {
+        calls.add(request);
+        return http.Response(jsonEncode({'message': {'removed': true}}), 200);
+      });
+      final repo = ApiCircleRepository(client);
+
+      await repo.removeMember(circleId: 'c1', userId: 'a b');
+
+      expect(calls.single.url.pathSegments, ['v1', 'circles', 'c1', 'members', 'a b']);
+    });
+
+    test('a 403 surfaces as Forbidden, carrying the rule it broke', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'owner_cannot_be_removed', 'message': 'Nope.'}),
+          403,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.removeMember(circleId: 'c1', userId: 'u9'),
+        throwsA(isA<Forbidden>().having((e) => e.code, 'code', 'owner_cannot_be_removed')),
+      );
+    });
+
+    test('a 404 surfaces as NotFound, for a member who is already gone', () async {
+      final client = clientFor(
+        (request) async => http.Response(
+          jsonEncode({'code': 'circle_not_found', 'message': 'Gone.'}),
+          404,
+        ),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(
+        repo.removeMember(circleId: 'c1', userId: 'u9'),
+        throwsA(isA<NotFound>().having((e) => e.code, 'code', 'circle_not_found')),
+      );
+    });
+
+    test('a 200 that does not confirm the change throws FormatException', () async {
+      final client = clientFor(
+        (request) async => http.Response(jsonEncode({'message': {'removed': false}}), 200),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(repo.removeMember(circleId: 'c1', userId: 'u9'), throwsFormatException);
+    });
+
+    test('a null envelope throws rather than reading as a silent success', () async {
+      // `{message: null}` must not collapse into an empty map that then reads as "no removed
+      // field, so nothing happened" -- it is a malformed answer and says so.
+      final client = clientFor(
+        (request) async => http.Response(jsonEncode({'message': null}), 200),
+      );
+      final repo = ApiCircleRepository(client);
+
+      await expectLater(repo.removeMember(circleId: 'c1', userId: 'u9'), throwsFormatException);
+    });
   });
 }

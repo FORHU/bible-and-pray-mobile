@@ -1923,6 +1923,38 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not leave. Check your connection and try again.';
 
   @override
+  String get circleUpdatesLoadFailedError =>
+      'Could not load this circle’s activity.';
+
+  @override
+  String get circleProgressLoadFailedError =>
+      'Could not load this circle’s Bible progress.';
+
+  @override
+  String get circlePrayersLoadFailedError =>
+      'Could not load this circle’s prayer requests.';
+
+  @override
+  String get circleMembersLoadFailedError =>
+      'Could not load this circle’s members.';
+
+  @override
+  String get circleRemoveOwnerError => 'The circle’s owner cannot be removed.';
+
+  @override
+  String get circleRemoveForbiddenError =>
+      'You are not allowed to remove members of this circle.';
+
+  @override
+  String circleRemoveAlreadyGoneError(String name) {
+    return '$name is no longer a member of this circle.';
+  }
+
+  @override
+  String get circleRemoveFailedError =>
+      'Could not remove this member. Check your connection and try again.';
+
+  @override
   String get circleDetailTitle => 'Circle';
 
   @override
@@ -2039,6 +2071,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String circleUpdatePrayedLabel(String name, String message) {
     return '$name prayed for $message';
+  }
+
+  @override
+  String circleUpdateRequestAnsweredLabel(String name, String message) {
+    return '$name marked “$message” answered';
+  }
+
+  @override
+  String circleUpdateReadingChangedLabel(String name, String message) {
+    return '$name set the circle’s reading to $message';
   }
 
   @override

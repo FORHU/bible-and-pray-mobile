@@ -1937,6 +1937,39 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo salir. Revisa tu conexión e inténtalo de nuevo.';
 
   @override
+  String get circleUpdatesLoadFailedError =>
+      'No se pudo cargar la actividad de este círculo.';
+
+  @override
+  String get circleProgressLoadFailedError =>
+      'No se pudo cargar el progreso bíblico de este círculo.';
+
+  @override
+  String get circlePrayersLoadFailedError =>
+      'No se pudieron cargar las peticiones de oración de este círculo.';
+
+  @override
+  String get circleMembersLoadFailedError =>
+      'No se pudieron cargar los miembros de este círculo.';
+
+  @override
+  String get circleRemoveOwnerError =>
+      'No se puede quitar a la persona propietaria del círculo.';
+
+  @override
+  String get circleRemoveForbiddenError =>
+      'No tienes permiso para quitar miembros de este círculo.';
+
+  @override
+  String circleRemoveAlreadyGoneError(String name) {
+    return '$name ya no es miembro de este círculo.';
+  }
+
+  @override
+  String get circleRemoveFailedError =>
+      'No se pudo quitar a este miembro. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
   String get circleDetailTitle => 'Círculo';
 
   @override
@@ -2053,6 +2086,16 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String circleUpdatePrayedLabel(String name, String message) {
     return '$name oró por $message';
+  }
+
+  @override
+  String circleUpdateRequestAnsweredLabel(String name, String message) {
+    return '$name marcó “$message” como respondida';
+  }
+
+  @override
+  String circleUpdateReadingChangedLabel(String name, String message) {
+    return '$name cambió la lectura del círculo a $message';
   }
 
   @override

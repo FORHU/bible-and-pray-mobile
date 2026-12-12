@@ -1835,6 +1835,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get circleLeaveFailedError => '退会できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get circleUpdatesLoadFailedError => 'このサークルの活動を読み込めませんでした。';
+
+  @override
+  String get circleProgressLoadFailedError => 'このサークルの聖書の進捗を読み込めませんでした。';
+
+  @override
+  String get circlePrayersLoadFailedError => 'このサークルの祈りのリクエストを読み込めませんでした。';
+
+  @override
+  String get circleMembersLoadFailedError => 'このサークルのメンバーを読み込めませんでした。';
+
+  @override
+  String get circleRemoveOwnerError => 'サークルのオーナーは削除できません。';
+
+  @override
+  String get circleRemoveForbiddenError => 'このサークルのメンバーを削除する権限がありません。';
+
+  @override
+  String circleRemoveAlreadyGoneError(String name) {
+    return '$nameさんはこのサークルのメンバーではありません。';
+  }
+
+  @override
+  String get circleRemoveFailedError =>
+      'このメンバーを削除できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
   String get circleDetailTitle => 'サークル';
 
   @override
@@ -1951,6 +1978,16 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String circleUpdatePrayedLabel(String name, String message) {
     return '$nameさんが$messageのために祈りました';
+  }
+
+  @override
+  String circleUpdateRequestAnsweredLabel(String name, String message) {
+    return '$nameさんが「$message」を祈りが聞かれたとしました';
+  }
+
+  @override
+  String circleUpdateReadingChangedLabel(String name, String message) {
+    return '$nameさんがサークルの通読箇所を$messageにしました';
   }
 
   @override
