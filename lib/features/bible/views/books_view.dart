@@ -6,6 +6,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -13,7 +14,6 @@ import '../../../shared/components/top_bar.dart';
 import '../../library/models/offline_book.dart';
 import '../components/book_row.dart';
 import '../components/edition_panel.dart';
-import '../components/language_selector.dart';
 import '../models/book.dart';
 
 /// The Bible tab: languages (English by default), the chosen translation's round, and its 66 books.
@@ -26,6 +26,7 @@ class BooksView extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([services.bible, services.library]),
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         final bible = services.bible;
         if (bible.error != null) {
           final downloads = services.library.downloads;
@@ -34,9 +35,8 @@ class BooksView extends StatelessWidget {
         if (!bible.isLoaded) return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
         return TabScreen(
           children: [
-            const TopBar(title: 'Bible'),
-            const TitleBlock(kicker: 'One verse, one voice', title: 'The Bible, read by all of us'),
-            const LanguageSelector(),
+            TopBar(title: l10n.navBible),
+            TitleBlock(kicker: l10n.bibleScreenKicker, title: l10n.bibleScreenTitle),
             const EditionPanel(),
             ..._books(context),
           ],
@@ -46,15 +46,16 @@ class BooksView extends StatelessWidget {
   }
 
   List<Widget> _books(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     if (bible.booksError != null) {
       return [
         Panel(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('The ${bible.language} books could not load', style: AppText.h3, textAlign: TextAlign.center),
-            const Text('Check your connection and try again.', style: AppText.muted, textAlign: TextAlign.center),
-            AppButton(label: 'Try again', variant: AppButtonVariant.white, small: true, onPressed: bible.retryBooks),
+            Text(l10n.bibleBooksLoadFailed(bible.language), style: AppText.h3, textAlign: TextAlign.center),
+            Text(l10n.loadFailedBody, style: AppText.muted, textAlign: TextAlign.center),
+            AppButton(label: l10n.loadFailedRetry, variant: AppButtonVariant.white, small: true, onPressed: bible.retryBooks),
           ],
         ),
       ];
@@ -64,8 +65,8 @@ class BooksView extends StatelessWidget {
       return const [Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(strokeWidth: 2.5)))];
     }
     return [
-      _Testament(title: 'Old Testament', books: books.where((b) => b.order <= 39).toList()),
-      _Testament(title: 'New Testament', books: books.where((b) => b.order > 39).toList()),
+      _Testament(title: l10n.bibleOldTestament, books: books.where((b) => b.order <= 39).toList()),
+      _Testament(title: l10n.bibleNewTestament, books: books.where((b) => b.order > 39).toList()),
       FinePrint('${bible.edition.name}. ${bible.edition.attribution}'),
     ];
   }
@@ -79,17 +80,18 @@ class _Testament extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        SectionHeader(title, trailing: LinkLabel('${books.length} books')),
+        SectionHeader(title, trailing: LinkLabel(l10n.booksCountLabel(books.length))),
         for (final book in books)
           BookRow(
             key: Key('book-${book.id}'),
             book: book,
-            detail: _detail(book),
+            detail: _detail(l10n, book),
             trailing: book.isRead
-                ? const StatusTag('Read', positive: true)
+                ? StatusTag(l10n.tagRead, positive: true)
                 : Text('${book.percentRead}%', style: AppText.small.copyWith(fontFeatures: AppText.tabular)),
             onTap: () => context.go('/bible/${book.id}'),
           ),
@@ -98,10 +100,10 @@ class _Testament extends StatelessWidget {
   }
 
   /// The chapters you read; on a second line, the verse you voiced (a different thing).
-  static String _detail(Book book) {
-    final read = '${book.chaptersRead} / ${book.chapters} ${book.chapters == 1 ? 'chapter' : 'chapters'} read';
+  static String _detail(AppLocalizations l10n, Book book) {
+    final read = l10n.bibleChaptersReadDetail(book.chaptersRead, book.chapters);
     return switch (book.myVerse) {
-      final mine? => '$read\nYou voiced $mine',
+      final mine? => '$read\n${l10n.bibleYouVoiced(mine)}',
       null => read,
     };
   }
@@ -115,11 +117,12 @@ class _OfflineBooks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return TabScreen(
       children: [
-        const TopBar(title: 'Bible'),
-        const TitleBlock(kicker: 'You are offline', title: 'Your downloaded books'),
-        const KeepNote('These read without internet. Voices, recording and the other books come back when you are connected.'),
+        TopBar(title: l10n.navBible),
+        TitleBlock(kicker: l10n.bibleOfflineKicker, title: l10n.bibleOfflineTitle),
+        KeepNote(l10n.bibleOfflineKeepNote),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: gapped([
@@ -132,14 +135,14 @@ class _OfflineBooks extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(LucideIcons.bookOpen, color: AppColors.ink),
                   title: Text(d.bookName, style: AppText.h3),
-                  subtitle: Text('${d.translation} · ${d.chapterCount} chapters', style: AppText.small),
-                  trailing: const StatusTag('Downloaded', positive: true),
+                  subtitle: Text(l10n.bibleOfflineSubtitle(d.translation, d.chapterCount), style: AppText.small),
+                  trailing: StatusTag(l10n.tagDownloaded, positive: true),
                   onTap: () => context.go('/bible/${d.bookId}?version=${d.version}'),
                 ),
               ),
           ], 10),
         ),
-        AppButton(label: 'Try to connect again', variant: AppButtonVariant.white, onPressed: () => services.bible.load(force: true)),
+        AppButton(label: l10n.bibleTryToConnect, variant: AppButtonVariant.white, onPressed: () => services.bible.load(force: true)),
       ],
     );
   }
@@ -152,15 +155,16 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: gapped([
-            const Text('The Bible could not load', style: AppText.h3),
-            const Text('Check your connection and try again.', style: AppText.muted, textAlign: TextAlign.center),
-            AppButton(label: 'Try again', variant: AppButtonVariant.white, onPressed: onRetry),
+            Text(l10n.bibleLoadFailedTitle, style: AppText.h3),
+            Text(l10n.loadFailedBody, style: AppText.muted, textAlign: TextAlign.center),
+            AppButton(label: l10n.loadFailedRetry, variant: AppButtonVariant.white, onPressed: onRetry),
           ], 10),
         ),
       ),

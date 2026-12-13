@@ -5,6 +5,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -61,13 +62,14 @@ class _VerseSheetState extends State<VerseSheet> {
     super.dispose();
   }
 
-  static String _explain(ApiException e, String action) => switch (e) {
-    NetworkError() => 'You are offline. Connect and try again.',
-    Unauthorized() => 'Sign in with your email account to $action.',
+  static String _explain(AppLocalizations l10n, ApiException e, String signInSentence) => switch (e) {
+    NetworkError() => l10n.offlineConnectRetry,
+    Unauthorized() => signInSentence,
     _ => e.message,
   };
 
   Future<void> _upload() async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _uploading = true;
       _uploadProblem = null;
@@ -77,13 +79,14 @@ class _VerseSheetState extends State<VerseSheet> {
       if (mounted) setState(() => _uploaded = true);
     } on ApiException catch (e) {
       // Taken first or another book reading: the store reloaded, so the sheet now shows why.
-      if (mounted) setState(() => _uploadProblem = _explain(e, 'record a verse'));
+      if (mounted) setState(() => _uploadProblem = _explain(l10n, e, l10n.bibleSignInToRecord));
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
   }
 
   Future<void> _sendReport() async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _sendingReport = true;
       _reportProblem = null;
@@ -94,7 +97,7 @@ class _VerseSheetState extends State<VerseSheet> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
-        _reportProblem = _explain(e, 'report a voice-over');
+        _reportProblem = _explain(l10n, e, l10n.bibleSignInToReport);
         if (e is Conflict) _reporting = false;
       });
     } finally {
@@ -107,15 +110,16 @@ class _VerseSheetState extends State<VerseSheet> {
     return ListenableBuilder(
       listenable: Listenable.merge([store, services.bible, services.player, _recorder]),
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         final verse = store.chapter.verse(widget.verse)!;
         if (_uploaded) {
           final left = 66 - services.bible.booksVoiced;
           return SheetBody(
             children: [
               SuccessView(
-                title: 'Uploaded',
-                body: 'You are the voice of ${verse.reference}. '
-                    '${left > 0 ? 'You can voice one verse in each of the other $left books.' : 'You have voiced a verse in all 66 books.'}',
+                title: l10n.bibleUploadedTitle,
+                body: '${l10n.bibleVoiceOfVerse(verse.reference)} '
+                    '${left > 0 ? l10n.bibleOtherBooksLeft(left) : l10n.journeyVoiceAllDone}',
               ),
             ],
           );
@@ -125,10 +129,10 @@ class _VerseSheetState extends State<VerseSheet> {
           return SheetBody(
             children: [
               SuccessView(
-                title: 'Report sent',
+                title: l10n.bibleReportSentTitle,
                 body:
-                    'Thank you. ${verse.reference} now has $n ${n == 1 ? 'report' : 'reports'}. '
-                    '${outcome.status.awaitingReview ? 'A moderator will listen and decide; it stays up until then.' : 'When six listeners report a voice-over, a moderator listens and decides.'}',
+                    '${l10n.bibleReportThankYou(verse.reference, n)} '
+                    '${outcome.status.awaitingReview ? l10n.bibleReportAwaitingReview : l10n.bibleReportThreshold}',
               ),
             ],
           );
@@ -143,26 +147,26 @@ class _VerseSheetState extends State<VerseSheet> {
               child: Text(verse.text, textDirection: store.textDirection, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
             ),
             if (reading != null)
-              if (_reporting && !reading.reportedByMe) ..._reportForm(reading) else ..._voiced(verse, reading)
+              if (_reporting && !reading.reportedByMe) ..._reportForm(context, reading) else ..._voiced(context, verse, reading)
             else if (store.voicesUnavailable)
-              const Panel(
+              Panel(
                 gap: 4,
                 children: [
-                  Text('You are offline.', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text('Voices and recording come back when you are connected.', style: AppText.small),
+                  Text(l10n.bibleOfflineNoticeTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(l10n.bibleOfflineVoicesNote, style: AppText.small),
                 ],
               )
             else if (!store.canRead)
-              _bookTaken()
+              _bookTaken(l10n)
             else
-              ..._recorderFlow(verse),
+              ..._recorderFlow(l10n, verse),
           ],
         );
       },
     );
   }
 
-  Widget _bookTaken() {
+  Widget _bookTaken(AppLocalizations l10n) {
     final bible = services.bible;
     final next = bible.nextBookToRead;
     final mine = bible.myVerseIn(store.bookId);
@@ -170,10 +174,10 @@ class _VerseSheetState extends State<VerseSheet> {
       gap: 4,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const Text('You have already contributed a voice-over for this book.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(l10n.bibleBookTakenTitle, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
-          '${mine == null ? '' : 'You voiced $mine. '}One verse per book, so this one is for someone else.'
-          '${next == null ? '' : ' ${next.name} is your next book.'}',
+          '${mine == null ? '' : '${l10n.bibleYouVoiced(mine)}. '}${l10n.bibleForSomeoneElse}'
+          '${next == null ? '' : ' ${l10n.bibleNextBookIs(next.name)}'}',
           textAlign: TextAlign.center,
           style: AppText.muted,
         ),
@@ -182,28 +186,37 @@ class _VerseSheetState extends State<VerseSheet> {
     );
   }
 
-  List<Widget> _recorderFlow(Verse verse) {
+  List<Widget> _recorderFlow(AppLocalizations l10n, Verse verse) {
     final clip = _recorder.clip;
     return [
-      const Panel(
+      Panel(
         gap: 4,
         children: [
-          Text('This verse is yours to voice.', style: TextStyle(fontWeight: FontWeight.w700)),
-          Text('Record it, listen back, then upload. You can voice one verse in each book, and nobody can replace it.', style: AppText.small),
+          Text(l10n.bibleThisVerseYoursToVoice, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(l10n.bibleRecordListenUpload, style: AppText.small),
         ],
       ),
-      RecorderPanel(controller: _recorder, label: 'Read the verse aloud', playbackText: verse.text),
+      RecorderPanel(controller: _recorder, label: l10n.bibleReadVerseAloud, playbackText: verse.text),
       if (_uploadProblem != null) _Notice(_uploadProblem!),
       AppButton(
         key: const Key('upload-verse'),
-        label: _uploading ? 'Uploading…' : 'Upload my verse',
+        label: _uploading ? l10n.bibleUploading : l10n.bibleUploadMyVerse,
         expand: true,
         onPressed: !_uploading && _recorder.phase == RecorderPhase.done && clip != null ? _upload : null,
       ),
     ];
   }
 
-  List<Widget> _voiced(Verse verse, Reading reading) {
+  static String _reasonLabel(AppLocalizations l10n, ReportReason reason) => switch (reason) {
+    ReportReason.profanity => l10n.reportReasonProfanity,
+    ReportReason.unclear => l10n.reportReasonUnclear,
+    ReportReason.wrongVerse => l10n.reportReasonWrongVerse,
+    ReportReason.inappropriate => l10n.reportReasonInappropriate,
+    ReportReason.other => l10n.reportReasonOther,
+  };
+
+  List<Widget> _voiced(BuildContext context, Verse verse, Reading reading) {
+    final l10n = AppLocalizations.of(context);
     final reader = Reader.of(reading);
     final key = verseKey(verse);
     final status = reading.status;
@@ -213,35 +226,34 @@ class _VerseSheetState extends State<VerseSheet> {
     final failed = player.hasError(key);
     final duration = formatClock(reading.seconds);
     final subtitle = [
-      if (failed) 'Could not play. Tap to retry.'
-      else if (loading) 'Loading recording…'
-      else if (playing) 'Playing'
+      if (failed) l10n.bibleCouldNotPlayRetry
+      else if (loading) l10n.bibleLoadingRecording
+      else if (playing) l10n.biblePlayingNow
       else if (reader.detail.isNotEmpty) reader.detail,
       duration,
     ].join(' · ');
+    final action = playing || loading ? l10n.bibleActionStop : failed ? l10n.bibleActionRetry : l10n.bibleActionPlay;
     return [
       // "Someone took this verse first": the upload was refused and their voice is now shown.
       if (_uploadProblem != null) _Notice(_uploadProblem!),
       VoiceRow(
         title: reader.name,
         subtitle: subtitle,
-        titleBadge: status.awaitingReview ? const StatusTag('Under review') : null,
+        titleBadge: status.awaitingReview ? StatusTag(l10n.bibleUnderReviewTag) : null,
         showStop: playing || loading,
-        playLabel: '${playing || loading ? 'Stop' : failed ? 'Retry' : 'Play'} ${verse.reference} read by ${reader.name}',
+        playLabel: l10n.biblePlayVerseLabel(action, verse.reference, reader.name),
         onPlay: playing || loading ? player.stop : () => player.play(verseItem(verse, reading)),
         wave: WaveMini(seed: verse.number + 4, bars: 14, active: playing),
       ),
       Text(
-        status.awaitingReview
-            ? 'Listeners reported this voice-over and a moderator is reviewing it. It stays up until a decision.'
-            : 'One voice per verse, first come, first served. Every accent and every age is welcome, so there is no voting on voices.',
+        status.awaitingReview ? l10n.bibleAwaitingReviewNote : l10n.bibleOneVoicePerVerseNote,
         style: AppText.small,
       ),
       if (_reportProblem != null) _Notice(_reportProblem!),
       if (reading.isMine)
-        const Align(alignment: Alignment.centerLeft, child: StatusTag('This is your verse', positive: true))
+        Align(alignment: Alignment.centerLeft, child: StatusTag(l10n.bibleThisIsYourVerse, positive: true))
       else if (reading.reportedByMe)
-        const Text('You have already reported this voice-over. A moderator will review it.', style: AppText.small)
+        Text(l10n.bibleAlreadyReportedNote, style: AppText.small)
       else
         Align(
           alignment: Alignment.centerLeft,
@@ -254,14 +266,17 @@ class _VerseSheetState extends State<VerseSheet> {
                 _reportProblem = null;
               }),
               borderRadius: BorderRadius.circular(8),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.flag, size: 15, color: AppColors.flag),
-                    SizedBox(width: 6),
-                    Text('Report Voice-Over', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.flag)),
+                    const Icon(LucideIcons.flag, size: 15, color: AppColors.flag),
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.bibleReportVoiceOver,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.flag),
+                    ),
                   ],
                 ),
               ),
@@ -271,17 +286,18 @@ class _VerseSheetState extends State<VerseSheet> {
     ];
   }
 
-  List<Widget> _reportForm(Reading reading) {
+  List<Widget> _reportForm(BuildContext context, Reading reading) {
+    final l10n = AppLocalizations.of(context);
     return [
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: gapped([
-          const Text('What is wrong with this voice-over?', style: AppText.h2),
+          Text(l10n.bibleWhatIsWrong, style: AppText.h2),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: gapped([
               for (final reason in ReportReason.values)
-                _ReasonButton(label: reason.label, selected: reason == _reason, onTap: () => setState(() => _reason = reason)),
+                _ReasonButton(label: _reasonLabel(l10n, reason), selected: reason == _reason, onTap: () => setState(() => _reason = reason)),
             ], 8),
           ),
           if (_reason == ReportReason.other)
@@ -291,17 +307,17 @@ class _VerseSheetState extends State<VerseSheet> {
               maxLength: 500,
               maxLines: 3,
               minLines: 2,
-              decoration: const InputDecoration(hintText: 'Tell the moderators what is wrong (optional)', border: OutlineInputBorder()),
+              decoration: InputDecoration(hintText: l10n.bibleReportNoteHint, border: const OutlineInputBorder()),
             ),
-          const Text('Accents, age and pronunciation are never a reason to report. A moderator listens and decides.', style: AppText.small),
+          Text(l10n.bibleReportReasonNote, style: AppText.small),
           if (_reportProblem != null) _Notice(_reportProblem!),
           AppButton(
             key: const Key('send-report'),
-            label: _sendingReport ? 'Sending…' : 'Send report',
+            label: _sendingReport ? l10n.bibleSendingReport : l10n.bibleSendReport,
             expand: true,
             onPressed: _reason == null || _sendingReport ? null : _sendReport,
           ),
-          AppButton(label: 'Back', variant: AppButtonVariant.plain, expand: true, onPressed: () => setState(() => _reporting = false)),
+          AppButton(label: l10n.genericBack, variant: AppButtonVariant.plain, expand: true, onPressed: () => setState(() => _reporting = false)),
         ], 10),
       ),
     ];

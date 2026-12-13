@@ -7,10 +7,12 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/sheet.dart';
 import '../models/circle.dart';
+import '../views/circles_view.dart' show circleKindLabel;
 
 Future<void> showDiscoverCirclesSheet(BuildContext context) =>
     showAppSheet<void>(context, (_) => const DiscoverCirclesSheet());
@@ -52,10 +54,12 @@ class _DiscoverCirclesSheetState extends State<DiscoverCirclesSheet> {
     try {
       await services.circles.joinPublic(circle.id);
       if (mounted) setState(() => _joined.add(circle.id));
+    } on NetworkError {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).offlineConnectRetry);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not join. Check your connection and try again.');
+      if (mounted) setState(() => _error = AppLocalizations.of(context).circleJoinFailedError);
     } finally {
       if (mounted) setState(() => _joining.remove(circle.id));
     }
@@ -63,13 +67,14 @@ class _DiscoverCirclesSheetState extends State<DiscoverCirclesSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: services.circles,
       builder: (context, _) {
         final store = services.circles;
         return SheetBody(
           children: [
-            const SheetHeader(kicker: 'Churches, fellowships, friends', title: 'Find a public circle'),
+            SheetHeader(kicker: l10n.circlesKicker, title: l10n.circlesFindHeaderTitle),
             TextField(
               key: const Key('discover-search'),
               controller: _search,
@@ -77,7 +82,7 @@ class _DiscoverCirclesSheetState extends State<DiscoverCirclesSheet> {
               onSubmitted: (q) => store.searchDiscover(q),
               style: const TextStyle(fontSize: 15, color: AppColors.ink),
               decoration: InputDecoration(
-                hintText: 'Search by name',
+                hintText: l10n.circleSearchByNameHint,
                 hintStyle: const TextStyle(color: AppColors.faint),
                 prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.faint),
                 filled: true,
@@ -97,8 +102,8 @@ class _DiscoverCirclesSheetState extends State<DiscoverCirclesSheet> {
             else if (store.discoverItems.isEmpty)
               Text(
                 _search.text.trim().isEmpty
-                    ? 'No public circles yet.'
-                    : 'No public circles match “${_search.text.trim()}”.',
+                    ? l10n.circleNoPublicCirclesYet
+                    : l10n.circleNoPublicCirclesMatch(_search.text.trim()),
                 style: AppText.muted,
               )
             else
@@ -114,7 +119,7 @@ class _DiscoverCirclesSheetState extends State<DiscoverCirclesSheet> {
                     ),
                   if (store.discoverHasMore)
                     AppButton(
-                      label: store.discoverLoading ? 'Loading…' : 'Load more',
+                      label: store.discoverLoading ? l10n.loadingEllipsis : l10n.genericLoadMore,
                       variant: AppButtonVariant.white,
                       expand: true,
                       onPressed: store.discoverLoading ? null : store.loadMoreDiscover,
@@ -139,6 +144,7 @@ class _DiscoverRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -153,13 +159,13 @@ class _DiscoverRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(circle.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(circle.kind, style: AppText.small),
+                Text(circleKindLabel(l10n, circle), style: AppText.small),
               ],
             ),
           ),
           const SizedBox(width: 10),
           AppButton(
-            label: joined ? 'Joined' : (joining ? 'Joining…' : 'Join'),
+            label: joined ? l10n.circleJoinedButton : (joining ? l10n.circleJoiningEllipsis : l10n.circleJoinButton),
             variant: joined ? AppButtonVariant.white : AppButtonVariant.dark,
             small: true,
             onPressed: joined || joining ? null : onJoin,

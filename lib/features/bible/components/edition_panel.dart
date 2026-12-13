@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 
@@ -13,6 +14,7 @@ class EditionPanel extends StatelessWidget {
   Widget build(BuildContext context) => Watch([services.bible], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     final edition = bible.edition;
     return Panel(
@@ -20,10 +22,13 @@ class EditionPanel extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('${edition.language} · ${edition.translation} · Round ${formatCount(edition.round)}', style: AppText.small),
+              child: Text(
+                l10n.editionSummary(edition.language, edition.translation, formatCount(edition.round)),
+                style: AppText.small,
+              ),
             ),
             const SizedBox(width: 12),
-            StatusTag('${edition.percentVoiced}% voiced', positive: true),
+            StatusTag(l10n.editionPercentVoiced(edition.percentVoiced), positive: true),
           ],
         ),
         Row(
@@ -32,16 +37,11 @@ class EditionPanel extends StatelessWidget {
           children: [
             Text(formatCount(edition.voicedVerses), style: AppText.bigNumber),
             const SizedBox(width: 10),
-            Flexible(child: Text('of ${formatCount(edition.totalVerses)} verses', style: AppText.muted)),
+            Flexible(child: Text(l10n.editionOfVerses(formatCount(edition.totalVerses)), style: AppText.muted)),
           ],
         ),
         ProgressBar(value: edition.totalVerses == 0 ? 0 : edition.voicedVerses / edition.totalVerses),
-        Text(
-          'First come, first served: each verse has one voice. You can voice one verse in each of the '
-          '66 books, and anyone is welcome: kids, grandparents, every accent. '
-          'You have voiced ${bible.booksVoiced} of 66.',
-          style: AppText.small,
-        ),
+        Text(l10n.editionIntro(bible.booksVoiced), style: AppText.small),
       ],
     );
   }

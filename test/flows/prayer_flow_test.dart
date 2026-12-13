@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
@@ -13,8 +14,11 @@ import 'package:biblenprayer/features/prayers/components/request_card.dart';
 import 'package:biblenprayer/features/prayers/components/prayer_voice_row.dart';
 import 'package:biblenprayer/features/prayers/components/request_body.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
+import 'package:biblenprayer/shared/components/app_button.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +103,34 @@ void main() {
     expect(find.text('24 / 100'), findsOneWidget);
   });
 
+  testWidgets('the Filters button highlights and shows a count once a category filter is chosen, and the wall list reflects it', (
+    tester,
+  ) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+
+    expect(find.text('Healing for my 6-year-old daughter'), findsOneWidget, reason: 'Health');
+    expect(find.text('Job interview on Friday'), findsOneWidget, reason: 'Work');
+
+    AppButton filtersButton() => tester.widget<AppButton>(find.byKey(const Key('prayer-filters-button')));
+    expect(filtersButton().variant, AppButtonVariant.white, reason: 'no filter is active yet');
+    expect(filtersButton().label, 'Filters');
+
+    await tapKey(tester, 'prayer-filters-button');
+    await tapText(tester, 'Health');
+    await tapText(tester, 'Show requests');
+
+    expect(filtersButton().variant, AppButtonVariant.dark, reason: 'a category filter is now active');
+    expect(filtersButton().label, 'Filters 1');
+    expect(find.text('Healing for my 6-year-old daughter'), findsOneWidget, reason: 'Health, kept');
+    expect(find.text('Job interview on Friday'), findsNothing, reason: 'Work, filtered out');
+
+    await tapKey(tester, 'prayer-filters-button');
+    await tapText(tester, 'Clear');
+    expect(filtersButton().variant, AppButtonVariant.white, reason: 'clearing drops the filter again');
+    expect(find.text('Job interview on Friday'), findsOneWidget);
+  });
+
   testWidgets(
     'More Prayers displays every response currently loaded for the request',
     (tester) async {
@@ -169,6 +201,8 @@ void main() {
       const clipPath = '/recordings/retained-prayer.wav';
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: PrayerVoiceRow(
               voice: const VoicePrayer(
@@ -207,6 +241,8 @@ void main() {
     const clipPath = '/recordings/my-request.wav';
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: RequestBody(
             request: PrayerRequest(
@@ -262,6 +298,52 @@ void main() {
     },
   );
 
+  for (final recordAgain in [false, true]) {
+    testWidgets('rate-limited Send can retry with recordAgain=$recordAgain', (
+      tester,
+    ) async {
+      final repository = _InFlightPrayerRepository();
+      await startApp(tester, using: _withPrayerRepository(repository));
+      await tapKey(tester, 'nav-prayers');
+      await tapText(tester, 'Healing for my 6-year-old daughter');
+      await recordFor(tester, const Duration(seconds: 3));
+      await tapText(tester, 'Send my prayer');
+      repository.submission.completeError(
+        RateLimited(
+          'Try again later.',
+          null,
+          clock.now().add(const Duration(seconds: 30)),
+        ),
+      );
+      await settle(tester);
+      final firstClip = repository.sentClip;
+      final retained = find.textContaining('Your recording is still here');
+      expect(retained, findsOneWidget);
+      expect(find.textContaining('Send in 0:'), findsOneWidget);
+      if (recordAgain) {
+        await tapText(tester, 'Record again');
+        expect(retained, findsNothing);
+        await recordFor(tester, const Duration(seconds: 2));
+        expect(retained, findsNothing);
+        expect(find.textContaining('Send in 0:'), findsOneWidget);
+      }
+      await tapText(
+        tester,
+        tester.widget<Text>(find.textContaining('Send in 0:')).data!,
+      );
+      expect(repository.submissionCount, 1);
+      await tester.pump(const Duration(seconds: 31));
+      expect(repository.submissionCount, 1);
+      repository.submission = Completer<void>();
+      await tapText(tester, 'Send my prayer');
+      expect(repository.submissionCount, 2);
+      expect(identical(repository.sentClip, firstClip), !recordAgain);
+      repository.submission.complete();
+      await settle(tester);
+      expect(find.text('Prayer sent'), findsOneWidget);
+    });
+  }
+
   testWidgets('written requests show their text on the wall', (tester) async {
     await startApp(tester);
     await tapKey(tester, 'nav-prayers');
@@ -316,7 +398,6 @@ void main() {
     await enterField(tester, 'new-request-title', 'Healing for my mother');
     await enterField(tester, 'new-request-category', 'Health');
     await tester.pump(const Duration(milliseconds: 300));
-    await tapText(tester, 'Text');
     await enterField(tester, 'new-request-body', 'She has surgery on Monday.');
     await tester.pump();
     expect(find.text('26 / 400'), findsOneWidget);
@@ -328,19 +409,128 @@ void main() {
     expect(find.text('Healing for my mother'), findsOneWidget);
     expect(find.text('She has surgery on Monday.'), findsOneWidget);
     expect(find.text('5 open requests'), findsOneWidget);
+    expect(
+      find.text('Your request'),
+      findsOneWidget,
+      reason: 'your own card shows a status tag instead of a Pray button',
+    );
+  });
+
+  testWidgets('Health is pre-selected as the category, matching the artifact, and a request can post without changing it', (
+    tester,
+  ) async {
+    await startApp(tester, using: _withTwoOpenRequests());
+    await tapKey(tester, 'nav-prayers');
+
+    await tapText(tester, 'Ask for prayer');
+    expect(
+      find.descendant(of: find.byKey(const Key('new-request-category')), matching: find.text('Health')),
+      findsOneWidget,
+      reason: 'Health, the first category, is selected by default',
+    );
+    await enterField(tester, 'new-request-title', 'Healing for my mother');
+    await tester.pump(const Duration(milliseconds: 300));
+    await enterField(tester, 'new-request-body', 'She has surgery on Monday.');
+    await tester.pump();
+
+    await tapText(tester, 'Post request');
+    expect(find.text('Request posted'), findsOneWidget, reason: 'the default category is enough to post, with no category error ever shown');
+  });
+
+  testWidgets('tapping another category chip changes the selected category', (tester) async {
+    await startApp(tester, using: _withTwoOpenRequests());
+    await tapKey(tester, 'nav-prayers');
+
+    await tapText(tester, 'Ask for prayer');
+    await enterField(tester, 'new-request-title', 'Wisdom for a decision');
+    await tester.pump(const Duration(milliseconds: 300));
+    await enterField(tester, 'new-request-body', 'A big decision at work.');
+    await tester.pump();
+
+    await tapText(tester, 'Work');
+    expect(
+      find.descendant(of: find.byKey(const Key('new-request-category')), matching: find.text('Work')),
+      findsOneWidget,
+    );
+
+    await tapText(tester, 'Post request');
+    expect(find.text('Request posted'), findsOneWidget);
+  });
+
+  testWidgets('every category is offered when asking for prayer, even ones no open request currently uses', (
+    tester,
+  ) async {
+    await startApp(tester, using: _withTwoOpenRequests());
+    await tapKey(tester, 'nav-prayers');
+
+    await tapText(tester, 'Ask for prayer');
+    for (final category in kPrayerCategories) {
+      expect(find.text(category), findsAtLeastNWidgets(1), reason: '$category should always be offered, not only categories already on the wall');
+    }
   });
 
   testWidgets(
-    'a voice request needs a title and a recording before it can be posted',
+    'written text and voice are each optional, but Post is blocked until at least one is given',
     (tester) async {
       await startApp(tester, using: _withTwoOpenRequests());
       await tapKey(tester, 'nav-prayers');
       await tapText(tester, 'Ask for prayer');
 
-      await recordFor(tester, const Duration(seconds: 3));
       await tapText(tester, 'Post request');
-
       expect(find.text('Request posted'), findsNothing);
+
+      await enterField(tester, 'new-request-title', 'Wisdom for a decision');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tapText(tester, 'Post request');
+      expect(find.text('Write a request or record your voice.'), findsOneWidget);
+      expect(find.text('Request posted'), findsNothing);
+
+      await enterField(tester, 'new-request-body', 'A big decision at work.');
+      await tester.pump();
+      expect(find.text('Write a request or record your voice.'), findsNothing);
+
+      await tapText(tester, 'Post request');
+      expect(find.text('Request posted'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a voice recording alone, with no written text, posts successfully',
+    (tester) async {
+      await startApp(tester, using: _withTwoOpenRequests());
+      await tapKey(tester, 'nav-prayers');
+      await tapText(tester, 'Ask for prayer');
+
+      await enterField(tester, 'new-request-title', 'Peace before a trial');
+      await tester.pump(const Duration(milliseconds: 300));
+      await recordFor(tester, const Duration(seconds: 3));
+
+      await tapText(tester, 'Post request');
+      expect(find.text('Write a request or record your voice.'), findsNothing);
+      expect(find.text('Request posted'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a written request and a voice recording together are both kept and both shown',
+    (tester) async {
+      await startApp(tester, using: _withTwoOpenRequests());
+      await tapKey(tester, 'nav-prayers');
+      await tapText(tester, 'Ask for prayer');
+
+      await enterField(tester, 'new-request-title', 'Healing for my mother');
+      await tester.pump(const Duration(milliseconds: 300));
+      await enterField(tester, 'new-request-body', 'She has surgery on Monday.');
+      await tester.pump();
+      await recordFor(tester, const Duration(seconds: 3));
+
+      await tapText(tester, 'Post request');
+      expect(find.text('Request posted'), findsOneWidget);
+
+      await tapText(tester, 'Done');
+      await tapText(tester, 'For me');
+      await tapText(tester, 'Healing for my mother');
+      expect(find.text('She has surgery on Monday.'), findsOneWidget);
     },
   );
 
@@ -476,6 +666,68 @@ void main() {
   });
 
   testWidgets(
+    'Cancel request opens a confirmation sheet that only cancels when confirmed',
+    (tester) async {
+      await startApp(tester);
+      await tapKey(tester, 'nav-prayers');
+      await tapText(tester, 'For me');
+      await tapText(tester, 'Healing for my 6-year-old daughter');
+      expect(find.text('Your request'), findsOneWidget);
+
+      await tapKey(tester, 'cancel-request-m1');
+      expect(find.text('Cancel request?'), findsOneWidget);
+
+      // Dismissing the sheet cancels nothing.
+      await tapText(tester, 'Cancel');
+      expect(find.text('Cancel request?'), findsNothing);
+      expect(
+        services.prayers.myRequests.map((request) => request.id),
+        contains('m1'),
+      );
+
+      await tapKey(tester, 'cancel-request-m1');
+      await tapKey(tester, 'confirm-cancel-request');
+
+      expect(find.text('Request cancelled.'), findsOneWidget);
+      expect(find.text('Prayer history'), findsOneWidget);
+      expect(
+        services.prayers.myRequests.map((request) => request.id),
+        isNot(contains('m1')),
+      );
+      expect(
+        services.prayers.historyById('m1').rounds.last.status,
+        PrayerRoundStatus.cancelled,
+      );
+    },
+  );
+
+  testWidgets('For me reports when cancelling a request fails', (
+    tester,
+  ) async {
+    final repository = _CancelFailureRepository();
+    await startApp(tester, using: _withPrayerRepository(repository));
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'For me');
+    await tapText(tester, 'Healing for my 6-year-old daughter');
+
+    await tapKey(tester, 'cancel-request-m1');
+    await tapKey(tester, 'confirm-cancel-request');
+
+    expect(
+      find.text('Could not update this request. Try again.'),
+      findsOneWidget,
+    );
+    expect(
+      services.prayers.myRequests.map((request) => request.id),
+      contains('m1'),
+    );
+    expect(services.prayers.canPost, isFalse);
+
+    await tapKey(tester, 'confirm-cancel-request');
+    expect(repository.cancelRequestCount, 2);
+  });
+
+  testWidgets(
     'History disables Mark as Answered while the request is pending',
     (tester) async {
       final repository = _InFlightAnsweredRepository();
@@ -550,7 +802,8 @@ void main() {
     expect(find.text('On the wall now'), findsOneWidget);
 
     await tapText(tester, 'Wall');
-    expect(find.text('You · Davao, Philippines · round 4'), findsOneWidget);
+    expect(find.text('You · Davao, Philippines'), findsOneWidget);
+    expect(find.text('Day 4'), findsOneWidget);
   });
 
   testWidgets('History shows retry and then an empty state', (tester) async {
@@ -630,6 +883,61 @@ void main() {
       expect(find.text('Send 1000 points'), findsOneWidget);
     },
   );
+
+  testWidgets('a custom love gift amount can be typed in, and a preset overwrites it back', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+    await tapText(tester, 'Love gift');
+
+    await enterField(tester, 'gift-custom-amount', '250');
+    expect(find.text('Send 250 points'), findsOneWidget);
+    expect(find.text('6 points'), findsOneWidget, reason: '250 ~/ 38 people');
+
+    await tapKey(tester, 'gift-100');
+    expect(find.text('Send 100 points'), findsOneWidget);
+    final field = tester.widget<TextField>(find.byKey(const Key('gift-custom-amount')));
+    expect(field.controller!.text, '100', reason: 'a preset overwrites whatever was typed');
+  });
+
+  testWidgets('a love gift amount of zero, or left empty, is rejected with a message and disables Send', (
+    tester,
+  ) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+    await tapText(tester, 'Love gift');
+
+    await enterField(tester, 'gift-custom-amount', '0');
+    expect(find.text('Enter an amount greater than zero.'), findsOneWidget);
+    expect(tester.widget<AppButton>(find.byKey(const Key('gift-send'))).onPressed, isNull);
+
+    await enterField(tester, 'gift-custom-amount', '');
+    expect(find.text('Enter an amount.'), findsOneWidget);
+  });
+
+  testWidgets('a love gift amount over the current balance is rejected with its own message', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+    await tapText(tester, 'Love gift');
+
+    await enterField(tester, 'gift-custom-amount', '${services.points.balance + 500}');
+    expect(find.text('That is more than your balance. Choose a smaller amount.'), findsOneWidget);
+    expect(find.byKey(const Key('gift-amount-error')), findsOneWidget);
+  });
+
+  testWidgets('sending a custom love gift amount uses the existing supported gift flow', (tester) async {
+    await startApp(tester);
+    await tapKey(tester, 'nav-prayers');
+    await tapText(tester, 'History');
+    await tapText(tester, 'Love gift');
+
+    await enterField(tester, 'gift-custom-amount', '190');
+    await tapText(tester, 'Send 190 points');
+    expect(find.text('Thank you sent'), findsOneWidget);
+    expect(services.prayers.historyById('h2').gifted, isTrue);
+  });
 }
 
 class _HistoryRetryRepository extends MockPrayerRepository {
@@ -655,7 +963,8 @@ class _HistoryRetryRepository extends MockPrayerRepository {
 class _InFlightPrayerRepository extends MockPrayerRepository {
   _InFlightPrayerRepository() : super(latency: Duration.zero);
 
-  final submission = Completer<void>();
+  var submission = Completer<void>();
+  RecordedClip? sentClip;
   int submissionCount = 0;
 
   @override
@@ -667,6 +976,7 @@ class _InFlightPrayerRepository extends MockPrayerRepository {
     String? responderId,
     String? responderName,
   }) {
+    sentClip = clip;
     submissionCount++;
     return submission.future;
   }
@@ -716,6 +1026,18 @@ class _AnsweredFailureRepository extends MockPrayerRepository {
   Future<void> markAnswered(String requestId) async {
     markAnsweredCount++;
     throw StateError('Could not mark request answered');
+  }
+}
+
+class _CancelFailureRepository extends MockPrayerRepository {
+  _CancelFailureRepository() : super(latency: Duration.zero);
+
+  int cancelRequestCount = 0;
+
+  @override
+  Future<void> cancelRequest(String requestId) async {
+    cancelRequestCount++;
+    throw StateError('Could not cancel request');
   }
 }
 

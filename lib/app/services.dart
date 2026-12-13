@@ -28,6 +28,10 @@ import '../shared/audio/playback.dart';
 import '../shared/audio/player_store.dart';
 import '../shared/audio/recorder.dart';
 import '../shared/components/toast.dart';
+import '../shared/locale/app_locale_preferences.dart';
+import '../shared/locale/app_locale_store.dart';
+import '../shared/region/region_preferences.dart';
+import '../shared/region/region_store.dart';
 import 'api/api_client.dart';
 import 'api/api_config.dart';
 
@@ -70,6 +74,8 @@ class Services {
     required this.newRecorder,
     BiblePreferences? biblePreferences,
     ReadChaptersJournal? readChaptersJournal,
+    RegionPreferences? regionPreferences,
+    AppLocalePreferences? localePreferences,
     bool exampleIsStaff = false,
     this.isMockMode = false,
   }) : session = SessionStore(
@@ -83,7 +89,9 @@ class Services {
          refreshOnTabChange: prayerRepository is ApiPrayerRepository,
        ),
        circles = CircleStore(circleRepository),
-       points = PointsStore(pointsRepository),
+       points = PointsStore(pointsRepository, localeCode: () => services.locale.language.code),
+       region = RegionStore(preferences: regionPreferences),
+       locale = AppLocaleStore(preferences: localePreferences),
        player = PlayerStore(playback) {
     bible = BibleStore(
       bibleRepository,
@@ -163,7 +171,7 @@ class Services {
 
   /// The API-backed app. [demo] swaps only the Prayer repository; see [selectPrayerRepository].
   factory Services._api({required bool demo}) {
-    final client = ApiClient(http.Client(), baseUrl: ApiConfig.baseUrl);
+    final client = ApiClient(http.Client(), baseUrl: ApiConfig.baseUrl, localeCode: () => services.locale.language.code);
     late final Services instance;
     final playback = DevicePlaybackEngine(apiClient: client);
     instance = Services(
@@ -174,6 +182,8 @@ class Services {
       offlineLibrary: createDeviceOfflineLibrary(),
       biblePreferences: DeviceBiblePreferences(),
       readChaptersJournal: DeviceReadChaptersJournal(),
+      regionPreferences: DeviceRegionPreferences(),
+      localePreferences: DeviceAppLocalePreferences(),
       prayerRepository: selectPrayerRepository(demo: demo, client: client),
       circleRepository: selectCircleRepository(client: client),
       pointsRepository: MockPointsRepository(),
@@ -192,6 +202,8 @@ class Services {
   final PrayerStore prayers;
   final CircleStore circles;
   final PointsStore points;
+  final RegionStore region;
+  final AppLocaleStore locale;
   final PlayerStore player;
 
   /// A fresh recorder for each recording sheet.
@@ -203,6 +215,8 @@ class Services {
     prayers.load();
     circles.load();
     points.load();
+    region.load();
+    locale.load();
   }
 }
 

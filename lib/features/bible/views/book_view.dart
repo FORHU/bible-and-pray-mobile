@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/action_card.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -28,19 +29,29 @@ class BookView extends StatelessWidget {
     return Material(
       color: AppColors.bg,
       child: ListenableBuilder(
-        listenable: Listenable.merge([services.bible, services.library, services.bible.reading]),
+        listenable: Listenable.merge([
+          services.bible,
+          services.library,
+          services.bible.reading,
+        ]),
         builder: (context, _) {
           final bible = services.bible;
           if (bible.isLoaded && (version == null || version == bible.version)) {
             final book = bible.bookById(bookId);
             if (book != null) return _Online(book: book);
-            if (bible.booksLoading) return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+            if (bible.booksLoading) {
+              return const Center(
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              );
+            }
             return const _Missing();
           }
           final download = _download();
           if (download != null) return _Offline(info: download);
           if (bible.error != null) return const _Missing();
-          return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          return const Center(
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          );
         },
       ),
     );
@@ -48,7 +59,9 @@ class BookView extends StatelessWidget {
 
   OfflineBookInfo? _download() {
     for (final d in services.library.downloads) {
-      if (d.bookId == bookId && (version == null || d.version == version)) return d;
+      if (d.bookId == bookId && (version == null || d.version == version)) {
+        return d;
+      }
     }
     return null;
   }
@@ -61,6 +74,7 @@ class _Online extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     final next = bible.canRead(book.id) ? null : bible.nextBookToRead;
     return TabScreen(
@@ -70,25 +84,36 @@ class _Online extends StatelessWidget {
           scene: book.artwork,
           seed: book.artworkSeed,
           pill: '${bible.edition.language} · ${bible.edition.translation}',
-          line: '${book.chapters} ${book.chapters == 1 ? 'chapter' : 'chapters'} · ${book.percentRead}% read · ${book.percentVoiced}% voiced',
+          line: l10n.bibleChapterHeroLine(
+            book.chapters,
+            book.percentRead,
+            book.percentVoiced,
+          ),
         ),
         if (book.myVerse case final mine?)
           ActionCard(
             calm: true,
-            kicker: 'One verse per book',
-            title: 'You voiced $mine',
-            subtitle: next == null ? 'You have voiced a verse in every book.' : '${next.name} is your next book.',
+            kicker: l10n.bibleOneVersePerBook,
+            title: l10n.bibleYouVoiced(mine),
+            subtitle: next == null
+                ? l10n.bibleEveryBookVoiced
+                : l10n.bibleNextBookIs(next.name),
             icon: next == null ? null : LucideIcons.chevronRight,
             onTap: next == null ? null : () => context.go('/bible/${next.id}'),
           )
         else
           ActionCard(
-            kicker: 'One verse in ${book.name} is yours to voice',
-            title: 'Choose a chapter, then an open verse',
+            kicker: l10n.bibleOneVerseYoursToVoice(book.name),
+            title: l10n.bibleChooseChapter,
             icon: LucideIcons.mic,
             onTap: () => context.go('/bible/${book.id}/1'),
           ),
-        _ChapterGrid(bookId: book.id, chapters: book.chapters, read: bible.reading.chaptersIn(bible.version, book.id)),
+        _ChapterGrid(
+          bookId: book.id,
+          chapters: book.chapters,
+          read: bible.reading.chaptersIn(bible.version, book.id),
+          voicedChapter: bible.myVoicedChapterIn(book.id),
+        ),
         BookOfflinePanel(bookId: book.id, bookName: book.name),
       ],
     );
@@ -102,10 +127,17 @@ class _Offline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return TabScreen(
       children: [
-        _Hero(book: info.bookName, scene: Scene.lake, seed: 4, pill: '${info.translation} · Downloaded', line: '${info.chapterCount} chapters · reads offline'),
-        const KeepNote('You are reading the copy on this device. Voices and recording need a connection.'),
+        _Hero(
+          book: info.bookName,
+          scene: Scene.lake,
+          seed: 4,
+          pill: '${info.translation} · ${l10n.tagDownloaded}',
+          line: l10n.bibleOfflineHeroLine(info.chapterCount),
+        ),
+        KeepNote(l10n.bibleOfflineReadingNote),
         _ChapterGrid(
           bookId: info.bookId,
           chapters: info.chapterCount,
@@ -118,7 +150,13 @@ class _Offline extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.book, required this.scene, required this.seed, required this.pill, required this.line});
+  const _Hero({
+    required this.book,
+    required this.scene,
+    required this.seed,
+    required this.pill,
+    required this.line,
+  });
 
   final String book;
   final Scene scene;
@@ -128,6 +166,7 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return PhotoCard(
       scene: scene,
       seed: seed,
@@ -137,7 +176,12 @@ class _Hero extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: 'Back to books', onPressed: () => context.go('/bible')),
+              CircleIconButton(
+                icon: LucideIcons.chevronLeft,
+                iconSize: 20,
+                semanticLabel: l10n.bibleBackToBooks,
+                onPressed: () => context.go('/bible'),
+              ),
               Flexible(child: Pill(pill)),
             ],
           ),
@@ -147,8 +191,20 @@ class _Hero extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(line, style: TextStyle(fontSize: 13, color: AppColors.card.withValues(alpha: .85))),
-                Text(book, style: AppText.h1.copyWith(fontSize: 28, color: AppColors.card)),
+                Text(
+                  line,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.card.withValues(alpha: .85),
+                  ),
+                ),
+                Text(
+                  book,
+                  style: AppText.h1.copyWith(
+                    fontSize: 28,
+                    color: AppColors.card,
+                  ),
+                ),
               ],
             ),
           ),
@@ -158,63 +214,129 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The chapters, the ones you marked read in green with a check.
+/// The chapters: green with a check once read, voiced, or both — reading and voicing are
+/// different completion states, so either is enough, but neither implies the other.
 class _ChapterGrid extends StatelessWidget {
-  const _ChapterGrid({required this.bookId, required this.chapters, required this.read, this.version});
+  const _ChapterGrid({
+    required this.bookId,
+    required this.chapters,
+    required this.read,
+    this.voicedChapter,
+    this.version,
+  });
 
   final String bookId;
   final int chapters;
   final Set<int> read;
+
+  /// The one chapter (if any) holding the verse you voiced in this book.
+  final int? voicedChapter;
   final String? version;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final query = version == null ? '' : '?version=$version';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader('Chapters'),
+        SectionHeader(l10n.bibleChaptersHeader),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var c = 1; c <= chapters; c++) _tile(context, c, query, done: read.contains(c)),
-          ],
+        // A GridView, not a Wrap: a Wrap sizes each tile to its own fixed width and only packs
+        // full rows to the left, leaving a ragged, visually off-center margin on the right of
+        // every row once the available width doesn't divide evenly by that fixed width. A grid
+        // with a fixed column count instead stretches every tile to fill its share of the row, so
+        // the digit inside (already centered within its own tile) ends up centered in the row too.
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 5,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            mainAxisExtent: 44,
+          ),
+          itemCount: chapters,
+          itemBuilder: (context, index) {
+            final c = index + 1;
+            return _tile(
+              context,
+              c,
+              query,
+              read: read.contains(c),
+              voiced: c == voicedChapter,
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _tile(BuildContext context, int c, String query, {required bool done}) {
+  Widget _tile(
+    BuildContext context,
+    int c,
+    String query, {
+    required bool read,
+    required bool voiced,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final done = read || voiced;
+    final label = switch ((read, voiced)) {
+      (true, true) => l10n.bibleChapterLabelReadVoiced(c),
+      (true, false) => l10n.bibleChapterLabelRead(c),
+      (false, true) => l10n.bibleChapterLabelVoiced(c),
+      (false, false) => l10n.bibleChapterLabelPlain(c),
+    };
     return Semantics(
       button: true,
-      label: done ? 'Chapter $c, read' : 'Chapter $c',
+      label: label,
       excludeSemantics: true,
       child: Material(
         key: Key('chapter-$c'),
         color: done ? AppColors.good.withValues(alpha: .12) : AppColors.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: done ? AppColors.good.withValues(alpha: .45) : AppColors.line),
+          side: BorderSide(
+            color: done
+                ? AppColors.good.withValues(alpha: .45)
+                : AppColors.line,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.go('/bible/$bookId/$c$query'),
-          child: SizedBox(
-            width: 48,
-            height: 44,
-            child: Stack(
-              children: [
-                Center(
-                  child: Text(
-                    '$c',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontFeatures: AppText.tabular, color: done ? AppColors.good : null),
+          // No inner SizedBox: the enclosing GridView cell already gives this Stack a fixed,
+          // evenly-shared width and height (see the grid delegate above), so the tile fills
+          // exactly its share of the row instead of a hardcoded size that left a gap at the edge.
+          child: Stack(
+            children: [
+              Center(
+                child: Text(
+                  '$c',
+                  textAlign: TextAlign.center,
+                  // A tight line height, not the inherited paragraph one: otherwise the extra
+                  // leading above and below the digit throws off the visual centering. Tabular
+                  // figures are deliberately not used here: unlike a column of right-aligned
+                  // numbers, each one centers alone in its own tile, and this font's tabular
+                  // glyphs carry uneven side bearings that visibly pull the digit off-center.
+                  style: TextStyle(
+                    height: 1,
+                    fontWeight: FontWeight.w600,
+                    color: done ? AppColors.good : null,
                   ),
                 ),
-                if (done) const Positioned(top: 4, right: 5, child: Icon(LucideIcons.check, size: 11, color: AppColors.good)),
-              ],
-            ),
+              ),
+              if (done)
+                const Positioned(
+                  top: 4,
+                  right: 5,
+                  child: Icon(
+                    LucideIcons.check,
+                    size: 11,
+                    color: AppColors.good,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -227,15 +349,19 @@ class _Missing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('This book is not available', style: AppText.h3),
+            Text(l10n.bibleBookNotAvailable, style: AppText.h3),
             const SizedBox(height: 12),
-            TextButton(onPressed: () => context.go('/bible'), child: const Text('Back to books')),
+            TextButton(
+              onPressed: () => context.go('/bible'),
+              child: Text(l10n.bibleBackToBooks),
+            ),
           ],
         ),
       ),

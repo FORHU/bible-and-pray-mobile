@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:biblenprayer/app/api/api_client.dart';
 import 'package:biblenprayer/app/api/api_exception.dart';
+import 'package:biblenprayer/features/auth/api/api_auth_repository.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -28,6 +30,17 @@ class FakeTokens implements TokenAccess {
     refreshes++;
     if (refreshTo == null) return false;
     accessToken = refreshTo;
+    return true;
+  }
+}
+
+class _RefreshingTokens extends FakeTokens {
+  _RefreshingTokens(this.client) : super('expired');
+  final ApiClient client;
+
+  @override
+  Future<bool> refreshTokens() async {
+    await ApiAuthRepository(client).refresh('refresh-token');
     return true;
   }
 }
@@ -150,6 +163,77 @@ void main() {
         isA<ServerError>().having((e) => e.message, 'message', 'HTTP 502'),
       ),
     );
+  });
+
+  for (final duringRefresh in [false, true]) {
+    test(
+      'prayer Send propagates 429 with duringRefresh=$duringRefresh',
+      () async {
+        final paths = <String>[];
+        final client = ApiClient(
+          MockClient((request) async {
+            paths.add(request.url.path);
+            if (duringRefresh && paths.length == 1) return reply(401, {});
+            return http.Response(
+              'Too many requests',
+              429,
+              headers: {'Retry-After': '30'},
+            );
+          }),
+          baseUrl: 'https://api.test',
+        );
+        client.tokens = _RefreshingTokens(client);
+        final now = DateTime.utc(2026, 12, 8);
+        await withClock(Clock.fixed(now), () async {
+          await expectLater(
+            client.postBytes(
+              '/prayer',
+              [1],
+              contentType: 'audio/wav',
+              auth: true,
+            ),
+            throwsA(
+              isA<RateLimited>().having(
+                (e) => e.retryAt,
+                'deadline',
+                now.add(const Duration(seconds: 30)),
+              ),
+            ),
+          );
+        });
+        expect(paths, ['/prayer', if (duringRefresh) '/v1/auth/refresh']);
+      },
+    );
+  }
+
+  test('429 handles HTTP-date, malformed and absent retry headers', () async {
+    for (final header in ['Tue, 08 Dec 2026 12:00:00 GMT', 'soon', null]) {
+      final client = ApiClient(
+        MockClient(
+          (_) async => http.Response(
+            '{"message":"Wait","code":"rate_limited"}',
+            429,
+            headers: {'retry-after': ?header},
+          ),
+        ),
+        baseUrl: 'https://api.test',
+      );
+      await expectLater(
+        client.get('/x'),
+        throwsA(
+          isA<RateLimited>()
+              .having((e) => e.message, 'message', 'Wait')
+              .having((e) => e.code, 'code', 'rate_limited')
+              .having(
+                (e) => e.retryAt,
+                'deadline',
+                header == null || header == 'soon'
+                    ? null
+                    : DateTime.utc(2026, 12, 8, 12),
+              ),
+        ),
+      );
+    }
   });
 
   test('connection failures become NetworkError', () async {

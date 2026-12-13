@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
@@ -15,9 +16,11 @@ class JourneySection extends StatelessWidget {
   const JourneySection({super.key});
 
   @override
-  Widget build(BuildContext context) => Watch([services.bible, services.prayers], builder: _build);
+  Widget build(BuildContext context) =>
+      Watch([services.bible, services.prayers], builder: _build);
 
   Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bible = services.bible;
     final prayers = services.prayers;
     final nextBook = bible.nextBookToRead;
@@ -27,9 +30,12 @@ class JourneySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 18),
-          child: SectionHeader('Today’s journey', trailing: LinkLabel('3 steps')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: SectionHeader(
+            l10n.journeyTitle,
+            trailing: LinkLabel(l10n.journeyStepsCount),
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -43,20 +49,28 @@ class JourneySection extends StatelessWidget {
                   scene: Scene.dawn,
                   seed: 3,
                   pill: const Pill('1 min', icon: LucideIcons.mic, light: true),
-                  title: 'Voice a verse',
+                  title: l10n.journeyVoiceTitle,
                   body: nextBook == null
-                      ? 'You have voiced a verse in all 66 books.'
+                      ? l10n.journeyVoiceAllDone
                       : bible.booksVoiced == 0
-                      ? 'Start with ${nextBook.name}: pick any open verse.'
-                      : '${nextBook.name} is next for you: ${bible.booksVoiced} of 66 books voiced.',
-                  onTap: () => context.go(nextBook == null ? '/bible' : '/bible/${nextBook.id}/1'),
+                      ? l10n.journeyVoiceStart(nextBook.name)
+                      : l10n.journeyVoiceProgress(
+                          nextBook.name,
+                          bible.booksVoiced,
+                        ),
+                  onTap: () => context.go(
+                    nextBook == null ? '/bible' : '/bible/${nextBook.id}/1',
+                  ),
                 ),
                 _JourneyTile(
                   scene: Scene.meadow,
                   seed: 5,
-                  pill: Pill('${prayers.prayableCount} open', light: true),
-                  title: 'Pray for someone',
-                  body: 'Send a 20-second voice prayer to a stranger.',
+                  pill: Pill(
+                    l10n.journeyPrayOpenCount(prayers.prayableCount),
+                    light: true,
+                  ),
+                  title: l10n.journeyPrayTitle,
+                  body: l10n.journeyPrayBody,
                   onTap: () {
                     prayers.showTab(PrayerTab.wall);
                     context.go('/prayers');
@@ -65,11 +79,15 @@ class JourneySection extends StatelessWidget {
                 _JourneyTile(
                   scene: Scene.dusk,
                   seed: 9,
-                  pill: Pill('$newVoices new', icon: Icons.favorite_rounded, light: true),
-                  title: 'Prayers for you',
+                  pill: Pill(
+                    l10n.journeyNewCount(newVoices),
+                    icon: Icons.favorite_rounded,
+                    light: true,
+                  ),
+                  title: l10n.journeyForYouTitle,
                   body: newVoices > 0
-                      ? '$newVoices new voices across your $myCount requests.'
-                      : 'Listen to everyone praying for your $myCount requests.',
+                      ? l10n.journeyNewVoices(newVoices, myCount)
+                      : l10n.journeyListenToRequests(myCount),
                   onTap: () {
                     prayers.showTab(PrayerTab.mine);
                     context.go('/prayers');
@@ -125,13 +143,22 @@ class _JourneyTile extends StatelessWidget {
                 child: Align(alignment: Alignment.topRight, child: pill),
               ),
               const SizedBox(height: 8),
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.h3.copyWith(fontSize: 14.5)),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.h3.copyWith(fontSize: 14.5),
+              ),
               const SizedBox(height: 6),
               Text(
                 body,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppColors.muted,
+                ),
               ),
             ],
           ),

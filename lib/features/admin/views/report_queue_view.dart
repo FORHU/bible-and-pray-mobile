@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../components/report_card.dart';
@@ -20,15 +21,16 @@ class ReportQueueView extends StatelessWidget {
       stores: [services.bible],
       alsoListenTo: [services.player],
       builder: (context) {
+        final l10n = AppLocalizations.of(context);
         final bible = services.bible;
         if (!bible.isStaff) {
           return TabScreen(
             children: [
               _BackRow(),
-              const Panel(
+              Panel(
                 children: [
-                  Text('Moderators only', style: AppText.h3),
-                  Text('The report queue is for moderators and admins.', style: AppText.muted),
+                  Text(l10n.adminModeratorsOnlyTitle, style: AppText.h3),
+                  Text(l10n.adminModeratorsOnlyBody, style: AppText.muted),
                 ],
               ),
             ],
@@ -41,14 +43,14 @@ class ReportQueueView extends StatelessWidget {
                 CircleIconButton(
                   icon: LucideIcons.chevronLeft,
                   iconSize: 20,
-                  semanticLabel: 'Back to Home',
+                  semanticLabel: l10n.adminBackToHomeSemantics,
                   onPressed: () => context.go('/home'),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Report queue',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink),
+                    l10n.adminReportQueueTitle,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink),
                   ),
                 ),
                 const _AdminTag(),
@@ -61,13 +63,13 @@ class ReportQueueView extends StatelessWidget {
                 children: gapped(
                   [
                     Expanded(
-                      child: _Stat(value: bible.openReports, label: 'to review'),
+                      child: _Stat(value: bible.openReports, label: l10n.adminStatToReview),
                     ),
                     Expanded(
-                      child: _Stat(value: bible.totalReports, label: 'reports in total'),
+                      child: _Stat(value: bible.totalReports, label: l10n.adminStatTotalReports),
                     ),
                     Expanded(
-                      child: _Stat(value: bible.removedThisWeek, label: 'removed this week'),
+                      child: _Stat(value: bible.removedThisWeek, label: l10n.adminStatRemovedThisWeek),
                     ),
                   ],
                   8,
@@ -75,13 +77,12 @@ class ReportQueueView extends StatelessWidget {
                 ),
               ),
             ),
-            const Text(
-              'A voice-over comes here when six listeners report it. Nothing is hidden until a moderator '
-              'decides: keep it, or remove it and reopen the verse for the next reader.',
+            Text(
+              l10n.adminQueueExplainer,
               style: AppText.small,
             ),
             if (bible.reportQueue.isEmpty)
-              const Panel(children: [Text('Nothing to review. Thank you!', style: AppText.muted)])
+              Panel(children: [Text(l10n.adminQueueEmptyNote, style: AppText.muted)])
             else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,9 +103,9 @@ class _AdminTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: AppColors.espresso, borderRadius: BorderRadius.circular(6)),
-      child: const Text(
-        'ADMIN',
-        style: TextStyle(fontSize: 10, letterSpacing: .6, fontWeight: FontWeight.w600, color: AppColors.card),
+      child: Text(
+        AppLocalizations.of(context).adminTagLabel,
+        style: const TextStyle(fontSize: 10, letterSpacing: .6, fontWeight: FontWeight.w600, color: AppColors.card),
       ),
     );
   }
@@ -150,7 +151,7 @@ class _BackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: 'Back to Home', onPressed: () => context.go('/home')),
+        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: AppLocalizations.of(context).adminBackToHomeSemantics, onPressed: () => context.go('/home')),
       ],
     );
   }

@@ -6,7 +6,7 @@ import 'helpers.dart';
 void main() {
   testWidgets('buying a pack adds points (demo, no charge)', (tester) async {
     await startApp(tester);
-    await tapKey(tester, 'nav-points');
+    await goToRoute(tester, '/points');
     expect(find.text('1,240'), findsOneWidget);
 
     await tapKey(tester, 'pack-500');
@@ -18,7 +18,7 @@ void main() {
 
   testWidgets('your offline books are listed with whether they are on this device', (tester) async {
     await startApp(tester);
-    await tapKey(tester, 'nav-points');
+    await goToRoute(tester, '/points');
 
     await tester.ensureVisible(find.text('Your offline books'));
     expect(find.text('Your offline books'), findsOneWidget);

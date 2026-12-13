@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../l10n/gen/app_localizations.dart';
 
 final _thousands = NumberFormat.decimalPattern('en_US');
 
@@ -144,6 +145,8 @@ class StatusTag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.card),
         ),
       ),
@@ -160,9 +163,9 @@ class YouChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
-      child: const Text(
-        'You',
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ink),
+      child: Text(
+        AppLocalizations.of(context).youChip,
+        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ink),
       ),
     );
   }

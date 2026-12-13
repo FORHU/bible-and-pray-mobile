@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/views/report_queue_view.dart';
@@ -6,6 +7,7 @@ import '../../features/auth/views/welcome_view.dart';
 import '../../features/bible/views/book_view.dart';
 import '../../features/bible/views/books_view.dart';
 import '../../features/bible/views/chapter_view.dart';
+import '../../features/circles/views/circle_detail_view.dart';
 import '../../features/circles/views/circles_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/points/views/points_view.dart';
@@ -73,6 +75,14 @@ GoRouter buildRouter(SessionStore session) {
           GoRoute(
             path: '/circles',
             pageBuilder: (context, state) => const NoTransitionPage(child: CirclesView()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => CircleDetailView(
+                  key: ValueKey(state.pathParameters['id']), circleId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/points',

@@ -3,38 +3,180 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/top_bar.dart';
+import '../../prayers/models/prayer_request.dart';
+import '../../prayers/sheets/request_sheet.dart';
+import '../components/feed_cards.dart';
+import '../components/home_feed_tabs.dart';
 import '../components/journey_section.dart';
-import '../components/level_panel.dart';
-import '../components/progress_panels.dart';
 import '../components/verse_of_the_day_card.dart';
 
-/// Verse of the day, today's journey, your level, the language and church races, and (for
-/// moderators) the report queue.
-class HomeView extends StatelessWidget {
+/// Verse of the day, then a tabbed feed of posts (All / For you / Prayer requests / Voices): the
+/// day's journey, prayer requests, voiced verses, new-prayer and thank-you notices, and the
+/// church race and level-ups, mixed by recency. The All tab ends with the language race.
+class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
   @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  HomeFeedTab _tab = HomeFeedTab.all;
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return StoreGate(
       stores: [services.bible, services.prayers, services.points],
-      alsoListenTo: [services.session],
-      builder: (context) => const TabScreen(
+      alsoListenTo: [services.session, services.circles],
+      builder: (context) => TabScreen(
         children: [
-          TopBar(title: 'BibleNPrayer'),
-          VerseOfTheDayCard(),
-          FullBleed(child: JourneySection()),
-          LevelPanel(),
-          LanguageRacePanel(),
-          ChurchRacePanel(),
-          _AdminButton(),
-          FinePrint('Prayers, points and the church race are example data for now.'),
+          TopBar(title: l10n.appName),
+          const VerseOfTheDayCard(),
+          FullBleed(
+            child: HomeFeedTabs(
+              tab: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
+            ),
+          ),
+          if (_tab == HomeFeedTab.all || _tab == HomeFeedTab.forYou)
+            const FullBleed(child: JourneySection()),
+          ..._FeedEntries(tab: _tab).build(context),
+          Center(
+            child: Text(
+              l10n.homeFeedCaughtUp,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+          ),
+          const _AdminButton(),
+          FinePrint(l10n.homeExampleDataNote),
+          if (_tab == HomeFeedTab.all && services.bible.editions.isNotEmpty)
+            LanguageRaceFeedCard(
+              editions: services.bible.editions,
+              myLanguage: services.bible.language,
+              occurredAt: DateTime.now().subtract(const Duration(hours: 2)),
+            ),
         ],
       ),
     );
+  }
+}
+
+enum _Kind { verseRead, prayerRequest, forYou, thankYou, system }
+
+class _Entry {
+  const _Entry({required this.kind, required this.at, required this.build});
+
+  final _Kind kind;
+  final DateTime at;
+  final Widget Function() build;
+}
+
+/// Gathers one feed card per recent event across the Bible, Prayer and Circles stores, sorts them
+/// by recency, and keeps only the kinds [tab] shows.
+class _FeedEntries {
+  _FeedEntries({required this.tab});
+
+  final HomeFeedTab tab;
+
+  List<Widget> build(BuildContext context) {
+    final bible = services.bible;
+    final prayers = services.prayers;
+    final circles = services.circles;
+    final now = DateTime.now();
+
+    final entries = <_Entry>[
+      for (final item in bible.recentReadings)
+        _Entry(
+          kind: _Kind.verseRead,
+          at: item.occurredAt,
+          build: () => VerseReadFeedCard(item: item),
+        ),
+      for (final request in prayers.requests)
+        _Entry(
+          kind: _Kind.prayerRequest,
+          at: request.createdAt ?? now,
+          build: () => PrayerRequestFeedCard(
+            request: request,
+            onOpen: () => showRequestSheet(context, request.id),
+          ),
+        ),
+      for (final mine in prayers.myRequests)
+        if (mine.newCount > 0)
+          _Entry(
+            kind: _Kind.forYou,
+            at: _newestVoiceAt(mine) ?? now,
+            build: () => ForYouNoticeFeedCard(
+              request: mine,
+              occurredAt: _newestVoiceAt(mine) ?? now,
+              onOpen: () {
+                services.prayers.openMyRequest(mine.id);
+                context.go('/prayers');
+              },
+            ),
+          ),
+      for (final notice in prayers.recentThankYous)
+        _Entry(
+          kind: _Kind.thankYou,
+          at: notice.occurredAt,
+          build: () => ThankYouFeedCard(notice: notice),
+        ),
+      if (bible.churchRace.isNotEmpty)
+        _Entry(
+          kind: _Kind.system,
+          at: now.subtract(const Duration(hours: 5)),
+          build: () => ChurchRaceFeedCard(
+            race: bible.churchRace,
+            occurredAt: now.subtract(const Duration(hours: 5)),
+          ),
+        ),
+      _Entry(
+        kind: _Kind.system,
+        at: now.subtract(const Duration(days: 2)),
+        build: () => LevelUpFeedCard(
+          level: bible.level,
+          booksVoiced: bible.booksVoiced,
+          booksToNext: bible.booksToNextLevel,
+          occurredAt: now.subtract(const Duration(days: 2)),
+        ),
+      ),
+      for (final notice in circles.recentMilestones)
+        _Entry(
+          kind: _Kind.system,
+          at: notice.occurredAt,
+          build: () => CircleMilestoneFeedCard(
+            notice: notice,
+            onOpen: () => context.push('/circles/${notice.circleId}'),
+          ),
+        ),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+
+    return [
+      for (final e in entries)
+        if (_matchesTab(e.kind)) e.build(),
+    ];
+  }
+
+  bool _matchesTab(_Kind kind) => switch (tab) {
+    HomeFeedTab.all => true,
+    HomeFeedTab.forYou => kind == _Kind.forYou || kind == _Kind.thankYou,
+    HomeFeedTab.prayerRequests => kind == _Kind.prayerRequest,
+    HomeFeedTab.voices => kind == _Kind.verseRead,
+  };
+
+  DateTime? _newestVoiceAt(MyRequest request) {
+    DateTime? latest;
+    for (final voice in request.voices.take(request.newCount)) {
+      final at = voice.createdAt;
+      if (at != null && (latest == null || at.isAfter(latest))) latest = at;
+    }
+    return latest;
   }
 }
 
@@ -49,7 +191,7 @@ class _AdminButton extends StatelessWidget {
       builder: (context) => !services.session.isStaff
           ? const SizedBox.shrink()
           : AppButton(
-              label: 'Admin: report queue',
+              label: AppLocalizations.of(context).homeAdminReportQueue,
               icon: LucideIcons.shield,
               variant: AppButtonVariant.white,
               expand: true,

@@ -72,7 +72,7 @@ void main() {
   });
 
   testWidgets(
-    '"Voice a verse" on Home opens the first book you have not voiced yet',
+    '"Read a verse" on Home opens the first book you have not voiced yet',
     (tester) async {
       await startApp(tester);
       expect(
@@ -81,7 +81,7 @@ void main() {
       );
       expect(find.textContaining('Genesis is next for you'), findsOneWidget);
 
-      await tapText(tester, 'Voice a verse');
+      await tapText(tester, 'Read a verse');
 
       expect(find.text('Genesis 1'), findsOneWidget);
       expect(find.text('Next in line. Tap to voice it.'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
     await tapKey(tester, 'nav-prayers');
     expect(find.text('Someone needs your voice'), findsOneWidget);
 
-    await tapKey(tester, 'nav-points');
+    await goToRoute(tester, '/points');
     expect(find.text('Add points'), findsOneWidget);
 
     await tapKey(tester, 'nav-home');

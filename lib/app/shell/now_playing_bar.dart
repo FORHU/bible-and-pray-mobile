@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/gen/app_localizations.dart';
 import '../services.dart';
 import '../theme/app_colors.dart';
 
@@ -15,9 +16,10 @@ class NowPlayingBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: player,
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         final now = player.current;
         if (now == null) return const SizedBox.shrink();
-        final position = now.count > 1 ? ' · ${now.index + 1} of ${now.count}' : '';
+        final position = now.count > 1 ? l10n.nowPlayingPositionSuffix(now.index + 1, now.count) : '';
         return Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           decoration: BoxDecoration(
@@ -51,9 +53,9 @@ class NowPlayingBar extends StatelessWidget {
                     ),
                     Text(
                       player.hasError(now.item.key)
-                          ? 'Could not play. Tap the recording to retry.'
+                          ? l10n.nowPlayingErrorSubtitle
                           : player.isLoading(now.item.key)
-                          ? 'Loading recording...'
+                          ? l10n.nowPlayingLoadingSubtitle
                           : '${now.item.subtitle}$position',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -65,7 +67,7 @@ class NowPlayingBar extends StatelessWidget {
               const SizedBox(width: 12),
               Semantics(
                 button: true,
-                label: 'Stop',
+                label: l10n.nowPlayingStopSemantics,
                 child: Material(
                   color: const Color(0x24FFFFFF),
                   shape: const CircleBorder(),

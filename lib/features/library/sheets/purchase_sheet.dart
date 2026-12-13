@@ -6,6 +6,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
@@ -38,6 +39,7 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
   String? _problem;
 
   Future<void> _testDownload() async {
+    final l10n = AppLocalizations.of(context);
     final version = services.bible.version;
     final library = services.library;
     setState(() {
@@ -66,15 +68,16 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
       setState(() {
         _step = _Step.intro;
         _problem = e is ApiException
-            ? _explain(e)
+            ? _explain(l10n, e)
             : e is StateError
             ? e.message
-            : 'Could not save this book. Try again.';
+            : l10n.purchaseCouldNotSave;
       });
     }
   }
 
   Future<void> _begin() async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _step = _Step.starting;
       _problem = null;
@@ -85,7 +88,7 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
       setState(() {
         _start = start;
         _step = start.checkout.isSandbox ? _Step.payment : _Step.intro;
-        if (!start.checkout.isSandbox) _problem = 'Payments are not available on this device yet.';
+        if (!start.checkout.isSandbox) _problem = l10n.purchasePaymentsUnavailable;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -98,12 +101,13 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
       }
       setState(() {
         _step = _Step.intro;
-        _problem = _explain(e);
+        _problem = _explain(l10n, e);
       });
     }
   }
 
   Future<void> _pay(PaymentOutcome outcome) async {
+    final l10n = AppLocalizations.of(context);
     setState(() => _step = _Step.confirming);
     try {
       final purchase = await services.library.pay(_start!, outcome);
@@ -116,36 +120,35 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
       if (!mounted) return;
       setState(() {
         _step = _Step.payment;
-        _problem = _explain(e);
+        _problem = _explain(l10n, e);
       });
     }
   }
 
-  static String _explain(ApiException e) => switch (e) {
-    NetworkError() => 'You are offline. Connect and try again.',
-    Unauthorized() => 'Sign in with your email account to buy books.',
+  static String _explain(AppLocalizations l10n, ApiException e) => switch (e) {
+    NetworkError() => l10n.offlineConnectRetry,
+    Unauthorized() => l10n.purchaseSignInToBuy,
     _ => e.message,
   };
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final book = services.library.book(widget.bookId);
     final price = book?.priceLabel ?? '';
     return SheetBody(
       children: [
-        SheetHeader(kicker: 'Read offline', title: widget.bookName),
+        SheetHeader(kicker: l10n.offlineReadOffline, title: widget.bookName),
         ...switch (_step) {
           _Step.intro || _Step.starting when _localTest => [
             Text(
-              'Save ${widget.bookName} (${services.bible.edition.translation}) on this device using the local sandbox.',
+              l10n.purchaseSandboxSaveNote(widget.bookName, services.bible.edition.translation),
               style: AppText.small,
             ),
             if (_problem != null) _Problem(_problem!),
             AppButton(
               key: const Key('test-download'),
-              label: _step == _Step.starting
-                  ? 'Saving book…'
-                  : 'Test download (no charge)',
+              label: _step == _Step.starting ? l10n.purchaseSavingBook : l10n.purchaseTestDownload,
               expand: true,
               onPressed: _step == _Step.starting ? null : _testDownload,
             ),
@@ -154,31 +157,31 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
             Panel(
               gap: 4,
               children: [
-                SummaryRow(label: 'Price', value: price),
-                const SummaryRow(label: 'Translations', value: 'All, now and later'),
-                const SummaryRow(label: 'Downloads', value: 'Free, any time', last: true),
+                SummaryRow(label: l10n.purchasePriceLabel, value: price),
+                SummaryRow(label: l10n.purchaseTranslationsLabel, value: l10n.purchaseTranslationsValue),
+                SummaryRow(label: l10n.purchaseDownloadsLabel, value: l10n.purchaseDownloadsValue, last: true),
               ],
             ),
-            const Text('You pay once. Reinstalling the app or signing in on another phone keeps the book yours.', style: AppText.small),
+            Text(l10n.purchasePayOnceNote, style: AppText.small),
             if (_problem != null) _Problem(_problem!),
             AppButton(
               key: const Key('purchase-continue'),
-              label: _step == _Step.starting ? 'Starting…' : 'Continue to payment',
+              label: _step == _Step.starting ? l10n.purchaseStarting : l10n.purchaseContinueToPayment,
               expand: true,
               onPressed: _step == _Step.starting ? null : _begin,
             ),
           ],
           _Step.payment => [
-            const KeepNote('Test payment (sandbox): no money moves. Real payments will use the App Store or Google Play.'),
-            Text('Pay $price for ${widget.bookName}?', style: AppText.h3),
+            KeepNote(l10n.purchaseSandboxNote),
+            Text(l10n.purchasePayFor(price, widget.bookName), style: AppText.h3),
             if (_problem != null) _Problem(_problem!),
-            AppButton(key: const Key('sandbox-pay'), label: 'Pay $price', expand: true, onPressed: () => _pay(PaymentOutcome.succeeded)),
+            AppButton(key: const Key('sandbox-pay'), label: l10n.purchasePay(price), expand: true, onPressed: () => _pay(PaymentOutcome.succeeded)),
             Row(
               children: gapped([
                 Expanded(
                   child: AppButton(
                     key: const Key('sandbox-decline'),
-                    label: 'Card declined',
+                    label: l10n.purchaseCardDeclined,
                     small: true,
                     expand: true,
                     variant: AppButtonVariant.white,
@@ -188,7 +191,7 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
                 Expanded(
                   child: AppButton(
                     key: const Key('sandbox-cancel'),
-                    label: 'Cancel',
+                    label: l10n.purchaseCancel,
                     small: true,
                     expand: true,
                     variant: AppButtonVariant.white,
@@ -200,45 +203,46 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
           ],
           _Step.confirming => [
             const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
-            const Text('Confirming the payment with the provider…', textAlign: TextAlign.center, style: AppText.muted),
+            Text(l10n.purchaseConfirming, textAlign: TextAlign.center, style: AppText.muted),
           ],
-          _Step.done => _outcome(),
+          _Step.done => _outcome(l10n),
         },
       ],
     );
   }
 
-  List<Widget> _outcome() {
+  List<Widget> _outcome(AppLocalizations l10n) {
     final purchase = _result;
     if (purchase == null) {
       // Already owned: nothing was charged.
       return [
-        SuccessView(title: 'You already own it', body: _problem ?? 'Download it from the book page.'),
+        SuccessView(title: l10n.purchaseAlreadyOwnTitle, body: _problem ?? l10n.purchaseDownloadFromBookPage),
       ];
     }
     return switch (purchase.status) {
       PurchaseStatus.completed => [
-        SuccessView(title: '${widget.bookName} is yours', body: 'Paid ${purchase.priceLabel}. Download it now to read without internet; downloading again is always free.'),
+        SuccessView(title: l10n.purchaseCompleteTitle(widget.bookName), body: l10n.purchaseCompleteBody(purchase.priceLabel)),
       ],
       PurchaseStatus.pending => [
-        const _Problem('The payment is still being processed. Your book appears here as soon as the provider confirms it.'),
-        AppButton(label: 'Check again', expand: true, onPressed: () => _confirmAgain(purchase.id)),
+        _Problem(l10n.purchasePendingNote),
+        AppButton(label: l10n.purchaseCheckAgain, expand: true, onPressed: () => _confirmAgain(purchase.id)),
       ],
       PurchaseStatus.failed => [
-        const _Problem('The payment was declined, so nothing was charged and the book is not yours yet.'),
-        AppButton(label: 'Try again', expand: true, onPressed: _begin),
+        _Problem(l10n.purchaseDeclinedNote),
+        AppButton(label: l10n.loadFailedRetry, expand: true, onPressed: _begin),
       ],
       PurchaseStatus.cancelled => [
-        const _Problem('You cancelled the payment. Nothing was charged.'),
-        AppButton(label: 'Try again', expand: true, onPressed: _begin),
+        _Problem(l10n.purchaseCancelledNote),
+        AppButton(label: l10n.loadFailedRetry, expand: true, onPressed: _begin),
       ],
       PurchaseStatus.refunded || PurchaseStatus.refundRequired => [
-        const _Problem('This payment will be refunded: you already own this book.'),
+        _Problem(l10n.purchaseRefundNote),
       ],
     };
   }
 
   Future<void> _confirmAgain(String purchaseId) async {
+    final l10n = AppLocalizations.of(context);
     setState(() => _step = _Step.confirming);
     try {
       final purchase = await services.library.confirm(purchaseId);
@@ -250,7 +254,7 @@ class _PurchaseSheetState extends State<PurchaseSheet> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
-        _problem = _explain(e);
+        _problem = _explain(l10n, e);
         _step = _Step.done;
       });
     }

@@ -15,17 +15,35 @@ class CircleStore extends LoadableStore {
   int _page = 1;
   bool _hasMore = false;
   bool _loadingMore = false;
+  List<CircleMilestone> _recentMilestones = const [];
 
   List<Circle> get circles => _circles;
   bool get hasMore => _hasMore;
   bool get loadingMore => _loadingMore;
 
+  /// Recent round-finished milestones for Circles you belong to, for the Home feed. Empty in live
+  /// mode for now (see `ApiCircleRepository.fetchRecentMilestones`).
+  List<CircleMilestone> get recentMilestones => _recentMilestones;
+
   @override
   Future<void> fetch() async {
     _page = 1;
-    final result = await _repository.fetchMyCircles(page: 1, pageSize: pageSize);
+    final results = await Future.wait<Object?>([
+      _repository.fetchMyCircles(page: 1, pageSize: pageSize),
+      _optionalMilestones(),
+    ]);
+    final result = results[0] as CirclePage;
     _circles = result.items;
     _hasMore = _circles.length < result.total;
+    _recentMilestones = results[1] as List<CircleMilestone>;
+  }
+
+  Future<List<CircleMilestone>> _optionalMilestones() async {
+    try {
+      return await _repository.fetchRecentMilestones();
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Loads the next page of "My circles" onto the end of [circles].
@@ -183,6 +201,42 @@ class CircleStore extends LoadableStore {
     _upsert(circle);
     return circle;
   }
+
+  Future<CircleReadingSelection?> fetchReadingSelection(String id) => _repository.fetchReadingSelection(id);
+
+  Future<CircleReadingSelection> setReadingSelection(String id, CircleReadingReference reference) =>
+      _repository.setReadingSelection(id, reference);
+
+  Future<List<CircleBookProgress>> fetchBookProgress(String circleId) =>
+      _repository.fetchBookProgress(circleId);
+
+  Future<CircleUpdatePage> fetchPrayerUpdates(String circleId, {int page = 1, int pageSize = 20}) =>
+      _repository.fetchPrayerUpdates(circleId, page: page, pageSize: pageSize);
+
+  Future<CirclePrayerPage> fetchPrayerRequests(
+    String circleId, {
+    int page = 1,
+    int pageSize = 20,
+  }) => _repository.fetchPrayerRequests(circleId, page: page, pageSize: pageSize);
+
+  Future<CirclePrayerRequest> postPrayerRequest({required String circleId, required String title}) =>
+      _repository.postPrayerRequest(circleId: circleId, title: title);
+
+  /// Whether this Circle repository can pray for and save requests; see
+  /// [CircleRepository.supportsPrayerActions].
+  bool get supportsPrayerActions => _repository.supportsPrayerActions;
+
+  Future<CirclePrayResult> prayFor({required String circleId, required String requestId}) =>
+      _repository.prayFor(circleId: circleId, requestId: requestId);
+
+  Future<bool> toggleSaved({required String circleId, required String requestId}) =>
+      _repository.toggleSaved(circleId: circleId, requestId: requestId);
+
+  Future<CirclePrayerRequest> markAnswered({required String circleId, required String requestId}) =>
+      _repository.markAnswered(circleId: circleId, requestId: requestId);
+
+  Future<void> removeMember({required String circleId, required String userId}) =>
+      _repository.removeMember(circleId: circleId, userId: userId);
 
   void _upsert(Circle circle) {
     final index = _circles.indexWhere((c) => c.id == circle.id);

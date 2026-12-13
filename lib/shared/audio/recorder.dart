@@ -15,14 +15,13 @@ class RecordedClip {
   bool get hasAudio => read != null;
 }
 
-/// The user (or the system) did not allow the microphone.
+/// The user (or the system) did not allow the microphone. [RecorderController] turns this into a
+/// localized message; this class itself carries no English text to translate.
 class MicrophoneDenied implements Exception {
-  const MicrophoneDenied([this.message = 'Allow the microphone to record. You can change it in your device settings.']);
-
-  final String message;
+  const MicrophoneDenied();
 
   @override
-  String toString() => message;
+  String toString() => 'Microphone access denied';
 }
 
 /// Records from the microphone. Swap [SimulatedRecorder] for a real one (for example the

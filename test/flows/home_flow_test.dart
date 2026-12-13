@@ -35,10 +35,7 @@ class _BibleWithoutChurchRace extends MockBibleRepository {
 
 /// The example app with one repository swapped. Not Services.mock, which takes no Prayer or Bible
 /// override, and deliberately not isMockMode: these tests are about the live/demo composition.
-Services homeServices({
-  PrayerRepository? prayers,
-  MockBibleRepository? bible,
-}) {
+Services homeServices({PrayerRepository? prayers, MockBibleRepository? bible}) {
   return Services(
     authRepository: MockAuthRepository(latency: Duration.zero),
     tokenStore: MemoryTokenStore(),
@@ -61,37 +58,41 @@ void main() {
     testWidgets('a 404 from the Prayer Wall replaces the whole screen', (
       tester,
     ) async {
-      await startApp(tester, using: homeServices(prayers: _PrayerWallMissing()));
+      await startApp(
+        tester,
+        using: homeServices(prayers: _PrayerWallMissing()),
+      );
 
       // Home asks for the prayers store (see JourneySection), so StoreGate is right to report the
       // failure rather than draw a half-empty dashboard. This is the error the Chrome demo hit.
       expect(find.text('Could not load this screen'), findsOneWidget);
-      expect(find.text('Voice a verse'), findsNothing);
+      expect(find.text('Read a verse'), findsNothing);
     });
 
     testWidgets('a Prayer Wall that answers lets Home render', (tester) async {
       await startApp(tester, using: homeServices());
 
       expect(find.text('Could not load this screen'), findsNothing);
-      expect(find.text('Voice a verse'), findsOneWidget);
+      expect(find.text('Read a verse'), findsOneWidget);
     });
   });
 
   group('the church race on Home', () {
-    testWidgets('leaves itself out when there is none to show, without failing Home', (
-      tester,
-    ) async {
-      await startApp(
-        tester,
-        using: homeServices(bible: _BibleWithoutChurchRace()),
-      );
+    testWidgets(
+      'leaves itself out when there is none to show, without failing Home',
+      (tester) async {
+        await startApp(
+          tester,
+          using: homeServices(bible: _BibleWithoutChurchRace()),
+        );
 
-      // An empty race is "unavailable", not an error: the panel goes, the rest of Home stays.
-      expect(find.text('Church race'), findsNothing);
-      expect(find.text('Could not load this screen'), findsNothing);
-      expect(find.text('Voice a verse'), findsOneWidget);
-      expect(find.text('Language race'), findsOneWidget);
-    });
+        // An empty race is "unavailable", not an error: the card goes, the rest of Home stays.
+        expect(find.text('Church race'), findsNothing);
+        expect(find.text('Could not load this screen'), findsNothing);
+        expect(find.text('Read a verse'), findsOneWidget);
+        expect(find.text('Language race'), findsOneWidget);
+      },
+    );
 
     testWidgets('still appears in mock mode, with its example standings', (
       tester,

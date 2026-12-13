@@ -271,6 +271,11 @@ class ApiPrayerRepository implements PrayerRepository {
     return _map(response)['saved'] as bool;
   }
 
+  /// The voice-upload endpoint's optional written-text header. Percent-encoded (UTF-8-safe, via
+  /// [Uri.encodeComponent]) so prayer text never has to go in the URL, matching the backend's own
+  /// `encodeURIComponent`/`decodeURIComponent` contract (`PRAYER_TEXT_HEADER` server-side).
+  static const _prayerTextHeader = 'x-prayer-text';
+
   @override
   Future<PrayerRequest> postRequest({
     required String title,
@@ -300,6 +305,9 @@ class ApiPrayerRepository implements PrayerRepository {
         await _audio(clip),
         contentType: clip!.mimeType,
         auth: true,
+        headers: text == null || text.trim().isEmpty
+            ? null
+            : {_prayerTextHeader: Uri.encodeComponent(text.trim())},
       ),
     };
     return _prayer(_map(response));
@@ -308,6 +316,11 @@ class ApiPrayerRepository implements PrayerRepository {
   @override
   Future<void> markAnswered(String requestId) async {
     await _client.put('/v1/prayers/requests/$requestId/answered', auth: true);
+  }
+
+  @override
+  Future<void> cancelRequest(String requestId) async {
+    await _client.put('/v1/prayers/requests/$requestId/cancelled', auth: true);
   }
 
   @override
@@ -370,6 +383,7 @@ class ApiPrayerRepository implements PrayerRepository {
       transcript: _string(json['text']).isNotEmpty
           ? _string(json['text'])
           : _string(json['title']),
+      text: _string(json['text']).isNotEmpty ? _string(json['text']) : null,
       voices: prayers,
       requestSeconds: (_int(json['requestDurationMs']) / 1000).round(),
       kind: kind,
@@ -407,7 +421,7 @@ class ApiPrayerRepository implements PrayerRepository {
       kind: request.kind,
       title: request.title,
       anonymous: json['anonymous'] == true,
-      text: request.kind == RequestKind.text ? _string(json['text']) : null,
+      text: _string(json['text']).isEmpty ? null : _string(json['text']),
       prayedCount: request.prayedCount,
       newCount: request.voices.length,
       hoursLeft: request.hoursLeft,
@@ -485,6 +499,7 @@ class ApiPrayerRepository implements PrayerRepository {
       'active' => PrayerRoundStatus.active,
       'answered' => PrayerRoundStatus.answered,
       'expired' => PrayerRoundStatus.expired,
+      'cancelled' => PrayerRoundStatus.cancelled,
       _ => throw const FormatException(
         'Prayer history round has an unknown status.',
       ),
@@ -543,6 +558,11 @@ class ApiPrayerRepository implements PrayerRepository {
       requiresAuthentication: audioUrl != null && _client.isApiUrl(audioUrl),
     );
   }
+
+  @override
+  /// The backend has no endpoint for this yet, so the Home feed's thank-you cards simply show
+  /// none in live mode, the same way the church race and recent readings do.
+  Future<List<ThankYouNotice>> fetchRecentThankYous() async => const [];
 
   String? _url(Object? value) =>
       value is String ? _client.resolve(value) : null;

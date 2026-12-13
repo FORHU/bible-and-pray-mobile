@@ -65,7 +65,12 @@ class CurrentUser {
 }
 
 /// The example reader used by the mock-mode social sign-in shortcut.
+///
+/// The id matches the `userId` the mock Circle repository gives the "You" member row, so screens
+/// can compare `session.user.id` against a member id to recognise the signed-in reader without
+/// branching on mock mode.
 const mockCurrentUser = CurrentUser(
+  id: 'me',
   name: 'Joel D.',
   initials: 'JD',
   church: 'Davao Victory Church',

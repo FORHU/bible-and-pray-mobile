@@ -1,7 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/gen/app_localizations.dart';
 import '../shared/components/toast.dart';
+import '../shared/locale/app_locale.dart';
 import 'router/app_router.dart';
 import 'services.dart';
 import 'theme/app_theme.dart';
@@ -24,17 +29,28 @@ class _BibleNPrayerAppState extends State<BibleNPrayerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'BibleNPrayer',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      routerConfig: _router,
-      // The toast sits above the navigator so it shows over bottom sheets too.
-      builder: (context, child) => Stack(
-        children: [
-          child ?? const SizedBox.shrink(),
-          Positioned(top: 0, left: 0, right: 0, child: ToastHost(controller: services.toasts)),
+    return ListenableBuilder(
+      listenable: services.locale,
+      builder: (context, _) => MaterialApp.router(
+        title: 'BibleNPrayer',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        routerConfig: _router,
+        locale: services.locale.language.locale,
+        supportedLocales: [for (final language in AppLocale.values) language.locale],
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
         ],
+        // The toast sits above the navigator so it shows over bottom sheets too.
+        builder: (context, child) => Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            Positioned(top: 0, left: 0, right: 0, child: ToastHost(controller: services.toasts)),
+          ],
+        ),
       ),
     );
   }

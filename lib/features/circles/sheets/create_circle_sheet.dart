@@ -4,6 +4,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/segmented.dart';
@@ -67,12 +68,14 @@ class _CreateCircleSheetState extends State<CreateCircleSheet> {
         country: _country.text.trim().isEmpty ? null : _country.text.trim(),
       );
       if (mounted) setState(() => _created = circle);
+    } on NetworkError {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).offlineConnectRetry);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Could not create your circle. Check your connection and try again.');
+        setState(() => _error = AppLocalizations.of(context).circleCreateFailedError);
       }
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -81,46 +84,45 @@ class _CreateCircleSheetState extends State<CreateCircleSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final created = _created;
     if (created != null) {
       return SheetBody(
         children: [
           SuccessView(
-            title: 'Circle created',
+            title: l10n.circleCreatedTitle,
             body: created.visibility == CircleVisibility.public
-                ? '${created.name} is public: anyone can find and join it.'
-                : '${created.name} is private: share an invitation code so others can join.',
+                ? l10n.circleCreatedPublicBody(created.name)
+                : l10n.circleCreatedPrivateBody(created.name),
           ),
         ],
       );
     }
     return SheetBody(
       children: [
-        const SheetHeader(kicker: 'Churches, fellowships, friends', title: 'Create a circle'),
-        _Field(fieldKey: const Key('create-circle-name'), controller: _name, hint: 'Circle name', maxLength: CreateCircleSheet.maxNameLength),
+        SheetHeader(kicker: l10n.circlesKicker, title: l10n.circlesCreateHeaderTitle),
+        _Field(fieldKey: const Key('create-circle-name'), controller: _name, hint: l10n.circleNameHint, maxLength: CreateCircleSheet.maxNameLength),
         _Field(
           fieldKey: const Key('create-circle-description'),
           controller: _description,
-          hint: 'What is this circle for? (optional)',
+          hint: l10n.circleDescriptionHintOptional,
           maxLength: CreateCircleSheet.maxDescriptionLength,
           lines: 3,
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: gapped([
-            const Text('Who can find this circle?', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(l10n.circleWhoCanFindLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
             SegmentedTabs<CircleVisibility>(
-              segments: const [
-                Segment(value: CircleVisibility.private, label: 'Private'),
-                Segment(value: CircleVisibility.public, label: 'Public'),
+              segments: [
+                Segment(value: CircleVisibility.private, label: l10n.circleVisibilityPrivate),
+                Segment(value: CircleVisibility.public, label: l10n.circleVisibilityPublic),
               ],
               selected: _visibility,
               onChanged: (v) => setState(() => _visibility = v),
             ),
             Text(
-              _visibility == CircleVisibility.public
-                  ? 'Anyone can find and join a public circle.'
-                  : 'A private circle is joined only with an invitation code.',
+              _visibility == CircleVisibility.public ? l10n.circlePublicNote : l10n.circlePrivateNote,
               style: AppText.small,
             ),
           ], 8),
@@ -128,17 +130,17 @@ class _CreateCircleSheetState extends State<CreateCircleSheet> {
         Row(
           children: gapped([
             Expanded(
-              child: _Field(fieldKey: const Key('create-circle-language'), controller: _language, hint: 'Language (optional)', maxLength: 60),
+              child: _Field(fieldKey: const Key('create-circle-language'), controller: _language, hint: l10n.circleLanguageHintOptional, maxLength: 60),
             ),
             Expanded(
-              child: _Field(fieldKey: const Key('create-circle-country'), controller: _country, hint: 'Country (optional)', maxLength: 100),
+              child: _Field(fieldKey: const Key('create-circle-country'), controller: _country, hint: l10n.circleCountryHintOptional, maxLength: 100),
             ),
           ], 10, axis: Axis.horizontal),
         ),
         if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.flag, fontSize: 13)),
         AppButton(
           key: const Key('create-circle-submit'),
-          label: _creating ? 'Creating…' : 'Create circle',
+          label: _creating ? l10n.circleCreatingEllipsis : l10n.circleCreateSubmitButton,
           expand: true,
           onPressed: _canCreate ? _create : null,
         ),

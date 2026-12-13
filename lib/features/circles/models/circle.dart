@@ -176,6 +176,7 @@ class Circle {
     String? country,
     Object? role = _unset,
     bool? joined,
+    List<String>? memberIds,
   }) {
     return Circle(
       id: id,
@@ -191,7 +192,7 @@ class Circle {
       joined: joined ?? this.joined,
       versesVoiced: versesVoiced,
       timesFinished: timesFinished,
-      memberIds: memberIds,
+      memberIds: memberIds ?? this.memberIds,
       newCount: newCount,
       createdAt: createdAt,
       updatedAt: updatedAt,

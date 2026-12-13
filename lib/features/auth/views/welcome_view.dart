@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/landscape.dart';
 import '../components/brand_logos.dart';
@@ -15,6 +16,7 @@ class WelcomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: AppColors.welcomeSky,
       body: Stack(
@@ -25,12 +27,12 @@ class WelcomeView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 50),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Read the Word together',
+                    l10n.welcomeTitle,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 44,
                       height: 1,
                       fontWeight: FontWeight.w600,
@@ -41,7 +43,7 @@ class WelcomeView extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'One verse, one voice. Prayer you can hear.',
+                  l10n.welcomeSubtitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -64,13 +66,13 @@ class _AuthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
     void socialSignIn() {
       if (services.isMockMode) {
         services.session.signInAsExample();
       } else {
-        services.toasts.show(
-          'Social sign-in is not available yet. Use your email and password.',
-        );
+        services.toasts.show(l10n.welcomeSocialUnavailable);
       }
     }
 
@@ -92,13 +94,13 @@ class _AuthCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppButton(
-            label: 'Create new account',
+            label: l10n.welcomeCreateAccount,
             expand: true,
             onPressed: () => showAuthSheet(context, AuthMode.create),
           ),
           const SizedBox(height: 6),
           AppButton(
-            label: 'I already have an account',
+            label: l10n.welcomeHaveAccount,
             variant: AppButtonVariant.plain,
             expand: true,
             onPressed: () => showAuthSheet(context, AuthMode.signIn),
@@ -109,10 +111,10 @@ class _AuthCard extends StatelessWidget {
             decoration: const BoxDecoration(
               border: Border(top: BorderSide(color: AppColors.line)),
             ),
-            child: const Text(
-              'Sign up with',
+            child: Text(
+              l10n.welcomeSignUpWith,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ),
           Row(
@@ -120,19 +122,19 @@ class _AuthCard extends StatelessWidget {
             children: [
               _SocialButton(
                 svg: BrandLogos.apple,
-                label: 'Continue with Apple',
+                label: l10n.welcomeContinueWithApple,
                 onTap: socialSignIn,
               ),
               const SizedBox(width: 16),
               _SocialButton(
                 svg: BrandLogos.google,
-                label: 'Continue with Google',
+                label: l10n.welcomeContinueWithGoogle,
                 onTap: socialSignIn,
               ),
               const SizedBox(width: 16),
               _SocialButton(
                 svg: BrandLogos.facebook,
-                label: 'Continue with Facebook',
+                label: l10n.welcomeContinueWithFacebook,
                 onTap: socialSignIn,
                 size: 22,
               ),

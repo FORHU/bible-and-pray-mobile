@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +8,8 @@ import '../../../app/api/api_exception.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../l10n/gen/app_localizations.dart';
+import '../../../shared/audio/recorder.dart';
 import '../../../shared/audio/recorder_controller.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -40,43 +45,73 @@ class _RequestSheetState extends State<RequestSheet> {
   bool _sent = false;
   bool _sending = false;
   String? _error;
+  RecordedClip? _failedClip;
+  DateTime? _retryAt;
+  Timer? _retryTimer;
+
+  int get _secondsUntilRetry {
+    final remaining = _retryAt?.difference(clock.now()).inMicroseconds ?? 0;
+    if (remaining <= 0) return 0;
+    return (remaining + Duration.microsecondsPerSecond - 1) ~/
+        Duration.microsecondsPerSecond;
+  }
+
+  void _setRetryDeadline(DateTime? deadline) {
+    _retryTimer?.cancel();
+    _retryAt = deadline;
+    if (_secondsUntilRetry == 0) return;
+    _retryTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_secondsUntilRetry == 0) timer.cancel();
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _recorder.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    if (_sending || _sent) return;
+  Future<void> _send(BuildContext context) async {
+    final clip = _recorder.clip;
+    if (_sending || _sent || clip == null || _secondsUntilRetry > 0) return;
     setState(() {
       _sending = true;
       _error = null;
     });
+    final l10n = AppLocalizations.of(context);
     try {
-      await services.prayers.pray(
-        widget.requestId,
-        _recorder.clip!.length,
-        clip: _recorder.clip,
-      );
+      await services.prayers.pray(widget.requestId, clip.length, clip: clip);
       if (mounted) setState(() => _sent = true);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
+        _failedClip = clip;
+        if (error is RateLimited) {
+          _setRetryDeadline(error.retryAt);
+          _error = error.retryAt == null
+              ? l10n.waitThenSendAgainError
+              : l10n.recordingStillHereError;
+          return;
+        }
+        if (error is NetworkError) {
+          _error = l10n.offlineConnectRetry;
+          return;
+        }
         _error = switch (error.code) {
-          'already_prayed_today' =>
-            'You have already prayed for this request today.',
-          'prayer_limit_reached' =>
-            'This request reached 100 prayers. You can still listen.',
-          'request_expired' => 'This request has ended.',
+          'already_prayed_today' => l10n.alreadyPrayedTodayError,
+          'prayer_limit_reached' => l10n.requestReachedMaxPrayersError,
+          'request_expired' => l10n.requestExpiredError,
           _ => error.message,
         };
       });
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Could not send your prayer. Check your connection and try again.',
-        );
+        setState(() {
+          _failedClip = clip;
+          _error = l10n.sendPrayerFailedError;
+        });
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -92,12 +127,13 @@ class _RequestSheetState extends State<RequestSheet> {
         _recorder,
       ]),
       builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
         if (_sent) {
-          return const SheetBody(
+          return SheetBody(
             children: [
               SuccessView(
-                title: 'Prayer sent',
-                body: 'Your voice is available to them until this request day ends, then the recording is deleted.',
+                title: l10n.prayerSentTitle,
+                body: l10n.prayerSentBody,
               ),
             ],
           );
@@ -105,32 +141,32 @@ class _RequestSheetState extends State<RequestSheet> {
         final prayers = services.prayers;
         final request = prayers.findRequestById(widget.requestId);
         if (request == null) {
-          return const SheetBody(
+          return SheetBody(
             children: [
               SheetHeader(
-                kicker: 'Prayer Wall',
-                title: 'This request has ended',
+                kicker: l10n.prayerWallKicker,
+                title: l10n.requestEndedTitle,
               ),
               Text(
-                'The 24-hour prayer day is over. Its recordings are no longer available.',
+                l10n.requestEndedBody,
                 style: AppText.muted,
               ),
             ],
           );
         }
+        final waitSeconds = _secondsUntilRetry;
         final full = request.isFull;
         final n = prayers.prayedCount(request);
         final voices = request.voices.take(RequestSheet.shownVoices).toList();
         return SheetBody(
           children: [
             SheetHeader(
-              kicker:
-                  '${request.hoursLeft} hours left · ${request.author}, ${request.place}',
+              kicker: l10n.requestSheetKicker(request.hoursLeft, request.author, request.place),
               title: request.title,
             ),
             RequestBody(request: request, big: true),
             SectionHeader(
-              'Voice prayers',
+              l10n.voicePrayersHeader,
               trailing: CapChip('$n / ${PrayerRequest.maxPrayers}', full: full),
             ),
             if (full) const _FullNote(),
@@ -161,7 +197,7 @@ class _RequestSheetState extends State<RequestSheet> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: LinkLabel(
-                          '+ ${formatCount(n - voices.length)} more prayers',
+                          l10n.morePrayersLinkLabel(n - voices.length),
                           chevron: true,
                         ),
                       ),
@@ -169,19 +205,21 @@ class _RequestSheetState extends State<RequestSheet> {
                   ),
               ], 8),
             ),
-            if (full)
+            if (request.isMine)
+              Text(l10n.cannotPrayOwnRequestNote, style: AppText.muted)
+            else if (full)
               const SizedBox.shrink()
             else if (prayers.hasPrayed(request.id) && !_sending)
-              const SuccessView(
-                title: 'You prayed',
-                body: 'Your 20-second prayer was delivered. They will hear your voice.',
+              SuccessView(
+                title: l10n.requestYouPrayedTag,
+                body: l10n.youPrayedBody,
               )
             else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: gapped([
-                  const Text('Pray for them', style: AppText.h2),
-                  if (_error != null)
+                  Text(l10n.prayForThemTitle, style: AppText.h2),
+                  if (_error != null && identical(_failedClip, _recorder.clip))
                     Text(
                       _error!,
                       style: const TextStyle(
@@ -191,17 +229,23 @@ class _RequestSheetState extends State<RequestSheet> {
                     ),
                   RecorderPanel(
                     controller: _recorder,
-                    label: 'Speak a short prayer',
-                    playbackText: 'Lord, please be with them today. Amen.',
+                    label: l10n.speakShortPrayerLabel,
+                    playbackText: l10n.prayerPlaybackSampleText,
                   ),
                   AppButton(
-                    label: _sending ? 'Sending…' : 'Send my prayer',
+                    label: _sending
+                        ? l10n.sendingEllipsis
+                        : waitSeconds > 0 &&
+                              _recorder.phase == RecorderPhase.done
+                        ? l10n.sendInCountdown(formatClock(waitSeconds))
+                        : l10n.sendMyPrayerButton,
                     expand: true,
                     onPressed:
                         !_sending &&
+                            waitSeconds == 0 &&
                             _recorder.phase == RecorderPhase.done &&
                             _recorder.clip != null
-                        ? _send
+                        ? () => _send(context)
                         : null,
                   ),
                 ], 12),
@@ -218,36 +262,35 @@ class _FullNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.warmSoft,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.heart, size: 18, color: AppColors.noteText),
-          SizedBox(width: 10),
+          const Icon(LucideIcons.heart, size: 18, color: AppColors.noteText),
+          const SizedBox(width: 10),
           Expanded(
             child: Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
-                    text: 'This request is full.',
-                    style: TextStyle(
+                    text: l10n.requestFullBold,
+                    style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,
                     ),
                   ),
                   TextSpan(
-                    text:
-                        ' ${PrayerRequest.maxPrayers} people have prayed, so recording is closed. You can still '
-                        'listen to every prayer.',
+                    text: l10n.requestFullRest(PrayerRequest.maxPrayers),
                   ),
                 ],
               ),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 height: 1.4,
                 color: AppColors.noteText,
