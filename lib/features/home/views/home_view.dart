@@ -18,7 +18,7 @@ import '../components/verse_of_the_day_card.dart';
 
 /// Verse of the day, then a tabbed feed of posts (All / For you / Prayer requests / Voices): the
 /// day's journey, prayer requests, voiced verses, new-prayer and thank-you notices, and the
-/// language/church races and level-ups, mixed by recency — and, for moderators, the report queue.
+/// church race and level-ups, mixed by recency. The All tab ends with the language race.
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -56,6 +56,12 @@ class _HomeViewState extends State<HomeView> {
           ),
           const _AdminButton(),
           FinePrint(l10n.homeExampleDataNote),
+          if (_tab == HomeFeedTab.all && services.bible.editions.isNotEmpty)
+            LanguageRaceFeedCard(
+              editions: services.bible.editions,
+              myLanguage: services.bible.language,
+              occurredAt: DateTime.now().subtract(const Duration(hours: 2)),
+            ),
         ],
       ),
     );
@@ -120,16 +126,6 @@ class _FeedEntries {
           kind: _Kind.thankYou,
           at: notice.occurredAt,
           build: () => ThankYouFeedCard(notice: notice),
-        ),
-      if (bible.editions.isNotEmpty)
-        _Entry(
-          kind: _Kind.system,
-          at: now.subtract(const Duration(hours: 2)),
-          build: () => LanguageRaceFeedCard(
-            editions: bible.editions,
-            myLanguage: bible.language,
-            occurredAt: now.subtract(const Duration(hours: 2)),
-          ),
         ),
       if (bible.churchRace.isNotEmpty)
         _Entry(

@@ -673,7 +673,7 @@ void main() {
         (request) async => http.Response(
           jsonEncode({
             'code': 'invalid_request',
-            'message': '"title" length must be less than or equal to 60 characters long',
+            'message': '"title" length must be less than or equal to 400 characters long',
           }),
           400,
         ),
@@ -688,7 +688,7 @@ void main() {
               .having(
                 (e) => e.message,
                 'message',
-                '"title" length must be less than or equal to 60 characters long',
+                '"title" length must be less than or equal to 400 characters long',
               ),
         ),
       );

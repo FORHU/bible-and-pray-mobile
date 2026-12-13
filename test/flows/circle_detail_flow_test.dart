@@ -693,20 +693,34 @@ void main() {
       expect(circles.postCalls, 0);
     });
 
-    testWidgets('the composer stops at the length the API accepts', (tester) async {
+    testWidgets('narrow composer counts and submits up to 400 whole graphemes above the keyboard', (tester) async {
       final circles = _PrayerBoardCircleRepository();
       await openPrayers(tester, _liveLikeServices(circles: circles));
-
+      tester.view.physicalSize = const Size(1080, 2160); // 360 × 720 logical pixels.
+      await tester.pump();
       await tapKey(tester, 'circle-ask-for-prayer');
-      await enterField(tester, 'circle-ask-for-prayer-title', 'x' * 200);
-      await tapKey(tester, 'circle-ask-for-prayer-post');
+      expect(find.text('0 / 400'), findsOneWidget);
 
-      expect(circles.postCalls, 1);
-      expect(
-        circles.titles.single.length,
-        circlePrayerTitleMax,
-        reason: 'truncated before it was sent, not rejected after a round trip',
-      );
+      const field = 'circle-ask-for-prayer-title';
+      const emoji = '👩🏽‍💻';
+      const accent = 'e\u0301';
+      await enterField(tester, field, '$emoji$accent');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 810);
+      await tester.pump();
+      expect(find.text('2 / 400'), findsOneWidget);
+      await enterField(tester, field, emoji);
+      expect(find.text('1 / 400'), findsOneWidget);
+
+      final title = '${'x' * 398}$accent$emoji';
+      await enterField(tester, field, title);
+      expect(find.text('400 / 400'), findsOneWidget);
+      await enterField(tester, field, '${title}z');
+      expect(find.text('400 / 400'), findsOneWidget);
+      final post = find.byKey(const Key('circle-ask-for-prayer-post'));
+      expect(tester.getRect(post).bottom, lessThanOrEqualTo(450));
+      await tester.tap(post);
+      await settle(tester);
+      expect(circles.titles, [title]);
     });
 
     testWidgets('a second tap cannot post while the first is still in flight', (tester) async {
@@ -797,6 +811,7 @@ void main() {
       Future<http.Response> Function(http.Request) action, {
       bool mine = false,
       bool hasNextPage = false,
+      CirclePrayResult Function()? prayerState,
       Future<http.Response> Function(http.Request)? updates,
       bool startOnUpdates = false,
       String role = 'member',
@@ -811,6 +826,7 @@ void main() {
           if (updates != null) return updates(req);
           return http.Response('{"message":{"items":[],"page":1,"pageSize":20,"total":0}}', 200);
         }
+        final state = prayerState?.call() ?? (prayedCount: 3, prayedByMe: false);
         final message = switch (req.url.path) {
           '/v1/circles/c2' => circle,
           '/v1/circles/c2/members' => {'items': [], 'page': 1, 'pageSize': 20, 'hasMore': false},
@@ -820,7 +836,8 @@ void main() {
               'circleId': 'c2',
               'title': req.url.queryParameters['page'] == '2' ? 'Next request' : 'A safe trip home',
               'authorName': 'Maria Santos',
-              'createdAt': '2026-06-01T12:00:00Z', 'mine': mine, 'prayedCount': 3,
+              'createdAt': '2026-06-01T12:00:00Z', 'mine': mine,
+              'prayedCount': state.prayedCount, 'prayedByMe': state.prayedByMe,
             }], 'page': int.parse(req.url.queryParameters['page']!), 'pageSize': hasNextPage ? 1 : 20, 'total': hasNextPage ? 2 : 1,
           },
           '/v1/circles' => {'items': [circle], 'page': 1, 'pageSize': 20, 'total': 1},
@@ -1063,7 +1080,7 @@ void main() {
       await tapText(tester, 'History');
       expect(find.text('A safe return'), findsOneWidget);
       expect(find.text('God answered'), findsOneWidget);
-      expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
       expect(button, findsNothing);
       await tapText(tester, 'For me');
       expect(find.text('A safe return'), findsOneWidget);
@@ -1111,6 +1128,34 @@ void main() {
       });
     }
 
+    testWidgets('Pray preserves the count on failure and reloads the confirmed board state', (tester) async {
+      var boardState = (prayedCount: 0, prayedByMe: false);
+      var calls = 0;
+      await openBoard(tester, (req) async {
+        expect(req.url.path, '/v1/circles/c2/prayers/r1/pray');
+        if (++calls == 1) return http.Response('{"message":"Unavailable"}', 500);
+        return http.Response('{"message":{"prayedByMe":true,"prayedCount":12}}', 200);
+      }, prayerState: () => boardState);
+      expect(find.text('🙏 0'), findsOneWidget);
+      await tapText(tester, 'Pray');
+      expect(find.text('Could not update this request. Try again.'), findsOneWidget);
+      expect(find.text('🙏 0'), findsOneWidget);
+      expect(find.text('You prayed'), findsNothing);
+      await tapText(tester, 'Pray');
+      expect(find.text('🙏 12'), findsOneWidget);
+      expect(find.text('You prayed'), findsOneWidget);
+      expect(find.text('Pray'), findsNothing);
+
+      boardState = (prayedCount: 17, prayedByMe: true);
+      await tapKey(tester, 'circle-detail-back');
+      await tapKey(tester, 'circle-c2');
+      await tapText(tester, 'Prayers');
+      expect(find.text('🙏 17'), findsOneWidget);
+      expect(find.text('You prayed'), findsOneWidget);
+      expect(find.text('Pray'), findsNothing);
+      expect(calls, 2);
+    });
+
     testWidgets('double taps send one POST per action and apply the server state', (tester) async {
       var pending = Completer<http.Response>();
       final paths = <String>[];
@@ -1118,34 +1163,63 @@ void main() {
         paths.add(req.url.path);
         return pending.future;
       });
-      Future<void> doubleTap(Finder control, String result) async {
+      Future<void> doubleTap(Finder control, String result, {void Function()? whilePending}) async {
         await tester.ensureVisible(control);
         await tester.tap(control);
         await tester.tap(control);
         await tester.pump();
+        whilePending?.call();
         pending.complete(http.Response('{"message":$result}', 200));
         await settle(tester);
         pending = Completer<http.Response>();
       }
       expect(find.text('Mark answered'), findsNothing);
-      await doubleTap(find.text('Pray'), '{"prayedByMe":true,"prayedCount":42}');
+      await doubleTap(find.text('Pray'), '{"prayedByMe":true,"prayedCount":42}', whilePending: () {
+        expect(find.text('🙏 3'), findsOneWidget);
+        expect(find.text('You prayed'), findsNothing);
+      });
+      expect(find.text('🙏 42'), findsOneWidget);
       expect(find.text('You prayed'), findsOneWidget);
-      // An initial false confirms an unchanged bookmark even after tapping an empty star.
-      await doubleTap(find.byIcon(Icons.star_border), '{"savedByMe":false}');
-      await doubleTap(find.byIcon(Icons.star_border), '{"savedByMe":true}');
-      await doubleTap(find.byIcon(Icons.star), '{"savedByMe":false}');
-      expect(find.byIcon(Icons.star_border), findsOneWidget);
+      // An initial false confirms an unchanged bookmark even after tapping an outlined bookmark.
+      await doubleTap(find.byIcon(Icons.bookmark_border), '{"savedByMe":false}');
+      await doubleTap(find.byIcon(Icons.bookmark_border), '{"savedByMe":true}');
+      await doubleTap(find.byIcon(Icons.bookmark), '{"savedByMe":false}');
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
       expect(paths, ['/v1/circles/c2/prayers/r1/pray', ...List.filled(3, '/v1/circles/c2/prayers/r1/save')]);
+    });
+
+    testWidgets('Saved filter keeps a failed unsave and removes a confirmed unsave', (tester) async {
+      var calls = 0;
+      await openBoard(tester, (_) async {
+        calls++;
+        if (calls == 2) return http.Response('{"message":"Unavailable"}', 500);
+        return http.Response(jsonEncode({'message': {'savedByMe': calls == 1}}), 200);
+      });
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+      Future<void> tapBookmark(String label) async {
+        final control = find.bySemanticsLabel(label);
+        await tester.ensureVisible(control);
+        await tester.tap(control);
+        await settle(tester);
+      }
+      await tapBookmark('Save request');
+      await tapKey(tester, 'circle-prayer-filter-saved');
+      await tapBookmark('Remove from saved');
+      expect(find.text('A safe trip home'), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      await tapBookmark('Remove from saved');
+      expect(find.text('A safe trip home'), findsNothing);
+      expect(calls, 3);
     });
 
     testWidgets('own requests offer Save and Mark answered', (tester) async {
       await openBoard(tester, (_) async => http.Response('{"message":{"savedByMe":true}}', 200), mine: true);
       expect(find.text('Pray'), findsNothing);
       expect(find.text('Mark answered'), findsOneWidget);
-      await tester.ensureVisible(find.byIcon(Icons.star_border));
-      await tester.tap(find.byIcon(Icons.star_border));
+      await tester.ensureVisible(find.byIcon(Icons.bookmark_border));
+      await tester.tap(find.byIcon(Icons.bookmark_border));
       await settle(tester);
-      expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
     });
 
     testWidgets('an own-request 403 corrects the row and explains the restriction', (tester) async {
@@ -1154,7 +1228,7 @@ void main() {
       expect(find.text("You can't pray for your own request. Share it and others will."), findsOneWidget);
       expect(find.text('Pray'), findsNothing);
       expect(find.text('You prayed'), findsNothing);
-      expect(find.byIcon(Icons.star_border), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
     });
 
     for (final (status, message) in [
@@ -1173,16 +1247,16 @@ void main() {
           }
           return http.Response('{"message":{"savedByMe":true}}', 200);
         });
-        final star = find.byIcon(Icons.star_border);
-        await tester.ensureVisible(star);
-        await tester.tap(star);
+        final bookmark = find.byIcon(Icons.bookmark_border);
+        await tester.ensureVisible(bookmark);
+        await tester.tap(bookmark);
         await settle(tester);
         expect(find.text(message), findsOneWidget);
-        expect(star, findsOneWidget);
-        await tester.tap(star);
+        expect(bookmark, findsOneWidget);
+        await tester.tap(bookmark);
         await settle(tester);
         expect(calls, 2);
-        expect(find.byIcon(Icons.star), findsOneWidget);
+        expect(find.byIcon(Icons.bookmark), findsOneWidget);
       });
     }
   });
@@ -1199,7 +1273,7 @@ void main() {
       await openPrayers(tester);
 
       expect(find.text('Pray'), findsWidgets, reason: 'the example board can be prayed for');
-      expect(find.byIcon(Icons.star_border), findsWidgets, reason: 'and saved');
+      expect(find.byIcon(Icons.bookmark_border), findsWidgets, reason: 'and saved');
       expect(find.byKey(const Key('circle-prayer-sort-newest')), findsOneWidget);
       expect(find.byKey(const Key('circle-prayer-sort-ending-soon')), findsOneWidget);
       expect(find.byKey(const Key('circle-prayer-filter-saved')), findsOneWidget);
@@ -1212,10 +1286,10 @@ void main() {
       await tapText(tester, 'Pray');
       expect(find.text('You prayed'), findsOneWidget, reason: 'the mock action still runs');
 
-      // By icon, not by label: "Saved" is the filter chip's text as well as the star's label.
-      await tester.tap(find.byIcon(Icons.star_border).first);
+      // By icon, not by label: "Saved" is the filter chip's text as well as the bookmark's label.
+      await tester.tap(find.byIcon(Icons.bookmark_border).first);
       await settle(tester);
-      expect(find.byIcon(Icons.star), findsOneWidget, reason: 'and so does saving');
+      expect(find.byIcon(Icons.bookmark), findsOneWidget, reason: 'and so does saving');
     });
 
     testWidgets('a repository without action support withholds Pray and Save', (tester) async {
@@ -1224,8 +1298,8 @@ void main() {
 
       expect(find.text('A safe trip home'), findsOneWidget, reason: 'the card is still shown');
       expect(find.text('Pray'), findsNothing);
-      expect(find.byIcon(Icons.star_border), findsNothing, reason: 'no star to toggle');
-      expect(find.byIcon(Icons.star), findsNothing);
+      expect(find.byIcon(Icons.bookmark_border), findsNothing, reason: 'no bookmark to toggle');
+      expect(find.byIcon(Icons.bookmark), findsNothing);
     });
 
     testWidgets('live mode still reports a request the server says you prayed for', (tester) async {

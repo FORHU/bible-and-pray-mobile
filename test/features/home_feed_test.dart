@@ -4,12 +4,14 @@ import 'package:biblenprayer/features/auth/api/token_store.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/recent_reading.dart';
 import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
+import 'package:biblenprayer/features/home/components/feed_cards.dart';
 import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
+import 'package:biblenprayer/shared/components/layout.dart';
 import 'package:biblenprayer/shared/locale/app_locale.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +82,19 @@ void main() {
       },
     );
 
+    testWidgets('Language race is the last scrollable section on All', (tester) async {
+      await startApp(tester);
+      final race = find.byType(LanguageRaceFeedCard);
+      final screen = find.ancestor(of: race, matching: find.byType(TabScreen));
+      expect(tester.widget<TabScreen>(screen).children.last, same(tester.widget(race)));
+      expect(find.text('Language race').hitTestable(), findsNothing);
+
+      final position = Scrollable.of(tester.element(race)).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      expect(find.text('Language race').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('Prayer requests shows only prayer-request cards', (
       tester,
     ) async {
@@ -116,7 +131,7 @@ void main() {
     });
 
     testWidgets(
-      'every tab ends with "caught up" and, for staff, the admin queue',
+      'every tab includes "caught up" and, for staff, the admin queue',
       (tester) async {
         await startApp(tester);
         for (final key in [
