@@ -179,7 +179,7 @@ enum CirclePrayerStatus { open, answered }
 /// The longest title `POST /v1/circles/:id/prayers` accepts, matching bible-and-pray-api's own
 /// `CIRCLE_PRAYER_TITLE_MAX`. Kept here so the composer can stop at the same point the API would,
 /// rather than letting a request make a round trip only to come back a 400.
-const circlePrayerTitleMax = 60;
+const circlePrayerTitleMax = 400;
 
 /// A prayer request scoped to one Circle: its own wall, separate from the app's global Prayer Wall.
 /// Deliberately a distinct, Circle-only type rather than a `circleId` added to [PrayerRequest]: the

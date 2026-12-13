@@ -1388,9 +1388,17 @@ class _CirclePrayerCard extends StatelessWidget {
                       ],
                     ),
                   Text(request.title, style: AppText.h3.copyWith(fontSize: 15)),
-                  Text(
-                    place == null ? request.authorName : '${request.authorName} · $place',
-                    style: AppText.small,
+                  Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(place == null ? request.authorName : '${request.authorName} · $place', style: AppText.small),
+                      Text(
+                        '🙏 ${request.prayedCount}',
+                        semanticsLabel: '${l10n.filterPrayerCountLabel}: ${request.prayedCount}',
+                        style: AppText.small,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1434,14 +1442,13 @@ class _CirclePrayerCard extends StatelessWidget {
               else if (onPray != null)
                 AppButton(
                   label: l10n.requestPrayButton,
-                  icon: LucideIcons.mic,
                   small: true,
                   onPressed: busy ? null : onPray,
                 ),
               if (onAnswer == null) const Spacer(),
               if (onToggleSaved != null)
                 CircleIconButton(
-                  icon: request.savedByMe ? Icons.star : Icons.star_border,
+                  icon: request.savedByMe ? Icons.bookmark : Icons.bookmark_border,
                   iconColor: request.savedByMe ? AppColors.star : AppColors.muted,
                   semanticLabel: request.savedByMe ? l10n.requestRemoveFromSaved : l10n.requestSaveRequest,
                   onPressed: busy ? null : onToggleSaved,
@@ -1651,9 +1658,12 @@ class _AskForPrayerSheetState extends State<_AskForPrayerSheet> {
           textCapitalization: TextCapitalization.sentences,
           // The API caps the title at the same number; stopping here keeps a request that could
           // only come back a 400 from being sent at all.
-          inputFormatters: [LengthLimitingTextInputFormatter(circlePrayerTitleMax)],
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(circlePrayerTitleMax, maxLengthEnforcement: MaxLengthEnforcement.enforced),
+          ],
           decoration: InputDecoration(
             hintText: l10n.circleAskForPrayerHint,
+            counterText: '${_title.text.characters.length} / $circlePrayerTitleMax',
             filled: true,
             fillColor: AppColors.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
