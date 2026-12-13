@@ -162,12 +162,15 @@ class RequestCard extends StatelessWidget {
               ),
               Flexible(
                 child: request.isMine
-                    ? StatusTag(ownerLabel)
+                    ? Align(alignment: Alignment.bottomRight, child: StatusTag(ownerLabel))
                     : prayed
                     ? StatusTag(l10n.requestYouPrayedTag, positive: true)
                     : full
                     ? AppButton(label: l10n.requestFullListen, variant: AppButtonVariant.white, small: true, onPressed: open)
-                    : AppButton(label: l10n.requestPrayButton, icon: LucideIcons.mic, small: true, onPressed: open),
+                    : Align(
+                        alignment: Alignment.bottomRight,
+                        child: AppButton(label: l10n.requestPrayButton, icon: LucideIcons.mic, small: true, onPressed: open),
+                      ),
               ),
             ],
           ),
