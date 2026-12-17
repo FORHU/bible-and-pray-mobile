@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import '../../../app/api/api_exception.dart';
+import '../../../shared/sha256.dart';
 import '../../bible/api/mock_bible_data.dart';
 import '../../bible/api/mock_bible_repository.dart';
 import '../models/offline_book.dart';
 import '../models/purchase.dart';
+import '../models/voice_pack.dart';
 import 'library_repository.dart';
 
 export 'library_repository.dart';
@@ -29,6 +33,26 @@ class MockLibraryRepository implements LibraryRepository {
 
   /// Behaves as if no one is signed in.
   bool signedOut = false;
+
+  /// Whether translations' voices can be downloaded (the server's per-translation switch).
+  bool offlineVoices = true;
+
+  /// The example voices of each book: chapter 1, verses 1 to [voicesPerBook]. Tests change the
+  /// list to add or remove voices.
+  int voicesPerBook = 3;
+
+  /// Voices taken out of the example manifests (as if a moderator removed them), by id.
+  final removedVoices = <String>{};
+
+  /// Manifests served (304s included) and voice files served (for tests).
+  int manifests = 0;
+  int voiceDownloads = 0;
+
+  /// When set, the voice file with this id fails to download (for tests).
+  String? failVoice;
+
+  /// The bytes of an example voice file.
+  static List<int> voiceBytes(String id) => utf8.encode('example voice $id');
 
   Future<T> _respond<T>(T Function() value) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
@@ -108,4 +132,43 @@ class MockLibraryRepository implements LibraryRepository {
       downloadedAt: DateTime.now(),
     );
   }
+
+  @override
+  Future<VoiceManifest?> fetchVoiceManifest(String bookId, String version, {String? etag}) async {
+    final manifest = await _respond(() {
+      if (!_owned.contains(bookId)) throw const Forbidden('Purchase this book to download it.', 'not_owned');
+      if (!offlineVoices) {
+        throw const Conflict("Voices for this translation can't be downloaded for offline listening yet.", 'offline_voices_unavailable');
+      }
+      manifests++;
+      final files = [
+        for (var verse = 1; verse <= voicesPerBook; verse++)
+          if (!removedVoices.contains('$version-$bookId-1-$verse'))
+            () {
+              final id = '$version-$bookId-1-$verse';
+              final bytes = voiceBytes(id);
+              return VoiceFile(
+                id: id,
+                chapter: 1,
+                verse: verse,
+                durationMs: 4000,
+                sizeBytes: bytes.length,
+                sha256: sha256Hex(bytes),
+                contributorName: 'Example reader',
+                audioUrl: '/v1/voice-overs/$id/audio?variant=offline',
+              );
+            }(),
+      ];
+      final revision = sha256Hex(utf8.encode(files.map((f) => f.id).join(','))).substring(0, 32);
+      return VoiceManifest(version: version, bookId: bookId, bookName: bookId, revision: revision, etag: '"$revision"', files: files);
+    });
+    return manifest.etag == etag ? null : manifest;
+  }
+
+  @override
+  Future<List<int>> downloadVoice(VoiceFile file) => _respond(() {
+    if (file.id == failVoice) throw const NetworkError('The voice could not be downloaded.');
+    voiceDownloads++;
+    return voiceBytes(file.id);
+  });
 }

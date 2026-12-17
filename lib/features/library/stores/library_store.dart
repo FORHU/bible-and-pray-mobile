@@ -121,6 +121,24 @@ class LibraryStore extends LoadableStore {
     }
   }
 
+  /// Lists the books on this device again, without asking the server: after another account
+  /// signs in, since each account keeps its own downloads.
+  Future<void> refreshDownloads() async {
+    _downloads = await _offline.list();
+    notifyListeners();
+  }
+
+  /// The server says you no longer own [bookId] (for example after a refund): it shows as not
+  /// owned, and its copies leave this device.
+  Future<void> forgetBook(String bookId) async {
+    _setOwned(bookId, owned: false, clearPending: false);
+    for (final d in _downloads.where((d) => d.bookId == bookId).toList()) {
+      await _offline.remove(d.version, d.bookId);
+    }
+    _downloads = await _offline.list();
+    notifyListeners();
+  }
+
   /// Deletes the copy on this device. You still own the book and can download it again.
   Future<void> removeDownload(String bookId, String version) async {
     await _offline.remove(version, bookId);

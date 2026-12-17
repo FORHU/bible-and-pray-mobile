@@ -4,6 +4,7 @@ import '../../../app/api/api_exception.dart';
 import '../../../shared/audio/recorder.dart';
 import '../../../shared/loadable_store.dart';
 import '../../library/offline/offline_library.dart';
+import '../../library/stores/offline_voices_store.dart';
 import '../api/bible_repository.dart';
 import '../models/reading.dart';
 import '../models/report.dart';
@@ -13,7 +14,9 @@ import 'bible_store.dart';
 /// One chapter on screen: its verses and the one voice-over of each voiced verse.
 ///
 /// The text comes from a downloaded copy when there is one (so the chapter reads offline), else
-/// from the API. Voices always come from the API; offline they are simply unavailable.
+/// from the API. Voices come from the API; offline, they play from the book's downloaded voices
+/// when there are some, and are unavailable otherwise. Online, a voice that is also saved on the
+/// device plays from the device.
 class ChapterStore extends LoadableStore {
   ChapterStore({
     required this._repository,
@@ -22,11 +25,13 @@ class ChapterStore extends LoadableStore {
     required this.bookId,
     required this.number,
     this._offline,
+    this._voices,
   });
 
   final BibleRepository _repository;
   final BibleStore _bible;
   final OfflineLibrary? _offline;
+  final OfflineVoiceSource? _voices;
   final String version;
   final String bookId;
   final int number;
@@ -36,6 +41,7 @@ class ChapterStore extends LoadableStore {
   int? _downloadedChapterCount;
   bool _voicesUnavailable = false;
   bool _voiceServiceUnavailable = false;
+  bool _voicesFromDownload = false;
   TextDirection _textDirection = TextDirection.ltr;
 
   @override
@@ -44,9 +50,20 @@ class ChapterStore extends LoadableStore {
     final downloaded = book?.chapter(number);
     _downloadedChapterCount = downloaded == null ? null : book!.chapters.length;
     _textDirection = book?.textDirection ?? _translationDirection();
+    _voicesFromDownload = false;
     if (downloaded != null) {
       _chapter = downloaded;
-      _readings = await _loadReadings(offlineText: true);
+      final readings = await _loadReadings(offlineText: true);
+      if (_voicesUnavailable) {
+        final saved = await _savedReadings();
+        if (saved.isNotEmpty) {
+          _readings = saved;
+          _voicesUnavailable = false;
+          _voicesFromDownload = true;
+          return;
+        }
+      }
+      _readings = await _withSaved(readings);
       return;
     }
     // Text is required; voice-over lookup is optional. The helper catches only failures from that
@@ -58,8 +75,32 @@ class ChapterStore extends LoadableStore {
     final chapter = results[0] as Chapter;
     final readings = results[1] as Map<int, Reading>;
     _chapter = chapter;
-    _readings = readings;
+    _readings = await _withSaved(readings);
     _voicesUnavailable = false;
+  }
+
+  /// This chapter's downloaded voices, if any. A failure here only means none.
+  Future<Map<int, Reading>> _savedReadings() async {
+    try {
+      return await _voices?.offlineReadings(version, bookId, number) ?? const {};
+    } on Object catch (_) {
+      return const {};
+    }
+  }
+
+  /// [readings] with the device's copy attached to each voice that is also downloaded.
+  Future<Map<int, Reading>> _withSaved(Map<int, Reading> readings) async {
+    if (_voices == null || readings.isEmpty) return readings;
+    final saved = await _savedReadings();
+    if (saved.isEmpty) return readings;
+    final merged = <int, Reading>{};
+    for (final MapEntry(key: verse, value: reading) in readings.entries) {
+      final copy = saved[verse];
+      final path = copy?.localPath;
+      // Only the very same recording: a voice replaced since the download streams the new one.
+      merged[verse] = copy != null && copy.id == reading.id && path != null ? reading.copyWith(localPath: path) : reading;
+    }
+    return merged;
   }
 
   Future<Map<int, Reading>> _loadReadings({required bool offlineText}) async {
@@ -90,6 +131,9 @@ class ChapterStore extends LoadableStore {
   bool get isFromDownload => _downloadedChapterCount != null;
 
   int? get downloadedChapterCount => _downloadedChapterCount;
+
+  /// Offline, playing the voices downloaded with the book (recording waits for a connection).
+  bool get voicesFromDownload => _voicesFromDownload;
 
   /// Offline: the text is here but the voices are not.
   bool get voicesUnavailable => _voicesUnavailable;
