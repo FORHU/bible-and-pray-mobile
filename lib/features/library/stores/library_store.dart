@@ -1,6 +1,7 @@
 import '../../../app/api/api_exception.dart';
 import '../../../shared/loadable_store.dart';
 import '../api/library_repository.dart';
+import '../models/offline_book.dart';
 import '../offline/offline_library.dart';
 
 /// Your offline books: the copies on this device and downloads in progress. Downloads are free
