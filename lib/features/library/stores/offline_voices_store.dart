@@ -50,10 +50,10 @@ class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
   OfflineVoicesStore(
     this._repository,
     this._storage, {
-    required String? Function() account,
+    required this._account,
     this.concurrency = 4,
     this.onNotOwned,
-  }) : _account = account;
+  });
 
   final LibraryRepository _repository;
   final VoicePackStorage _storage;

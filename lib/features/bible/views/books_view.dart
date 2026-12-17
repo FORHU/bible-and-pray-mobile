@@ -34,10 +34,11 @@ class BooksView extends StatelessWidget {
               ? _OfflineBooks(downloads: downloads)
               : _Failed(onRetry: () => bible.load(force: true));
         }
-        if (!bible.isLoaded)
+        if (!bible.isLoaded) {
           return const Center(
             child: CircularProgressIndicator(strokeWidth: 2.5),
           );
+        }
         return TabScreen(
           children: [
             TopBar(title: l10n.navBible),
