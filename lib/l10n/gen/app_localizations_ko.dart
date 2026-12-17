@@ -520,6 +520,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '오프라인 상태입니다. 목소리와 녹음은 연결되면 다시 이용할 수 있습니다.';
 
   @override
+  String get bibleVoiceServiceUnavailable => '음성 녹음 서비스를 일시적으로 사용할 수 없습니다.';
+
+  @override
   String get bibleNoVoiceYet => '이 장에는 아직 목소리가 더해진 구절이 없습니다';
 
   @override

@@ -220,6 +220,7 @@
   "biblePlayChapter": "Play chapter",
   "bibleDownloadedChapterNote": "Downloaded: this chapter reads without internet.",
   "bibleOfflineVoicesNote": "You are offline. Voices and recording come back when you are connected.",
+  "bibleVoiceServiceUnavailable": "Voice recordings are temporarily unavailable.",
   "bibleNoVoiceYet": "No verse in this chapter has a voice yet",
   "bibleBackToBook": "Back to {book}",
   "@bibleBackToBook": {"placeholders": {"book": {"type": "String"}}},

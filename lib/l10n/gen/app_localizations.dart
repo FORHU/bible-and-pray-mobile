@@ -884,6 +884,12 @@ abstract class AppLocalizations {
   /// **'You are offline. Voices and recording come back when you are connected.'**
   String get bibleOfflineVoicesNote;
 
+  /// No description provided for @bibleVoiceServiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recordings are temporarily unavailable.'**
+  String get bibleVoiceServiceUnavailable;
+
   /// No description provided for @bibleNoVoiceYet.
   ///
   /// In en, this message translates to:

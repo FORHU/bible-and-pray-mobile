@@ -529,6 +529,10 @@ class AppLocalizationsTl extends AppLocalizations {
       'Offline ka. Babalik ang mga tinig at pag-record kapag kumonekta ka.';
 
   @override
+  String get bibleVoiceServiceUnavailable =>
+      'Pansamantalang hindi available ang mga voice recording.';
+
+  @override
   String get bibleNoVoiceYet =>
       'Walang talata sa kabanatang ito na may tinig pa';
 

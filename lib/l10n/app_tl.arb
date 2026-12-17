@@ -139,6 +139,7 @@
   "biblePlayChapter": "I-play ang kabanata",
   "bibleDownloadedChapterNote": "Na-download: mababasa ang kabanatang ito kahit walang internet.",
   "bibleOfflineVoicesNote": "Offline ka. Babalik ang mga tinig at pag-record kapag kumonekta ka.",
+  "bibleVoiceServiceUnavailable": "Pansamantalang hindi available ang mga voice recording.",
   "bibleNoVoiceYet": "Walang talata sa kabanatang ito na may tinig pa",
   "bibleBackToBook": "Bumalik sa {book}",
   "bibleChapterOf": "Kabanata {n} ng {of}",

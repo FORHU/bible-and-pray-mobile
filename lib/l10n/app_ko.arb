@@ -139,6 +139,7 @@
   "biblePlayChapter": "장 재생",
   "bibleDownloadedChapterNote": "다운로드됨: 이 장은 인터넷 없이 읽을 수 있습니다.",
   "bibleOfflineVoicesNote": "오프라인 상태입니다. 목소리와 녹음은 연결되면 다시 이용할 수 있습니다.",
+  "bibleVoiceServiceUnavailable": "음성 녹음 서비스를 일시적으로 사용할 수 없습니다.",
   "bibleNoVoiceYet": "이 장에는 아직 목소리가 더해진 구절이 없습니다",
   "bibleBackToBook": "{book}로 돌아가기",
   "bibleChapterOf": "{of}장 중 {n}장",

@@ -517,6 +517,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bibleOfflineVoicesNote => 'オフラインです。声と録音は接続すると使えるようになります。';
 
   @override
+  String get bibleVoiceServiceUnavailable => '音声録音は一時的に利用できません。';
+
+  @override
   String get bibleNoVoiceYet => 'この章にはまだ声が加わった聖句がありません';
 
   @override

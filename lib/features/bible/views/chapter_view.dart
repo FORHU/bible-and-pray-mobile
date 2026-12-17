@@ -159,7 +159,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
                   child: AppButton(
                     label: l10n.biblePlayChapter,
                     icon: Icons.play_arrow_rounded,
-                    onPressed: store.voicesUnavailable
+                    onPressed: store.voiceUnavailable
                         ? null
                         : () => _playChapter(ch),
                   ),
@@ -170,6 +170,8 @@ class _ChapterScreenState extends State<_ChapterScreen> {
             if (store.isFromDownload) KeepNote(l10n.bibleDownloadedChapterNote),
             if (store.voicesUnavailable)
               KeepNote(l10n.bibleOfflineVoicesNote)
+            else if (store.voiceServiceUnavailable)
+              KeepNote(l10n.bibleVoiceServiceUnavailable)
             else
               NextVerseCard(
                 store: store,
@@ -197,8 +199,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               chapters: chapters ?? store.downloadedChapterCount,
               query: query,
             ),
-            if (edition != null)
-              FinePrint('${edition.name}. ${edition.attribution}'),
+            if (edition != null) FinePrint(edition.citation),
           ],
         );
       },
@@ -226,6 +227,8 @@ class _ChapterScreenState extends State<_ChapterScreen> {
           ? '${reader.label}$review'
           : store.voicesUnavailable
           ? l10n.bibleVoicesUnavailableOffline
+          : store.voiceServiceUnavailable
+          ? l10n.bibleVoiceServiceUnavailable
           : firstInLine
           ? l10n.bibleNextInLine
           : l10n.bibleOpenWaitingForVoice,
@@ -291,8 +294,10 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final returnToCircle = GoRouter.maybeOf(context) != null &&
-        GoRouterState.of(context).uri.queryParameters['from'] == 'circle' && context.canPop();
+    final returnToCircle =
+        GoRouter.maybeOf(context) != null &&
+        GoRouterState.of(context).uri.queryParameters['from'] == 'circle' &&
+        context.canPop();
     return PhotoCard(
       scene: chapter.artwork,
       seed: 3 + chapter.number,
@@ -306,7 +311,9 @@ class _Hero extends StatelessWidget {
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
                 key: const Key('chapter-back'),
-                semanticLabel: returnToCircle ? l10n.genericBack : l10n.bibleBackToBook(chapter.book),
+                semanticLabel: returnToCircle
+                    ? l10n.genericBack
+                    : l10n.bibleBackToBook(chapter.book),
                 onPressed: () {
                   if (returnToCircle) {
                     context.pop();
