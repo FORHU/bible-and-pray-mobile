@@ -383,9 +383,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get tagDownloaded => 'Na-download';
 
   @override
-  String get tagOwned => 'Pag-aari';
-
-  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -782,16 +779,10 @@ class AppLocalizationsTl extends AppLocalizations {
   String get offlineReadOffline => 'Basahin offline';
 
   @override
+  String get offlineSignInToDownload => 'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
+
+  @override
   String get offlineLibraryLoadFailed => 'Hindi ma-load ang iyong library.';
-
-  @override
-  String get offlineSignInToBuy =>
-      'Mag-sign in gamit ang email account mo para bumili ng aklat at basahin ito offline.';
-
-  @override
-  String offlineDownloading(String book, String translation, int percent) {
-    return 'Dina-download ang $book ($translation)… $percent%';
-  }
 
   @override
   String offlineOnDeviceNote(String book, String translation) {
@@ -802,41 +793,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get offlineRemoveFromDevice => 'Alisin sa device na ito';
 
   @override
-  String get offlineKeepForeverNote =>
-      'Mananatili sa iyo ang aklat: i-download ulit anumang oras, libre.';
-
-  @override
-  String get offlineOwnNote =>
-      'Pag-aari mo na ang aklat na ito. I-download ito sa kahit anong salin, kung gaano mo man gusto, nang walang babayaran ulit.';
-
-  @override
-  String offlineDownloadTranslation(String translation) {
-    return 'I-download ang $translation';
-  }
-
-  @override
-  String get offlineNotAvailable =>
-      'Hindi pa available para sa download ang aklat na ito.';
-
-  @override
-  String offlineBuyOnceNote(String book) {
-    return 'Bilhin ang $book nang isang beses para basahin ito offline sa lahat ng salin. Palaging libre ang pag-download ulit.';
-  }
-
-  @override
-  String offlineBuyFor(String price) {
-    return 'Bilhin sa $price';
-  }
-
-  @override
-  String offlineFinishBuying(String price) {
-    return 'Tapusin ang pagbili · $price';
-  }
-
-  @override
-  String offlineSavedToast(String book) {
-    return 'Na-save ang $book para sa offline reading';
-  }
+  String get offlineDownloadAgainNote => 'Puwede mo itong i-download ulit anumang oras, libre.';
 
   @override
   String get offlineDownloadOfflineRetry =>
@@ -844,7 +801,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String offlineRemovedToast(String book) {
-    return 'Naalis ang $book sa device na ito. Pag-aari mo pa rin ito.';
+    return 'Naalis ang $book sa device na ito.';
   }
 
   @override
@@ -854,12 +811,12 @@ class AppLocalizationsTl extends AppLocalizations {
   String get offlineStorageFull => 'Kulang ang espasyo sa device na ito. Magbakante ng espasyo at subukan ulit.';
 
   @override
-  String get offlineVoicesTitle => 'Mga boses offline';
+  String offlineVoicesNote(String book) {
+    return 'I-download nang libre ang mga boses ng mga mambabasa ng $book para makinig nang walang internet. Kasama na rito ang teksto ng aklat.';
+  }
 
   @override
-  String offlineVoicesNote(String book) {
-    return 'I-download ang mga boses ng mga mambabasa ng $book para makinig nang walang internet. Mas malaki ang kinakain nitong espasyo kaysa sa teksto.';
-  }
+  String get offlineVoicesNotAvailable => 'Hindi pa puwedeng i-download ang mga boses ng saling ito para pakinggan offline.';
 
   @override
   String get offlineVoicesDownload => 'I-download ang mga boses';
@@ -881,16 +838,8 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesRemove => 'Alisin ang mga boses lang';
-
-  @override
   String offlineVoicesSavedToast(String book) {
     return 'Na-save ang mga boses ng $book para makinig offline';
-  }
-
-  @override
-  String offlineVoicesRemovedToast(String book) {
-    return 'Naalis ang mga boses ng $book sa device na ito';
   }
 
   @override
@@ -898,112 +847,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get offlineVoicesNoneYet => 'Wala pang boses na handang i-download para sa aklat na ito.';
-
-  @override
-  String purchaseSandboxSaveNote(String book, String translation) {
-    return 'I-save ang $book ($translation) sa device na ito gamit ang local sandbox.';
-  }
-
-  @override
-  String get purchaseSavingBook => 'Nag-save ng aklat…';
-
-  @override
-  String get purchaseTestDownload => 'Test download (walang bayad)';
-
-  @override
-  String get purchasePriceLabel => 'Presyo';
-
-  @override
-  String get purchaseTranslationsLabel => 'Mga Salin';
-
-  @override
-  String get purchaseTranslationsValue => 'Lahat, ngayon at sa hinaharap';
-
-  @override
-  String get purchaseDownloadsLabel => 'Mga Download';
-
-  @override
-  String get purchaseDownloadsValue => 'Libre, anumang oras';
-
-  @override
-  String get purchasePayOnceNote =>
-      'Isang bayad lang. Mananatiling iyo ang aklat kahit i-reinstall ang app o mag-sign in sa ibang telepono.';
-
-  @override
-  String get purchaseStarting => 'Nagsisimula…';
-
-  @override
-  String get purchaseContinueToPayment => 'Magpatuloy sa pagbayad';
-
-  @override
-  String get purchaseSandboxNote =>
-      'Test payment (sandbox): walang totoong perang gumagalaw. Gagamit ng App Store o Google Play ang totoong bayad.';
-
-  @override
-  String purchasePayFor(String price, String book) {
-    return 'Bayaran ang $price para sa $book?';
-  }
-
-  @override
-  String purchasePay(String price) {
-    return 'Bayaran ang $price';
-  }
-
-  @override
-  String get purchaseCardDeclined => 'Tinanggihan ang card';
-
-  @override
-  String get purchaseCancel => 'Kanselahin';
-
-  @override
-  String get purchaseConfirming => 'Kinukumpirma ang bayad sa provider…';
-
-  @override
-  String get purchaseAlreadyOwnTitle => 'Pag-aari mo na ito';
-
-  @override
-  String get purchaseDownloadFromBookPage => 'I-download ito sa page ng aklat.';
-
-  @override
-  String purchaseCompleteTitle(String book) {
-    return 'Pag-aari mo na ang $book';
-  }
-
-  @override
-  String purchaseCompleteBody(String price) {
-    return 'Nabayaran ang $price. I-download na ito para basahin offline; palaging libre ang pag-download ulit.';
-  }
-
-  @override
-  String get purchasePendingNote =>
-      'Pinoproseso pa ang bayad. Lalabas ang aklat mo dito kapag kinumpirma na ito ng provider.';
-
-  @override
-  String get purchaseCheckAgain => 'Tingnan ulit';
-
-  @override
-  String get purchaseDeclinedNote =>
-      'Tinanggihan ang bayad, kaya walang nasingil at hindi mo pa pag-aari ang aklat.';
-
-  @override
-  String get purchaseCancelledNote =>
-      'Kinansela mo ang bayad. Walang nasingil.';
-
-  @override
-  String get purchaseRefundNote =>
-      'Ire-refund ang bayad na ito: pag-aari mo na ang aklat na ito.';
-
-  @override
-  String get purchasePaymentsUnavailable =>
-      'Hindi pa available ang mga bayad sa device na ito.';
-
-  @override
-  String get purchaseSignInToBuy =>
-      'Mag-sign in gamit ang email account mo para bumili ng aklat.';
-
-  @override
-  String get purchaseCouldNotSave =>
-      'Hindi ma-save ang aklat na ito. Subukan ulit.';
 
   @override
   String get loadingEllipsis => 'Nilo-load…';
@@ -2344,17 +2187,15 @@ class AppLocalizationsTl extends AppLocalizations {
   String get pointsOfflineBooksHeader => 'Ang mga offline mong aklat';
 
   @override
-  String pointsOwnedCountSuffix(int count) {
-    return '$count pag-aari';
+  String pointsDownloadedCountSuffix(int count) {
+    return '$count na-download';
   }
 
   @override
-  String get pointsSignInForOfflineNote =>
-      'Mag-sign in gamit ang email account mo para bumili ng aklat at basahin ito offline.';
+  String get pointsSignInForOfflineNote => 'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
 
   @override
-  String get pointsBuyBookNote =>
-      'Bumili ng aklat mula sa page nito sa Bible tab para basahin ito kahit walang internet.';
+  String get pointsNoOfflineBooksNote => 'I-download ang mga boses ng isang aklat mula sa page nito sa Bible tab para makinig kahit walang internet.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2366,10 +2207,6 @@ class AppLocalizationsTl extends AppLocalizations {
     );
     return '$_temp0 · $translation';
   }
-
-  @override
-  String get pointsBoughtOnceNote =>
-      'Isang bili lang, pag-aari mo na sa lahat ng device. Palaging libre ang pag-download ulit.';
 
   @override
   String get adminBackToHomeSemantics => 'Bumalik sa Tahanan';

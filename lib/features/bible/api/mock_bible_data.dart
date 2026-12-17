@@ -18,6 +18,7 @@ abstract final class MockBibleData {
     name: 'American Standard Version (1901)',
     attribution: 'Public domain. Source: wldeh/bible-api.',
     voicedVerses: 8398,
+    offlineVoices: true,
   );
 
   static const german = Edition(

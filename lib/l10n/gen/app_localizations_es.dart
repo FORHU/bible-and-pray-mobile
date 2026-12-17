@@ -405,9 +405,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tagDownloaded => 'Descargado';
 
   @override
-  String get tagOwned => 'Comprado';
-
-  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -804,16 +801,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineReadOffline => 'Leer sin conexión';
 
   @override
+  String get offlineSignInToDownload => 'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
+
+  @override
   String get offlineLibraryLoadFailed => 'Tu biblioteca no se pudo cargar.';
-
-  @override
-  String get offlineSignInToBuy =>
-      'Inicia sesión con tu correo para comprar libros y leerlos sin conexión.';
-
-  @override
-  String offlineDownloading(String book, String translation, int percent) {
-    return 'Descargando $book ($translation)… $percent%';
-  }
 
   @override
   String offlineOnDeviceNote(String book, String translation) {
@@ -824,41 +815,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineRemoveFromDevice => 'Quitar de este dispositivo';
 
   @override
-  String get offlineKeepForeverNote =>
-      'Conservas el libro: descárgalo de nuevo cuando quieras, gratis.';
-
-  @override
-  String get offlineOwnNote =>
-      'Eres propietario de este libro. Descárgalo en cualquier traducción, tantas veces como quieras, sin pagar de nuevo.';
-
-  @override
-  String offlineDownloadTranslation(String translation) {
-    return 'Descargar $translation';
-  }
-
-  @override
-  String get offlineNotAvailable =>
-      'Este libro no está disponible para descargar todavía.';
-
-  @override
-  String offlineBuyOnceNote(String book) {
-    return 'Compra $book una vez para leerlo sin conexión en cualquier traducción. Descargarlo de nuevo siempre es gratis.';
-  }
-
-  @override
-  String offlineBuyFor(String price) {
-    return 'Comprar por $price';
-  }
-
-  @override
-  String offlineFinishBuying(String price) {
-    return 'Terminar compra · $price';
-  }
-
-  @override
-  String offlineSavedToast(String book) {
-    return '$book guardado para leer sin conexión';
-  }
+  String get offlineDownloadAgainNote => 'Puedes descargarlo de nuevo cuando quieras, gratis.';
 
   @override
   String get offlineDownloadOfflineRetry =>
@@ -866,7 +823,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String offlineRemovedToast(String book) {
-    return '$book se quitó de este dispositivo. Sigues siendo su propietario.';
+    return '$book se quitó de este dispositivo.';
   }
 
   @override
@@ -876,12 +833,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineStorageFull => 'No hay suficiente espacio en este dispositivo. Libera espacio e inténtalo de nuevo.';
 
   @override
-  String get offlineVoicesTitle => 'Voces sin conexión';
+  String offlineVoicesNote(String book) {
+    return 'Descarga gratis las voces de los lectores de $book para escuchar sin internet. El texto del libro viene con ellas.';
+  }
 
   @override
-  String offlineVoicesNote(String book) {
-    return 'Descarga las voces de los lectores de $book para escuchar sin internet. Ocupan más espacio que el texto.';
-  }
+  String get offlineVoicesNotAvailable => 'Las voces de esta traducción aún no se pueden descargar para escuchar sin conexión.';
 
   @override
   String get offlineVoicesDownload => 'Descargar voces';
@@ -903,16 +860,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesRemove => 'Quitar solo las voces';
-
-  @override
   String offlineVoicesSavedToast(String book) {
     return 'Voces de $book guardadas para escuchar sin conexión';
-  }
-
-  @override
-  String offlineVoicesRemovedToast(String book) {
-    return 'Voces de $book quitadas de este dispositivo';
   }
 
   @override
@@ -920,112 +869,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get offlineVoicesNoneYet => 'Todavía no hay voces listas para descargar en este libro.';
-
-  @override
-  String purchaseSandboxSaveNote(String book, String translation) {
-    return 'Guarda $book ($translation) en este dispositivo usando el sandbox local.';
-  }
-
-  @override
-  String get purchaseSavingBook => 'Guardando el libro…';
-
-  @override
-  String get purchaseTestDownload => 'Descarga de prueba (sin cargo)';
-
-  @override
-  String get purchasePriceLabel => 'Precio';
-
-  @override
-  String get purchaseTranslationsLabel => 'Traducciones';
-
-  @override
-  String get purchaseTranslationsValue => 'Todas, ahora y después';
-
-  @override
-  String get purchaseDownloadsLabel => 'Descargas';
-
-  @override
-  String get purchaseDownloadsValue => 'Gratis, en cualquier momento';
-
-  @override
-  String get purchasePayOnceNote =>
-      'Pagas una sola vez. Reinstalar la app o iniciar sesión en otro teléfono mantiene el libro contigo.';
-
-  @override
-  String get purchaseStarting => 'Iniciando…';
-
-  @override
-  String get purchaseContinueToPayment => 'Continuar al pago';
-
-  @override
-  String get purchaseSandboxNote =>
-      'Pago de prueba (sandbox): no se mueve dinero real. Los pagos reales usarán App Store o Google Play.';
-
-  @override
-  String purchasePayFor(String price, String book) {
-    return '¿Pagar $price por $book?';
-  }
-
-  @override
-  String purchasePay(String price) {
-    return 'Pagar $price';
-  }
-
-  @override
-  String get purchaseCardDeclined => 'Tarjeta rechazada';
-
-  @override
-  String get purchaseCancel => 'Cancelar';
-
-  @override
-  String get purchaseConfirming => 'Confirmando el pago con el proveedor…';
-
-  @override
-  String get purchaseAlreadyOwnTitle => 'Ya lo tienes';
-
-  @override
-  String get purchaseDownloadFromBookPage =>
-      'Descárgalo desde la página del libro.';
-
-  @override
-  String purchaseCompleteTitle(String book) {
-    return '$book ya es tuyo';
-  }
-
-  @override
-  String purchaseCompleteBody(String price) {
-    return 'Pagaste $price. Descárgalo ahora para leerlo sin internet; descargarlo de nuevo siempre es gratis.';
-  }
-
-  @override
-  String get purchasePendingNote =>
-      'El pago todavía se está procesando. Tu libro aparecerá aquí en cuanto el proveedor lo confirme.';
-
-  @override
-  String get purchaseCheckAgain => 'Revisar de nuevo';
-
-  @override
-  String get purchaseDeclinedNote =>
-      'El pago fue rechazado, no se cobró nada y el libro aún no es tuyo.';
-
-  @override
-  String get purchaseCancelledNote => 'Cancelaste el pago. No se cobró nada.';
-
-  @override
-  String get purchaseRefundNote =>
-      'Este pago será reembolsado: ya tienes este libro.';
-
-  @override
-  String get purchasePaymentsUnavailable =>
-      'Los pagos no están disponibles en este dispositivo todavía.';
-
-  @override
-  String get purchaseSignInToBuy =>
-      'Inicia sesión con tu correo para comprar libros.';
-
-  @override
-  String get purchaseCouldNotSave =>
-      'No se pudo guardar este libro. Inténtalo de nuevo.';
 
   @override
   String get loadingEllipsis => 'Cargando…';
@@ -2370,17 +2213,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pointsOfflineBooksHeader => 'Tus libros sin conexión';
 
   @override
-  String pointsOwnedCountSuffix(int count) {
-    return '$count comprados';
+  String pointsDownloadedCountSuffix(int count) {
+    return '$count descargados';
   }
 
   @override
-  String get pointsSignInForOfflineNote =>
-      'Inicia sesión con tu correo para comprar libros y leerlos sin conexión.';
+  String get pointsSignInForOfflineNote => 'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
 
   @override
-  String get pointsBuyBookNote =>
-      'Compra un libro desde su página en la pestaña Biblia para leerlo sin internet.';
+  String get pointsNoOfflineBooksNote => 'Descarga las voces de un libro desde su página en la pestaña Biblia para escuchar sin internet.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2392,10 +2233,6 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0 · $translation';
   }
-
-  @override
-  String get pointsBoughtOnceNote =>
-      'Comprado una vez, es tuyo en todos los dispositivos. Descargarlo de nuevo siempre es gratis.';
 
   @override
   String get adminBackToHomeSemantics => 'Volver a Inicio';

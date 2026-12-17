@@ -710,12 +710,6 @@ abstract class AppLocalizations {
   /// **'Downloaded'**
   String get tagDownloaded;
 
-  /// No description provided for @tagOwned.
-  ///
-  /// In en, this message translates to:
-  /// **'Owned'**
-  String get tagOwned;
-
   /// No description provided for @bibleChaptersReadDetail.
   ///
   /// In en, this message translates to:
@@ -1292,23 +1286,17 @@ abstract class AppLocalizations {
   /// **'Read offline'**
   String get offlineReadOffline;
 
+  /// No description provided for @offlineSignInToDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your email account to download voices for offline listening.'**
+  String get offlineSignInToDownload;
+
   /// No description provided for @offlineLibraryLoadFailed.
   ///
   /// In en, this message translates to:
   /// **'Your library could not load.'**
   String get offlineLibraryLoadFailed;
-
-  /// No description provided for @offlineSignInToBuy.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with your email account to buy books and read them offline.'**
-  String get offlineSignInToBuy;
-
-  /// No description provided for @offlineDownloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading {book} ({translation})… {percent}%'**
-  String offlineDownloading(String book, String translation, int percent);
 
   /// No description provided for @offlineOnDeviceNote.
   ///
@@ -1322,53 +1310,11 @@ abstract class AppLocalizations {
   /// **'Remove from this device'**
   String get offlineRemoveFromDevice;
 
-  /// No description provided for @offlineKeepForeverNote.
+  /// No description provided for @offlineDownloadAgainNote.
   ///
   /// In en, this message translates to:
-  /// **'You keep the book: download it again any time, free.'**
-  String get offlineKeepForeverNote;
-
-  /// No description provided for @offlineOwnNote.
-  ///
-  /// In en, this message translates to:
-  /// **'You own this book. Download it in any translation, as often as you like, without paying again.'**
-  String get offlineOwnNote;
-
-  /// No description provided for @offlineDownloadTranslation.
-  ///
-  /// In en, this message translates to:
-  /// **'Download {translation}'**
-  String offlineDownloadTranslation(String translation);
-
-  /// No description provided for @offlineNotAvailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This book is not available for download yet.'**
-  String get offlineNotAvailable;
-
-  /// No description provided for @offlineBuyOnceNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Buy {book} once to read it offline in every translation. Downloading again is always free.'**
-  String offlineBuyOnceNote(String book);
-
-  /// No description provided for @offlineBuyFor.
-  ///
-  /// In en, this message translates to:
-  /// **'Buy for {price}'**
-  String offlineBuyFor(String price);
-
-  /// No description provided for @offlineFinishBuying.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish buying · {price}'**
-  String offlineFinishBuying(String price);
-
-  /// No description provided for @offlineSavedToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{book} saved for offline reading'**
-  String offlineSavedToast(String book);
+  /// **'You can download it again any time, free.'**
+  String get offlineDownloadAgainNote;
 
   /// No description provided for @offlineDownloadOfflineRetry.
   ///
@@ -1379,7 +1325,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineRemovedToast.
   ///
   /// In en, this message translates to:
-  /// **'{book} removed from this device. You still own it.'**
+  /// **'{book} removed from this device.'**
   String offlineRemovedToast(String book);
 
   /// No description provided for @bibleVoicesFromDownloadNote.
@@ -1394,17 +1340,17 @@ abstract class AppLocalizations {
   /// **'There is not enough space on this device. Free some space and try again.'**
   String get offlineStorageFull;
 
-  /// No description provided for @offlineVoicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Voices offline'**
-  String get offlineVoicesTitle;
-
   /// No description provided for @offlineVoicesNote.
   ///
   /// In en, this message translates to:
-  /// **'Download the readers\' voices of {book} to listen without internet. They take more space than the text.'**
+  /// **'Download the readers' voices of {book}, free, to listen without internet. The book's text comes with them.'**
   String offlineVoicesNote(String book);
+
+  /// No description provided for @offlineVoicesNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices of this translation can't be downloaded for offline listening yet.'**
+  String get offlineVoicesNotAvailable;
 
   /// No description provided for @offlineVoicesDownload.
   ///
@@ -1436,23 +1382,11 @@ abstract class AppLocalizations {
   /// **'The voices of {book} are on this device and play without internet.'**
   String offlineVoicesOnDevice(String book);
 
-  /// No description provided for @offlineVoicesRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove voices only'**
-  String get offlineVoicesRemove;
-
   /// No description provided for @offlineVoicesSavedToast.
   ///
   /// In en, this message translates to:
   /// **'Voices of {book} saved for offline listening'**
   String offlineVoicesSavedToast(String book);
-
-  /// No description provided for @offlineVoicesRemovedToast.
-  ///
-  /// In en, this message translates to:
-  /// **'Voices of {book} removed from this device'**
-  String offlineVoicesRemovedToast(String book);
 
   /// No description provided for @offlineVoicesStoppedToast.
   ///
@@ -1465,180 +1399,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No voices are ready to download for this book yet.'**
   String get offlineVoicesNoneYet;
-
-  /// No description provided for @purchaseSandboxSaveNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Save {book} ({translation}) on this device using the local sandbox.'**
-  String purchaseSandboxSaveNote(String book, String translation);
-
-  /// No description provided for @purchaseSavingBook.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving book…'**
-  String get purchaseSavingBook;
-
-  /// No description provided for @purchaseTestDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Test download (no charge)'**
-  String get purchaseTestDownload;
-
-  /// No description provided for @purchasePriceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Price'**
-  String get purchasePriceLabel;
-
-  /// No description provided for @purchaseTranslationsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Translations'**
-  String get purchaseTranslationsLabel;
-
-  /// No description provided for @purchaseTranslationsValue.
-  ///
-  /// In en, this message translates to:
-  /// **'All, now and later'**
-  String get purchaseTranslationsValue;
-
-  /// No description provided for @purchaseDownloadsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloads'**
-  String get purchaseDownloadsLabel;
-
-  /// No description provided for @purchaseDownloadsValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Free, any time'**
-  String get purchaseDownloadsValue;
-
-  /// No description provided for @purchasePayOnceNote.
-  ///
-  /// In en, this message translates to:
-  /// **'You pay once. Reinstalling the app or signing in on another phone keeps the book yours.'**
-  String get purchasePayOnceNote;
-
-  /// No description provided for @purchaseStarting.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting…'**
-  String get purchaseStarting;
-
-  /// No description provided for @purchaseContinueToPayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue to payment'**
-  String get purchaseContinueToPayment;
-
-  /// No description provided for @purchaseSandboxNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Test payment (sandbox): no money moves. Real payments will use the App Store or Google Play.'**
-  String get purchaseSandboxNote;
-
-  /// No description provided for @purchasePayFor.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay {price} for {book}?'**
-  String purchasePayFor(String price, String book);
-
-  /// No description provided for @purchasePay.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay {price}'**
-  String purchasePay(String price);
-
-  /// No description provided for @purchaseCardDeclined.
-  ///
-  /// In en, this message translates to:
-  /// **'Card declined'**
-  String get purchaseCardDeclined;
-
-  /// No description provided for @purchaseCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get purchaseCancel;
-
-  /// No description provided for @purchaseConfirming.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirming the payment with the provider…'**
-  String get purchaseConfirming;
-
-  /// No description provided for @purchaseAlreadyOwnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'You already own it'**
-  String get purchaseAlreadyOwnTitle;
-
-  /// No description provided for @purchaseDownloadFromBookPage.
-  ///
-  /// In en, this message translates to:
-  /// **'Download it from the book page.'**
-  String get purchaseDownloadFromBookPage;
-
-  /// No description provided for @purchaseCompleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{book} is yours'**
-  String purchaseCompleteTitle(String book);
-
-  /// No description provided for @purchaseCompleteBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Paid {price}. Download it now to read without internet; downloading again is always free.'**
-  String purchaseCompleteBody(String price);
-
-  /// No description provided for @purchasePendingNote.
-  ///
-  /// In en, this message translates to:
-  /// **'The payment is still being processed. Your book appears here as soon as the provider confirms it.'**
-  String get purchasePendingNote;
-
-  /// No description provided for @purchaseCheckAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Check again'**
-  String get purchaseCheckAgain;
-
-  /// No description provided for @purchaseDeclinedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'The payment was declined, so nothing was charged and the book is not yours yet.'**
-  String get purchaseDeclinedNote;
-
-  /// No description provided for @purchaseCancelledNote.
-  ///
-  /// In en, this message translates to:
-  /// **'You cancelled the payment. Nothing was charged.'**
-  String get purchaseCancelledNote;
-
-  /// No description provided for @purchaseRefundNote.
-  ///
-  /// In en, this message translates to:
-  /// **'This payment will be refunded: you already own this book.'**
-  String get purchaseRefundNote;
-
-  /// No description provided for @purchasePaymentsUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments are not available on this device yet.'**
-  String get purchasePaymentsUnavailable;
-
-  /// No description provided for @purchaseSignInToBuy.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with your email account to buy books.'**
-  String get purchaseSignInToBuy;
-
-  /// No description provided for @purchaseCouldNotSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save this book. Try again.'**
-  String get purchaseCouldNotSave;
 
   /// No description provided for @loadingEllipsis.
   ///
@@ -3854,35 +3614,29 @@ abstract class AppLocalizations {
   /// **'Your offline books'**
   String get pointsOfflineBooksHeader;
 
-  /// No description provided for @pointsOwnedCountSuffix.
+  /// No description provided for @pointsDownloadedCountSuffix.
   ///
   /// In en, this message translates to:
-  /// **'{count} owned'**
-  String pointsOwnedCountSuffix(int count);
+  /// **'{count} downloaded'**
+  String pointsDownloadedCountSuffix(int count);
 
   /// No description provided for @pointsSignInForOfflineNote.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with your email account to buy books and read them offline.'**
+  /// **'Sign in with your email account to download voices for offline listening.'**
   String get pointsSignInForOfflineNote;
 
-  /// No description provided for @pointsBuyBookNote.
+  /// No description provided for @pointsNoOfflineBooksNote.
   ///
   /// In en, this message translates to:
-  /// **'Buy a book from its page in the Bible tab to read it without internet.'**
-  String get pointsBuyBookNote;
+  /// **'Download a book's voices from its page in the Bible tab to listen without internet.'**
+  String get pointsNoOfflineBooksNote;
 
   /// No description provided for @pointsBookDetailLabel.
   ///
   /// In en, this message translates to:
   /// **'{chapters, plural, =1{1 chapter} other{{chapters} chapters}} · {translation}'**
   String pointsBookDetailLabel(int chapters, String translation);
-
-  /// No description provided for @pointsBoughtOnceNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Bought once, yours on every device. Downloading again is always free.'**
-  String get pointsBoughtOnceNote;
 
   /// No description provided for @adminBackToHomeSemantics.
   ///

@@ -36,18 +36,16 @@ Build the web reader with the pinned Flutter SDK. Replace `<test-api-base>` with
 flutter build web --release --web-content-hash --no-web-resources-cdn "--dart-define=API_BASE_URL=<test-api-base>"
 ```
 
-Serve the complete `build/web` directory over HTTPS or loopback HTTP. Use revalidation for `index.html`, `flutter_bootstrap.js`, `offline-worker.js`, `precache_manifest.json` and the unversioned `canvaskit/` files. The browser uses the Flutter asset manifest to cache the application and its renderer. The existing authenticated Download action saves each owned book separately in that browser profile.
+Serve the complete `build/web` directory over HTTPS or loopback HTTP. Use revalidation for `index.html`, `flutter_bootstrap.js`, `offline-worker.js`, `precache_manifest.json` and the unversioned `canvaskit/` files. The browser uses the Flutter asset manifest to cache the application and its renderer.
 
-To verify a fresh profile, open the preview online, sign in, and choose **Bible → Numbers → Download ASV**. Wait for **Downloaded**, close the browser, disconnect networking and reopen the same preview in that profile. Open **Bible → Your downloaded books → Numbers → Chapter 36** and scroll to verse 13.
-
-To automate this check with local test data, build against the local API and serve `build/web` with `python -m http.server 32242 --bind 127.0.0.1 --directory build/web`. With Chrome and Python Playwright installed, set `NUMBERS_QA_LOGIN` and `NUMBERS_QA_PASSWORD` in your environment for a disposable reader who owns Numbers. Run `python tool/check_numbers_web.py` from the repository root. It uses a temporary browser profile and starts a second Chrome process offline.
+Offline downloads are voices, which only the phone apps can keep, so the web reader offers no download. Books a browser profile saved before still open offline there and can be removed.
 
 The Apple, Google and Facebook buttons still sign in as the example reader without the API (that
-reader can browse and listen, but recording, reporting and buying need an email account).
+reader can browse and listen, but recording, reporting and offline downloads need an email account).
 
-**Buying books in development.** No real payment provider is connected yet. Start the API with
-`PAYMENT_PROVIDER=sandbox` and the purchase sheet shows a test payment step (pay, decline or
-cancel; no money moves). Without it, buying answers "Payments are not available yet."
+**Offline downloads are free.** A book's page has one **Download voices** button: it saves the
+readers' voices of the book, and the book's text comes with them so chapters open without internet.
+Nothing is bought. Voices download only for translations whose offline voices switch is on in the API.
 
 **Moderators.** The report queue on Home appears only for staff accounts. Make an account one with
 `yarn role:grant reader@example.com moderator` in the API folder, then sign in again.
@@ -65,15 +63,14 @@ Requires Flutter 3.50+ (Dart 3.14). Material comes from the `material_ui` packag
 | Welcome | Create an account or sign in with email (real); social buttons sign in as the example reader |
 | Home | Verse of the day, today's journey, your level (books voiced, of 66), language race, church race, admin queue button |
 | Bible | Choose a language (English by default, remembered), the translation's voice-over round, all 66 books with how many of their chapters you have read; offline, your downloaded books |
-| Book | How far you have read it (chapters read) and how much of it is voiced, your voiced verse (one per book), the chapters with the ones you read ticked, buy it for offline reading, download it, remove the copy |
+| Book | How far you have read it (chapters read) and how much of it is voiced, your voiced verse (one per book), the chapters with the ones you read ticked, download its voices (with the text) for offline listening, free, and remove them |
 | Chapter | Every verse with its one voice or "open", text size, next open verse, play the chapter, **Mark as read** (tap again to unmark; offline it waits on the device), previous / next chapter, reads offline when downloaded |
 | Verse sheet | Hear the verse's voice-over (with its reader and review status) and report it once (five reasons, a note with Other), or record an open verse: record, listen back, record again, upload. Refusals are explained (taken first, one per book) |
-| Purchase sheet | The server's price, a test payment (sandbox), the server's confirmation; owned books download again free |
 | Admin queue | Moderators only: voice-overs with six or more reports, reasons and notes; start review, keep, or remove (the verse reopens) |
 | Prayers · Wall | Search and filter requests; save them; listen to request audio and today's prayer recordings; submit one 20-second prayer per request each day; full requests stay listenable |
 | Prayers · For me | Your open requests (up to 3), with today's prayer recordings |
 | Prayers · History | Completed and answered rounds; mark a round answered and pray again |
-| Points | Buy packs (demo, nothing charged), your offline books, activity |
+| Points | Buy packs (demo, nothing charged), the books saved on this device, activity |
 
 Scripture is English (ASV) by default, plus Arabic, Chichewa, Czech, Ewe, German, Serbian and
 Spanish, each public domain or CC BY-SA 4.0 and credited under its books and chapters. Arabic
@@ -141,9 +138,9 @@ persisted as read/unread state.
 
 ## Android internal testing
 
-### Try a no-charge offline download over USB
+### Try an offline download over USB
 
-Start the staging API locally against a disposable development database using its normal setup, with `NODE_ENV=development`, `PAYMENT_PROVIDER=sandbox`, and `PORT=32123`. The host needs internet access for the first scripture download. Enable USB debugging, connect the Android device, and accept its debugging prompt. From this mobile checkout run the following, replacing `PHONE_SERIAL` with the identifier printed by `adb devices -l`.
+Start the staging API locally against a disposable development database using its normal setup, with `NODE_ENV=development`, `OFFLINE_VOICES_TEST_TRANSLATIONS` set to the translation to test (for example `en-asv`), and `PORT=32123`. The host needs internet access for the first scripture download. Enable USB debugging, connect the Android device, and accept its debugging prompt. From this mobile checkout run the following, replacing `PHONE_SERIAL` with the identifier printed by `adb devices -l`.
 
 ```sh
 flutter build apk --debug --dart-define=OFFLINE_SANDBOX=true --dart-define=API_BASE_URL=http://127.0.0.1:32123/api
@@ -152,13 +149,9 @@ adb -s PHONE_SERIAL reverse tcp:32123 tcp:32123
 adb -s PHONE_SERIAL install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-Open **Bible Offline Test** and create an email account on the local API. Tap **Bible**, choose a book, scroll to **Read offline**, and tap **Buy for … → Test download (no charge)**. Wait for **Downloaded**. Unplug the phone, turn on airplane mode with Wi-Fi off, force-stop **Bible Offline Test**, and reopen it. Under **Bible → Your downloaded books**, open the saved book and a chapter. Repeat `adb reverse` after reconnecting for another download.
+Open **Bible Offline Test** and create an email account on the local API. Tap **Bible**, choose a book, scroll to **Read offline**, and tap **Download voices**. Wait for **Downloaded**. Unplug the phone, turn on airplane mode with Wi-Fi off, force-stop **Bible Offline Test**, and reopen it. Under **Bible → Your downloaded books**, open the saved book and a chapter. Repeat `adb reverse` after reconnecting for another download.
 
-The test APK installs alongside the ordinary app. The test action requires a debug build, the explicit flag and a `127.0.0.1` API URL. The API must return a sandbox checkout and confirm ownership before the authenticated download succeeds. Run the focused widget check with the same build settings:
-
-```sh
-flutter test --dart-define=OFFLINE_SANDBOX=true --dart-define=API_BASE_URL=http://127.0.0.1:32123/api test/flows/library_flow_test.dart --plain-name "offline sandbox action"
-```
+The `OFFLINE_SANDBOX=true` define only gives the debug build its own name and app id, so the test APK installs alongside the ordinary app.
 
 ### Play internal track
 
@@ -183,15 +176,14 @@ For a new Play app, complete its initial setup and first bundle upload in Play C
 - Each language needs a translation we may use, with clean verses. Eight pass; most other
   wldeh/bible-api texts have translator notes glued into the verses, merge verses, lack books, or
   forbid commercial use. Korean, Tagalog and Japanese are not in wldeh at all.
-- Points and offline books sold in the app must go through App Store / Google Play in-app
-  purchase. The API's payment gateway is shaped for it (a receipt is sent as `proof` when
-  confirming), but only the development sandbox exists so far.
+- Points sold in the app must go through App Store / Google Play in-app purchase. Offline
+  downloads are free, so they need none.
 - The API can store verse voice-overs in a private S3 bucket. Configure the bucket and region on the API server.
 - Request and prayer recordings are deleted when their 24-hour request day expires, and each
   request takes at most 100 prayers. The request text, status and names of the people who prayed
   are retained.
 - Still open: the daily limit for Pray again, who staffs the moderation queue, which existing
-  voice-upload and streaming systems to reuse, whether books are sold for money or for points, and
+  voice-upload and streaming systems to reuse, and
   a source for Korean, Tagalog and Japanese texts.
 
 Design and plan: `docs/superpowers/specs/` and `docs/superpowers/plans/`.

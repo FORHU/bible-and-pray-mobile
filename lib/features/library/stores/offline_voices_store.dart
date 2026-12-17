@@ -35,33 +35,27 @@ class _Job {
   VoiceDownloadProgress get progress => VoiceDownloadProgress(done: done, total: total, cancelling: cancelled);
 }
 
-/// Voice packs: the readers' voices of a book you own, kept on this device so they play offline.
+/// Voice packs: the readers' voices of a book, kept on this device so they play offline.
 ///
 /// A download fetches the book's manifest, then its files, [concurrency] at a time, checking each
 /// against its checksum. Cancel stops it; the files already saved stay, so the next download
 /// starts where it stopped. The pack is listed (and plays) only once every file is saved.
 ///
 /// [syncAll] keeps packs current: the server answers "nothing changed" (an ETag match) in a few
-/// bytes; otherwise new voices download and removed ones are deleted. When the server says you no
-/// longer own the book (for example after a refund), its packs are deleted and [onNotOwned] runs,
-/// so its text goes too. When a translation's voices can no longer be downloaded (its rights
-/// switch was turned off), its packs are deleted.
+/// bytes; otherwise new voices download and removed ones are deleted. When a translation's voices
+/// can no longer be downloaded (its rights switch was turned off), its packs are deleted.
 class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
   OfflineVoicesStore(
     this._repository,
     this._storage, {
     required this._account,
     this.concurrency = 4,
-    this.onNotOwned,
   });
 
   final LibraryRepository _repository;
   final VoicePackStorage _storage;
   final String? Function() _account;
   final int concurrency;
-
-  /// Runs when the server says the signed-in account no longer owns a book.
-  Future<void> Function(String bookId)? onNotOwned;
 
   final _jobs = <String, _Job>{};
   Map<String, VoicePack> _packs = const {};
@@ -97,10 +91,10 @@ class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
   /// How far a download (or an update) of [bookId] in [version] has come, or null when none runs.
   VoiceDownloadProgress? progressOf(String bookId, String version) => _jobs[_key(bookId, version)]?.progress;
 
-  /// Downloads the voices of a book you own. True when the pack is complete; false when it was
+  /// Downloads the voices of a book (free for every signed-in reader). True when the pack is complete; false when it was
   /// cancelled, or when another download of it is already running.
   ///
-  /// Throws `Forbidden` (`not_owned`), `Conflict` (`offline_voices_unavailable`), a network
+  /// Throws `Conflict` (`offline_voices_unavailable`), a network
   /// error, `VoiceFileMismatch` (a file arrived damaged twice) or `OfflineStorageFull`. Whatever
   /// was saved before a failure stays for the next try.
   Future<bool> download(String bookId, String version) async {
@@ -114,9 +108,6 @@ class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
       final manifest = await _repository.fetchVoiceManifest(bookId, version);
       if (manifest == null) return false;
       return await _fill(who, manifest, job);
-    } on Forbidden catch (e) {
-      if (e.code == 'not_owned') await _notOwned(who, bookId);
-      rethrow;
     } finally {
       _jobs.remove(key);
       notifyListeners();
@@ -185,8 +176,6 @@ class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
       if (manifest == null) return;
       notifyListeners();
       await _fill(who, manifest, job);
-    } on Forbidden catch (e) {
-      if (e.code == 'not_owned') await _notOwned(who, pack.bookId);
     } on Conflict catch (e) {
       if (e.code == 'offline_voices_unavailable') {
         await _storage.remove(who, pack.version, pack.bookId);
@@ -253,14 +242,6 @@ class OfflineVoicesStore extends ChangeNotifier implements OfflineVoiceSource {
         if (attempt >= 2) rethrow;
       }
     }
-  }
-
-  Future<void> _notOwned(String who, String bookId) async {
-    for (final p in _packs.values.where((p) => p.bookId == bookId).toList()) {
-      await _storage.remove(who, p.version, p.bookId);
-      _forget(who, _key(p.bookId, p.version));
-    }
-    await onNotOwned?.call(bookId);
   }
 
   void _forget(String who, String key) {

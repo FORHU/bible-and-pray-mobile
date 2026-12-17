@@ -30,23 +30,20 @@ void main() {
   late MemoryVoicePackStorage storage;
   late OfflineVoicesStore store;
   String? account;
-  late List<String> lostBooks;
 
   setUp(() {
     repo = DamagingRepository();
     storage = MemoryVoicePackStorage();
     account = 'ana';
-    lostBooks = [];
     store = OfflineVoicesStore(
       repo,
       storage,
       account: () => account,
       concurrency: 2,
-      onNotOwned: (bookId) async => lostBooks.add(bookId),
     );
   });
 
-  test('downloads every voice of a book you own and plays them from the device', () async {
+  test('downloads every voice of a book and plays them from the device', () async {
     expect(await store.download('matthew', 'en-asv'), isTrue);
 
     final pack = store.pack('matthew', 'en-asv')!;
@@ -79,9 +76,9 @@ void main() {
     expect(store.pack('matthew', 'en-asv'), isNotNull);
   });
 
-  test('a book you do not own has no voices to download', () async {
-    await expectLater(store.download('ruth', 'en-asv'), throwsA(isA<Forbidden>()));
-    expect(store.pack('ruth', 'en-asv'), isNull);
+  test('the voices of any book download free, with nothing bought', () async {
+    expect(await store.download('ruth', 'en-asv'), isTrue);
+    expect(store.pack('ruth', 'en-asv'), isNotNull);
   });
 
   test('a translation whose voices are switched off has none to download', () async {
@@ -182,16 +179,6 @@ void main() {
       expect(storage.files, hasLength(3));
     });
 
-    test('a book you no longer own loses its voices, and its text goes too', () async {
-      store = OfflineVoicesStore(_Refunded(), storage, account: () => account, onNotOwned: (bookId) async => lostBooks.add(bookId));
-
-      await store.syncAll();
-
-      expect(store.pack('matthew', 'en-asv'), isNull);
-      expect(storage.files, isEmpty);
-      expect(lostBooks, ['matthew']);
-    });
-
     test('voices whose rights were switched off leave the device', () async {
       repo.offlineVoices = false;
 
@@ -210,15 +197,6 @@ void main() {
       expect(storage.files, hasLength(3));
     });
   });
-}
-
-/// The server after a refund: you no longer own Matthew.
-class _Refunded extends MockLibraryRepository {
-  _Refunded() : super(latency: Duration.zero);
-
-  @override
-  Future<VoiceManifest?> fetchVoiceManifest(String bookId, String version, {String? etag}) async =>
-      throw const Forbidden('Purchase this book to download it.', 'not_owned');
 }
 
 /// No connection.
