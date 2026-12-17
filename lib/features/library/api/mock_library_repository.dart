@@ -5,15 +5,13 @@ import '../../../shared/sha256.dart';
 import '../../bible/api/mock_bible_data.dart';
 import '../../bible/api/mock_bible_repository.dart';
 import '../models/offline_book.dart';
-import '../models/purchase.dart';
 import '../models/voice_pack.dart';
 import 'library_repository.dart';
 
 export 'library_repository.dart';
 
-/// A store in memory with a pretend payment provider (no money moves), keeping the server's
-/// rules: prices come from here, you own a book only after a confirmed payment, and downloads
-/// never charge. You start owning Matthew.
+/// Offline downloads in memory, keeping the server's rules: any signed-in reader downloads any
+/// book free, and a translation's voices download only when its rights switch is on.
 class MockLibraryRepository implements LibraryRepository {
   MockLibraryRepository({this.latency = const Duration(milliseconds: 250), MockBibleRepository? bible})
     : _bible = bible ?? MockBibleRepository(latency: Duration.zero);
@@ -21,14 +19,7 @@ class MockLibraryRepository implements LibraryRepository {
   final Duration latency;
   final MockBibleRepository _bible;
 
-  final _owned = <String>{'matthew'};
-  final _pending = <String, Purchase>{};
-  final _payments = <String, PaymentOutcome?>{};
-  final _paymentOf = <String, String>{};
-  var _next = 0;
-
-  /// Purchases started, and downloads served (for tests).
-  int purchases = 0;
+  /// Downloads served (for tests).
   int downloads = 0;
 
   /// Behaves as if no one is signed in.
@@ -61,57 +52,8 @@ class MockLibraryRepository implements LibraryRepository {
   }
 
   @override
-  Future<List<StoreBook>> fetchCatalog() => _respond(() => [
-    for (final b in MockBibleData.canon)
-      () {
-        final id = MockBibleData.idOf(b.$1);
-        final pending = _pending.values.where((p) => p.bookId == id).firstOrNull;
-        return StoreBook(bookId: id, name: b.$1, amountCents: 99, currency: 'USD', forSale: true, owned: _owned.contains(id), pendingPurchaseId: pending?.id);
-      }(),
-  ]);
-
-  @override
-  Future<PurchaseStart> startPurchase(String bookId) => _respond(() {
-    if (_owned.contains(bookId)) {
-      throw const Conflict('You already own this book. You can download it again without purchasing it.', 'already_owned');
-    }
-    final existing = _pending.values.where((p) => p.bookId == bookId).firstOrNull;
-    if (existing != null) return PurchaseStart(purchase: existing, checkout: Checkout(provider: 'sandbox', paymentId: _paymentOf[existing.id]!));
-    purchases++;
-    final purchase = Purchase(id: 'purchase-${_next++}', bookId: bookId, amountCents: 99, currency: 'USD', status: PurchaseStatus.pending, provider: 'sandbox');
-    final paymentId = 'sbx_${_next++}';
-    _pending[purchase.id] = purchase;
-    _payments[paymentId] = null;
-    _paymentOf[purchase.id] = paymentId;
-    return PurchaseStart(purchase: purchase, checkout: Checkout(provider: 'sandbox', paymentId: paymentId));
-  });
-
-  @override
-  Future<void> sandboxPay(String paymentId, PaymentOutcome outcome) => _respond(() {
-    if (!_payments.containsKey(paymentId)) throw const NotFound('Payment not found.');
-    _payments[paymentId] = outcome;
-  });
-
-  @override
-  Future<Purchase> confirmPurchase(String purchaseId, {String? proof}) => _respond(() {
-    final pending = _pending[purchaseId] ?? (throw const NotFound('Purchase not found.'));
-    final status = switch (_payments[_paymentOf[purchaseId]]) {
-      null => PurchaseStatus.pending,
-      PaymentOutcome.succeeded => PurchaseStatus.completed,
-      PaymentOutcome.failed => PurchaseStatus.failed,
-      PaymentOutcome.cancelled => PurchaseStatus.cancelled,
-    };
-    final settled = Purchase(id: pending.id, bookId: pending.bookId, amountCents: pending.amountCents, currency: pending.currency, status: status, provider: pending.provider);
-    if (status != PurchaseStatus.pending) _pending.remove(purchaseId);
-    if (status == PurchaseStatus.completed) _owned.add(pending.bookId);
-    return settled;
-  });
-
-  @override
   Future<OfflineBook> download(String bookId, String version, {void Function(double progress)? onProgress}) async {
-    await _respond(() {
-      if (!_owned.contains(bookId)) throw const Forbidden('Purchase this book to download it.', 'not_owned');
-    });
+    await _respond(() {});
     downloads++;
     final books = await _bible.fetchBooks(version);
     final book = books.firstWhere((b) => b.id == bookId);
@@ -136,7 +78,6 @@ class MockLibraryRepository implements LibraryRepository {
   @override
   Future<VoiceManifest?> fetchVoiceManifest(String bookId, String version, {String? etag}) async {
     final manifest = await _respond(() {
-      if (!_owned.contains(bookId)) throw const Forbidden('Purchase this book to download it.', 'not_owned');
       if (!offlineVoices) {
         throw const Conflict("Voices for this translation can't be downloaded for offline listening yet.", 'offline_voices_unavailable');
       }

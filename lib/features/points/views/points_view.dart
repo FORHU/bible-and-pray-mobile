@@ -181,7 +181,7 @@ class _ActivityRow extends StatelessWidget {
   }
 }
 
-/// The books you bought to read offline, and whether each is on this device.
+/// The books whose voices (with their text) are on this device, in any translation.
 class _OfflineBooks extends StatelessWidget {
   const _OfflineBooks();
 
@@ -190,19 +190,17 @@ class _OfflineBooks extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final library = services.library;
     final bible = services.bible;
-    final owned = [for (final b in bible.books) if (library.owns(b.id)) b];
+    final saved = [for (final b in bible.books) if (library.downloads.any((d) => d.bookId == b.id)) b];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        SectionHeader(l10n.pointsOfflineBooksHeader, trailing: Text(l10n.pointsOwnedCountSuffix(owned.length), style: AppText.small)),
-        if (library.needsAccount)
-          FinePrint(l10n.pointsSignInForOfflineNote, center: false)
-        else if (owned.isEmpty)
-          FinePrint(l10n.pointsBuyBookNote, center: false)
+        SectionHeader(l10n.pointsOfflineBooksHeader, trailing: Text(l10n.pointsDownloadedCountSuffix(saved.length), style: AppText.small)),
+        if (saved.isEmpty)
+          FinePrint(library.needsAccount ? l10n.pointsSignInForOfflineNote : l10n.pointsNoOfflineBooksNote, center: false)
         else
-          for (final book in owned)
+          for (final book in saved)
             BookRow(
-              key: Key('owned-${book.id}'),
+              key: Key('offline-${book.id}'),
               book: book,
               detail: l10n.pointsBookDetailLabel(book.chapters, bible.edition.translation),
               showProgress: false,
@@ -211,7 +209,6 @@ class _OfflineBooks extends StatelessWidget {
                   : const Icon(LucideIcons.download, size: 18, color: AppColors.ink),
               onTap: () => context.go('/bible/${book.id}'),
             ),
-        FinePrint(l10n.pointsBoughtOnceNote, center: false),
       ], 10),
     );
   }

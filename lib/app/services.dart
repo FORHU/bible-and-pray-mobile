@@ -111,7 +111,6 @@ class Services {
       libraryRepository,
       voicePacks ?? MemoryVoicePackStorage(),
       account: () => offlineAccount,
-      onNotOwned: library.forgetBook,
     );
     session.addListener(_onSessionChanged);
   }

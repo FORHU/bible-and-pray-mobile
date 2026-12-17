@@ -378,9 +378,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tagDownloaded => '다운로드됨';
 
   @override
-  String get tagOwned => '소유함';
-
-  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -758,15 +755,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get offlineReadOffline => '오프라인으로 읽기';
 
   @override
+  String get offlineSignInToDownload => '오프라인으로 들을 음성을 다운로드하려면 이메일 계정으로 로그인하세요.';
+
+  @override
   String get offlineLibraryLoadFailed => '서재를 불러올 수 없습니다.';
-
-  @override
-  String get offlineSignInToBuy => '책을 구매하고 오프라인으로 읽으려면 이메일 계정으로 로그인하세요.';
-
-  @override
-  String offlineDownloading(String book, String translation, int percent) {
-    return '$book ($translation) 다운로드 중… $percent%';
-  }
 
   @override
   String offlineOnDeviceNote(String book, String translation) {
@@ -777,46 +769,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get offlineRemoveFromDevice => '이 기기에서 제거';
 
   @override
-  String get offlineKeepForeverNote => '책은 계속 소유합니다: 언제든 무료로 다시 다운로드할 수 있습니다.';
-
-  @override
-  String get offlineOwnNote =>
-      '이 책을 소유하고 있습니다. 어떤 번역본이든 원하는 만큼 다시 결제 없이 다운로드할 수 있습니다.';
-
-  @override
-  String offlineDownloadTranslation(String translation) {
-    return '$translation 다운로드';
-  }
-
-  @override
-  String get offlineNotAvailable => '이 책은 아직 다운로드할 수 없습니다.';
-
-  @override
-  String offlineBuyOnceNote(String book) {
-    return '$book을 한 번만 구매하면 모든 번역본으로 오프라인에서 읽을 수 있습니다. 다시 다운로드하는 것은 항상 무료입니다.';
-  }
-
-  @override
-  String offlineBuyFor(String price) {
-    return '$price에 구매';
-  }
-
-  @override
-  String offlineFinishBuying(String price) {
-    return '구매 완료 · $price';
-  }
-
-  @override
-  String offlineSavedToast(String book) {
-    return '$book이 오프라인 읽기용으로 저장되었습니다';
-  }
+  String get offlineDownloadAgainNote => '언제든 무료로 다시 다운로드할 수 있습니다.';
 
   @override
   String get offlineDownloadOfflineRetry => '오프라인 상태입니다. 연결되면 다운로드를 다시 시도하세요.';
 
   @override
   String offlineRemovedToast(String book) {
-    return '$book이 이 기기에서 제거되었습니다. 여전히 소유하고 있습니다.';
+    return '$book이 이 기기에서 제거되었습니다.';
   }
 
   @override
@@ -826,12 +786,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get offlineStorageFull => '이 기기에 공간이 부족합니다. 공간을 확보한 후 다시 시도해 주세요.';
 
   @override
-  String get offlineVoicesTitle => '오프라인 음성';
+  String offlineVoicesNote(String book) {
+    return '$book의 낭독 음성을 무료로 다운로드하면 인터넷 없이 들을 수 있습니다. 책의 텍스트도 함께 저장됩니다.';
+  }
 
   @override
-  String offlineVoicesNote(String book) {
-    return '$book의 낭독 음성을 다운로드하면 인터넷 없이 들을 수 있습니다. 텍스트보다 용량이 큽니다.';
-  }
+  String get offlineVoicesNotAvailable => '이 번역본의 음성은 아직 오프라인용으로 다운로드할 수 없습니다.';
 
   @override
   String get offlineVoicesDownload => '음성 다운로드';
@@ -853,16 +813,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesRemove => '음성만 제거';
-
-  @override
   String offlineVoicesSavedToast(String book) {
     return '$book의 음성을 오프라인 듣기용으로 저장했습니다';
-  }
-
-  @override
-  String offlineVoicesRemovedToast(String book) {
-    return '$book의 음성을 이 기기에서 제거했습니다';
   }
 
   @override
@@ -870,107 +822,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get offlineVoicesNoneYet => '이 책에는 아직 다운로드할 수 있는 음성이 없습니다.';
-
-  @override
-  String purchaseSandboxSaveNote(String book, String translation) {
-    return '로컬 샌드박스를 사용하여 이 기기에 $book ($translation)을 저장합니다.';
-  }
-
-  @override
-  String get purchaseSavingBook => '책 저장 중…';
-
-  @override
-  String get purchaseTestDownload => '테스트 다운로드 (결제 없음)';
-
-  @override
-  String get purchasePriceLabel => '가격';
-
-  @override
-  String get purchaseTranslationsLabel => '번역본';
-
-  @override
-  String get purchaseTranslationsValue => '지금과 나중의 모든 번역본';
-
-  @override
-  String get purchaseDownloadsLabel => '다운로드';
-
-  @override
-  String get purchaseDownloadsValue => '언제든 무료';
-
-  @override
-  String get purchasePayOnceNote =>
-      '한 번만 결제합니다. 앱을 재설치하거나 다른 휴대폰에서 로그인해도 책은 계속 당신의 소유입니다.';
-
-  @override
-  String get purchaseStarting => '시작 중…';
-
-  @override
-  String get purchaseContinueToPayment => '결제로 계속';
-
-  @override
-  String get purchaseSandboxNote =>
-      '테스트 결제 (샌드박스): 실제 돈은 이동하지 않습니다. 실제 결제는 App Store 또는 Google Play를 사용합니다.';
-
-  @override
-  String purchasePayFor(String price, String book) {
-    return '$book을 위해 $price를 결제하시겠습니까?';
-  }
-
-  @override
-  String purchasePay(String price) {
-    return '$price 결제';
-  }
-
-  @override
-  String get purchaseCardDeclined => '카드가 거부되었습니다';
-
-  @override
-  String get purchaseCancel => '취소';
-
-  @override
-  String get purchaseConfirming => '결제 제공업체와 확인 중…';
-
-  @override
-  String get purchaseAlreadyOwnTitle => '이미 소유하고 있습니다';
-
-  @override
-  String get purchaseDownloadFromBookPage => '책 페이지에서 다운로드하세요.';
-
-  @override
-  String purchaseCompleteTitle(String book) {
-    return '$book이 당신의 것입니다';
-  }
-
-  @override
-  String purchaseCompleteBody(String price) {
-    return '$price 결제 완료. 인터넷 없이 읽으려면 지금 다운로드하세요. 다시 다운로드하는 것은 항상 무료입니다.';
-  }
-
-  @override
-  String get purchasePendingNote =>
-      '결제가 아직 처리 중입니다. 제공업체가 확인하는 즉시 책이 여기에 나타납니다.';
-
-  @override
-  String get purchaseCheckAgain => '다시 확인';
-
-  @override
-  String get purchaseDeclinedNote =>
-      '결제가 거부되어 아무것도 청구되지 않았고, 책은 아직 당신의 것이 아닙니다.';
-
-  @override
-  String get purchaseCancelledNote => '결제를 취소했습니다. 아무것도 청구되지 않았습니다.';
-
-  @override
-  String get purchaseRefundNote => '이미 이 책을 소유하고 있으므로 이 결제는 환불됩니다.';
-
-  @override
-  String get purchasePaymentsUnavailable => '이 기기에서는 아직 결제를 이용할 수 없습니다.';
-
-  @override
-  String get purchaseSignInToBuy => '책을 구매하려면 이메일 계정으로 로그인하세요.';
-
-  @override
-  String get purchaseCouldNotSave => '이 책을 저장할 수 없습니다. 다시 시도하세요.';
 
   @override
   String get loadingEllipsis => '불러오는 중…';
@@ -2254,16 +2105,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pointsOfflineBooksHeader => '내 오프라인 책';
 
   @override
-  String pointsOwnedCountSuffix(int count) {
-    return '$count권 소유';
+  String pointsDownloadedCountSuffix(int count) {
+    return '$count권 다운로드됨';
   }
 
   @override
-  String get pointsSignInForOfflineNote =>
-      '책을 구매하고 오프라인으로 읽으려면 이메일 계정으로 로그인하세요.';
+  String get pointsSignInForOfflineNote => '오프라인으로 들을 음성을 다운로드하려면 이메일 계정으로 로그인하세요.';
 
   @override
-  String get pointsBuyBookNote => '성경 탭의 책 페이지에서 책을 구매하면 인터넷 없이 읽을 수 있습니다.';
+  String get pointsNoOfflineBooksNote => '성경 탭의 책 페이지에서 음성을 다운로드하면 인터넷 없이 들을 수 있습니다.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2275,10 +2125,6 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0 · $translation';
   }
-
-  @override
-  String get pointsBoughtOnceNote =>
-      '한 번 구매하면 모든 기기에서 당신의 것입니다. 다시 다운로드하는 것은 항상 무료입니다.';
 
   @override
   String get adminBackToHomeSemantics => '홈으로 돌아가기';

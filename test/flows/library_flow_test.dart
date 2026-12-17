@@ -45,73 +45,45 @@ Future<void> _openBook(WidgetTester tester, String id) async {
 }
 
 void main() {
-  testWidgets('offline sandbox action requires an opted-in local build and saves the selected book', (tester) async {
+  testWidgets('one free button downloads the voices, with the text, and removing takes both off the device', (tester) async {
     await startApp(tester);
     await _openBook(tester, 'ruth');
-    await tapKey(tester, 'buy-book');
+    expect(find.textContaining('Buy'), findsNothing);
 
-    final action = find.text('Test download (no charge)');
-    // The local sandbox test command in the README supplies both of these defines.
-    const enabled = bool.fromEnvironment('OFFLINE_SANDBOX');
-    const url = String.fromEnvironment('API_BASE_URL');
-    if (enabled && Uri.tryParse(url)?.host == '127.0.0.1') {
-      expect(find.byKey(const Key('purchase-continue')), findsNothing);
-      await tapText(tester, 'Test download (no charge)');
-      expect(services.library.owns('ruth'), isTrue);
-      expect(services.library.isDownloaded('ruth', 'en-asv'), isTrue);
-      expect(find.text('Downloaded'), findsOneWidget);
-    } else {
-      expect(action, findsNothing);
-      expect(find.byKey(const Key('purchase-continue')), findsOneWidget);
-      expect(services.library.owns('ruth'), isFalse);
-    }
-  });
+    await tapKey(tester, 'download-voices');
 
-  testWidgets('buying a book, downloading it, and removing the copy keeps it yours', (tester) async {
-    await startApp(tester);
-    await _openBook(tester, 'ruth');
-    expect(find.text(r'Buy for $0.99'), findsOneWidget);
-
-    await tapKey(tester, 'buy-book');
-    await tapKey(tester, 'purchase-continue');
-    expect(find.textContaining('Test payment (sandbox)'), findsOneWidget);
-    await tapKey(tester, 'sandbox-pay');
-
-    expect(find.text('Ruth is yours'), findsOneWidget);
-    await tapText(tester, 'Done');
-
-    await tapKey(tester, 'download-book');
-    expect(find.text('Ruth saved for offline reading'), findsOneWidget);
+    expect(find.text('Voices of Ruth saved for offline listening'), findsOneWidget);
     expect(find.text('Downloaded'), findsOneWidget);
+    expect(services.voices.isDownloaded('ruth', 'en-asv'), isTrue);
     expect(services.library.isDownloaded('ruth', 'en-asv'), isTrue);
 
     await tapKey(tester, 'remove-download');
-    expect(find.text('Ruth removed from this device. You still own it.'), findsOneWidget);
-    expect(find.byKey(const Key('download-book')), findsOneWidget);
-    expect(find.byKey(const Key('buy-book')), findsNothing);
+
+    expect(find.text('Ruth removed from this device.'), findsOneWidget);
+    expect(services.voices.isDownloaded('ruth', 'en-asv'), isFalse);
+    expect(services.library.isDownloaded('ruth', 'en-asv'), isFalse);
+    expect(find.byKey(const Key('download-voices')), findsOneWidget);
   });
 
-  testWidgets('a declined payment charges nothing and leaves the book to buy', (tester) async {
+  testWidgets('a translation whose voices cannot be downloaded yet offers no download', (tester) async {
     await startApp(tester);
+    await services.bible.setVersion('de-tkw');
+    await settle(tester);
     await _openBook(tester, 'ruth');
 
-    await tapKey(tester, 'buy-book');
-    await tapKey(tester, 'purchase-continue');
-    await tapKey(tester, 'sandbox-decline');
-
-    expect(find.textContaining('The payment was declined'), findsOneWidget);
-    expect(services.library.owns('ruth'), isFalse);
+    expect(find.text("The voices of this translation can't be downloaded for offline listening yet."), findsOneWidget);
+    expect(find.byKey(const Key('download-voices')), findsNothing);
   });
 
-  testWidgets('a book you own downloads without buying again', (tester) async {
+  testWidgets('a book text saved earlier still shows, and can be removed', (tester) async {
     await startApp(tester);
-    await _openBook(tester, 'matthew');
+    await services.library.download('ruth', 'en-asv');
+    await _openBook(tester, 'ruth');
 
-    expect(find.byKey(const Key('buy-book')), findsNothing);
-    expect(find.textContaining('You own this book'), findsOneWidget);
-    await tapKey(tester, 'download-book');
+    expect(find.byKey(const Key('download-voices')), findsOneWidget);
+    await tapKey(tester, 'remove-download');
 
-    expect(services.library.isDownloaded('matthew', 'en-asv'), isTrue);
+    expect(services.library.isDownloaded('ruth', 'en-asv'), isFalse);
   });
 
   testWidgets('offline, the downloaded books still open and read', (tester) async {

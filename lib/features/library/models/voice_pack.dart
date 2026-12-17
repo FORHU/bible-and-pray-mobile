@@ -56,7 +56,7 @@ class VoiceFile {
 }
 
 /// `GET /v1/store/books/:bookId/voices?version=…` (`format: biblenprayer.voices.v1`): every voice
-/// of a book you own that can be downloaded, and how many more are still being prepared.
+/// of a book that can be downloaded, and how many more are still being prepared.
 class VoiceManifest {
   const VoiceManifest({
     required this.version,
