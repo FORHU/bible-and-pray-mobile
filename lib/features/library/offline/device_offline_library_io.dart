@@ -22,9 +22,8 @@ String safeFolderName(String value) => value.replaceAll(RegExp(r'[^A-Za-z0-9_-]'
 /// Saves and removals run one at a time, so two downloads finishing together cannot drop each
 /// other from the index. A missing or damaged index is rebuilt from the book files.
 class FileOfflineLibrary implements OfflineLibrary {
-  FileOfflineLibrary({Future<Directory> Function()? root, String? Function()? account})
-    : _root = root ?? getApplicationSupportDirectory,
-      _account = account;
+  FileOfflineLibrary({Future<Directory> Function()? root, this._account})
+    : _root = root ?? getApplicationSupportDirectory;
 
   final Future<Directory> Function() _root;
   final String? Function()? _account;
