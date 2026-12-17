@@ -529,6 +529,10 @@ class AppLocalizationsTl extends AppLocalizations {
       'Offline ka. Babalik ang mga tinig at pag-record kapag kumonekta ka.';
 
   @override
+  String get bibleVoiceServiceUnavailable =>
+      'Pansamantalang hindi available ang mga voice recording.';
+
+  @override
   String get bibleNoVoiceYet =>
       'Walang talata sa kabanatang ito na may tinig pa';
 
@@ -842,6 +846,58 @@ class AppLocalizationsTl extends AppLocalizations {
   String offlineRemovedToast(String book) {
     return 'Naalis ang $book sa device na ito. Pag-aari mo pa rin ito.';
   }
+
+  @override
+  String get bibleVoicesFromDownloadNote => 'Offline ka. Ang mga boses na ito ay tumutugtog mula sa iyong download. Babalik ang pagre-record kapag nakakonekta ka.';
+
+  @override
+  String get offlineStorageFull => 'Kulang ang espasyo sa device na ito. Magbakante ng espasyo at subukan ulit.';
+
+  @override
+  String get offlineVoicesTitle => 'Mga boses offline';
+
+  @override
+  String offlineVoicesNote(String book) {
+    return 'I-download ang mga boses ng mga mambabasa ng $book para makinig nang walang internet. Mas malaki ang kinakain nitong espasyo kaysa sa teksto.';
+  }
+
+  @override
+  String get offlineVoicesDownload => 'I-download ang mga boses';
+
+  @override
+  String get offlineVoicesPreparing => 'Kinukuha ang listahan ng mga boses…';
+
+  @override
+  String offlineVoicesDownloading(int done, int total) {
+    return 'Dina-download ang mga boses… $done sa $total';
+  }
+
+  @override
+  String get offlineVoicesCancel => 'Ihinto ang download';
+
+  @override
+  String offlineVoicesOnDevice(String book) {
+    return 'Nasa device na ito ang mga boses ng $book at tumutugtog nang walang internet.';
+  }
+
+  @override
+  String get offlineVoicesRemove => 'Alisin ang mga boses lang';
+
+  @override
+  String offlineVoicesSavedToast(String book) {
+    return 'Na-save ang mga boses ng $book para makinig offline';
+  }
+
+  @override
+  String offlineVoicesRemovedToast(String book) {
+    return 'Naalis ang mga boses ng $book sa device na ito';
+  }
+
+  @override
+  String get offlineVoicesStoppedToast => 'Huminto ang download. Mananatili ang mga boses na na-save na, at doon magpapatuloy ang susunod na download.';
+
+  @override
+  String get offlineVoicesNoneYet => 'Wala pang boses na handang i-download para sa aklat na ito.';
 
   @override
   String purchaseSandboxSaveNote(String book, String translation) {

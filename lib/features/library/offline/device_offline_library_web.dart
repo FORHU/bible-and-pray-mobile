@@ -42,4 +42,5 @@ class PrefsOfflineLibrary implements OfflineLibrary {
   }
 }
 
-OfflineLibrary createDeviceOfflineLibrary() => PrefsOfflineLibrary();
+/// The browser keeps one shared list; [account] is used on phones only.
+OfflineLibrary createDeviceOfflineLibrary({String? Function()? account}) => PrefsOfflineLibrary();

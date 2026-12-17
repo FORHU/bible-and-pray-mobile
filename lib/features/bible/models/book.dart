@@ -32,6 +32,9 @@ class Book {
   /// 1 to 66.
   final int order;
   final int chapters;
+
+  /// The API's existing canonical `verses` count. Korean `sourceVerses` is intentionally unused;
+  /// reading progress is based on chapters, not verse totals.
   final int totalVerses;
 
   /// Verses in the current round that already have a voice.
@@ -47,7 +50,8 @@ class Book {
   Scene get artwork => Scene.values[order % Scene.values.length];
   int get artworkSeed => order + 1;
 
-  int get percentVoiced => totalVerses == 0 ? 0 : (voicedVerses / totalVerses * 100).round();
+  int get percentVoiced =>
+      totalVerses == 0 ? 0 : (voicedVerses / totalVerses * 100).round();
   bool get isFinished => totalVerses > 0 && voicedVerses >= totalVerses;
 
   /// How far you have read: chapters read of the chapters. A started book shows at least 1% and
@@ -63,14 +67,15 @@ class Book {
   /// Listening time for the whole book, at about six seconds a verse.
   int get listenMinutes => (totalVerses * 6 / 60).round();
 
-  Book copyWith({int? voicedVerses, int? chaptersRead, String? myVerse}) => Book(
-    id: id,
-    name: name,
-    order: order,
-    chapters: chapters,
-    totalVerses: totalVerses,
-    voicedVerses: voicedVerses ?? this.voicedVerses,
-    chaptersRead: chaptersRead ?? this.chaptersRead,
-    myVerse: myVerse ?? this.myVerse,
-  );
+  Book copyWith({int? voicedVerses, int? chaptersRead, String? myVerse}) =>
+      Book(
+        id: id,
+        name: name,
+        order: order,
+        chapters: chapters,
+        totalVerses: totalVerses,
+        voicedVerses: voicedVerses ?? this.voicedVerses,
+        chaptersRead: chaptersRead ?? this.chaptersRead,
+        myVerse: myVerse ?? this.myVerse,
+      );
 }

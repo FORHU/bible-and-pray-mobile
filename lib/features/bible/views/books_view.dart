@@ -30,13 +30,21 @@ class BooksView extends StatelessWidget {
         final bible = services.bible;
         if (bible.error != null) {
           final downloads = services.library.downloads;
-          return bible.error is NetworkError && downloads.isNotEmpty ? _OfflineBooks(downloads: downloads) : _Failed(onRetry: () => bible.load(force: true));
+          return bible.error is NetworkError && downloads.isNotEmpty
+              ? _OfflineBooks(downloads: downloads)
+              : _Failed(onRetry: () => bible.load(force: true));
         }
-        if (!bible.isLoaded) return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+        if (!bible.isLoaded)
+          return const Center(
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          );
         return TabScreen(
           children: [
             TopBar(title: l10n.navBible),
-            TitleBlock(kicker: l10n.bibleScreenKicker, title: l10n.bibleScreenTitle),
+            TitleBlock(
+              kicker: l10n.bibleScreenKicker,
+              title: l10n.bibleScreenTitle,
+            ),
             const EditionPanel(),
             ..._books(context),
           ],
@@ -53,21 +61,47 @@ class BooksView extends StatelessWidget {
         Panel(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(l10n.bibleBooksLoadFailed(bible.language), style: AppText.h3, textAlign: TextAlign.center),
-            Text(l10n.loadFailedBody, style: AppText.muted, textAlign: TextAlign.center),
-            AppButton(label: l10n.loadFailedRetry, variant: AppButtonVariant.white, small: true, onPressed: bible.retryBooks),
+            Text(
+              l10n.bibleBooksLoadFailed(bible.language),
+              style: AppText.h3,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              l10n.loadFailedBody,
+              style: AppText.muted,
+              textAlign: TextAlign.center,
+            ),
+            AppButton(
+              label: l10n.loadFailedRetry,
+              variant: AppButtonVariant.white,
+              small: true,
+              onPressed: bible.retryBooks,
+            ),
           ],
         ),
       ];
     }
     final books = bible.booksLoading ? const <Book>[] : bible.books;
     if (books.isEmpty) {
-      return const [Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(strokeWidth: 2.5)))];
+      return const [
+        Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+      ];
     }
     return [
-      _Testament(title: l10n.bibleOldTestament, books: books.where((b) => b.order <= 39).toList()),
-      _Testament(title: l10n.bibleNewTestament, books: books.where((b) => b.order > 39).toList()),
-      FinePrint('${bible.edition.name}. ${bible.edition.attribution}'),
+      _Testament(
+        title: l10n.bibleOldTestament,
+        books: books.where((b) => b.order <= 39).toList(),
+      ),
+      _Testament(
+        title: l10n.bibleNewTestament,
+        books: books.where((b) => b.order > 39).toList(),
+      ),
+      FinePrint(bible.edition.citation),
     ];
   }
 }
@@ -84,7 +118,10 @@ class _Testament extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: gapped([
-        SectionHeader(title, trailing: LinkLabel(l10n.booksCountLabel(books.length))),
+        SectionHeader(
+          title,
+          trailing: LinkLabel(l10n.booksCountLabel(books.length)),
+        ),
         for (final book in books)
           BookRow(
             key: Key('book-${book.id}'),
@@ -92,7 +129,12 @@ class _Testament extends StatelessWidget {
             detail: _detail(l10n, book),
             trailing: book.isRead
                 ? StatusTag(l10n.tagRead, positive: true)
-                : Text('${book.percentRead}%', style: AppText.small.copyWith(fontFeatures: AppText.tabular)),
+                : Text(
+                    '${book.percentRead}%',
+                    style: AppText.small.copyWith(
+                      fontFeatures: AppText.tabular,
+                    ),
+                  ),
             onTap: () => context.go('/bible/${book.id}'),
           ),
       ], 10),
@@ -121,7 +163,10 @@ class _OfflineBooks extends StatelessWidget {
     return TabScreen(
       children: [
         TopBar(title: l10n.navBible),
-        TitleBlock(kicker: l10n.bibleOfflineKicker, title: l10n.bibleOfflineTitle),
+        TitleBlock(
+          kicker: l10n.bibleOfflineKicker,
+          title: l10n.bibleOfflineTitle,
+        ),
         KeepNote(l10n.bibleOfflineKeepNote),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,19 +175,33 @@ class _OfflineBooks extends StatelessWidget {
               Material(
                 key: Key('offline-${d.version}-${d.bookId}'),
                 color: AppColors.card,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.line)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: AppColors.line),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  leading: const Icon(LucideIcons.bookOpen, color: AppColors.ink),
+                  leading: const Icon(
+                    LucideIcons.bookOpen,
+                    color: AppColors.ink,
+                  ),
                   title: Text(d.bookName, style: AppText.h3),
-                  subtitle: Text(l10n.bibleOfflineSubtitle(d.translation, d.chapterCount), style: AppText.small),
+                  subtitle: Text(
+                    l10n.bibleOfflineSubtitle(d.translation, d.chapterCount),
+                    style: AppText.small,
+                  ),
                   trailing: StatusTag(l10n.tagDownloaded, positive: true),
-                  onTap: () => context.go('/bible/${d.bookId}?version=${d.version}'),
+                  onTap: () =>
+                      context.go('/bible/${d.bookId}?version=${d.version}'),
                 ),
               ),
           ], 10),
         ),
-        AppButton(label: l10n.bibleTryToConnect, variant: AppButtonVariant.white, onPressed: () => services.bible.load(force: true)),
+        AppButton(
+          label: l10n.bibleTryToConnect,
+          variant: AppButtonVariant.white,
+          onPressed: () => services.bible.load(force: true),
+        ),
       ],
     );
   }
@@ -163,8 +222,16 @@ class _Failed extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: gapped([
             Text(l10n.bibleLoadFailedTitle, style: AppText.h3),
-            Text(l10n.loadFailedBody, style: AppText.muted, textAlign: TextAlign.center),
-            AppButton(label: l10n.loadFailedRetry, variant: AppButtonVariant.white, onPressed: onRetry),
+            Text(
+              l10n.loadFailedBody,
+              style: AppText.muted,
+              textAlign: TextAlign.center,
+            ),
+            AppButton(
+              label: l10n.loadFailedRetry,
+              variant: AppButtonVariant.white,
+              onPressed: onRetry,
+            ),
           ], 10),
         ),
       ),

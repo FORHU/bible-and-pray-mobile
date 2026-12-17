@@ -1,5 +1,13 @@
 import '../models/offline_book.dart';
 
+/// The device ran out of space while saving a book or its voices. Whatever was saved before stays.
+class OfflineStorageFull implements Exception {
+  const OfflineStorageFull();
+
+  @override
+  String toString() => 'OfflineStorageFull: not enough space on this device';
+}
+
 /// Downloaded books on this device. Removing one keeps ownership: it can be downloaded again.
 abstract interface class OfflineLibrary {
   Future<List<OfflineBookInfo>> list();

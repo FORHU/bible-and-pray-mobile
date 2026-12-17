@@ -884,6 +884,12 @@ abstract class AppLocalizations {
   /// **'You are offline. Voices and recording come back when you are connected.'**
   String get bibleOfflineVoicesNote;
 
+  /// No description provided for @bibleVoiceServiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recordings are temporarily unavailable.'**
+  String get bibleVoiceServiceUnavailable;
+
   /// No description provided for @bibleNoVoiceYet.
   ///
   /// In en, this message translates to:
@@ -1375,6 +1381,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{book} removed from this device. You still own it.'**
   String offlineRemovedToast(String book);
+
+  /// No description provided for @bibleVoicesFromDownloadNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. These voices play from your download. Recording comes back when you are connected.'**
+  String get bibleVoicesFromDownloadNote;
+
+  /// No description provided for @offlineStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this device. Free some space and try again.'**
+  String get offlineStorageFull;
+
+  /// No description provided for @offlineVoicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices offline'**
+  String get offlineVoicesTitle;
+
+  /// No description provided for @offlineVoicesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the readers\' voices of {book} to listen without internet. They take more space than the text.'**
+  String offlineVoicesNote(String book);
+
+  /// No description provided for @offlineVoicesDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download voices'**
+  String get offlineVoicesDownload;
+
+  /// No description provided for @offlineVoicesPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the list of voices…'**
+  String get offlineVoicesPreparing;
+
+  /// No description provided for @offlineVoicesDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading voices… {done} of {total}'**
+  String offlineVoicesDownloading(int done, int total);
+
+  /// No description provided for @offlineVoicesCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop download'**
+  String get offlineVoicesCancel;
+
+  /// No description provided for @offlineVoicesOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices of {book} are on this device and play without internet.'**
+  String offlineVoicesOnDevice(String book);
+
+  /// No description provided for @offlineVoicesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove voices only'**
+  String get offlineVoicesRemove;
+
+  /// No description provided for @offlineVoicesSavedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices of {book} saved for offline listening'**
+  String offlineVoicesSavedToast(String book);
+
+  /// No description provided for @offlineVoicesRemovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices of {book} removed from this device'**
+  String offlineVoicesRemovedToast(String book);
+
+  /// No description provided for @offlineVoicesStoppedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Download stopped. The voices already saved stay, and the next download picks up from there.'**
+  String get offlineVoicesStoppedToast;
+
+  /// No description provided for @offlineVoicesNoneYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No voices are ready to download for this book yet.'**
+  String get offlineVoicesNoneYet;
 
   /// No description provided for @purchaseSandboxSaveNote.
   ///

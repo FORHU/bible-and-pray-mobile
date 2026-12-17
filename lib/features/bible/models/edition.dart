@@ -14,19 +14,27 @@ class Edition {
     this.totalVerses = defaultTotalVerses,
     this.finished = 0,
     this.textDirection = TextDirection.ltr,
+    this.offlineVoices = false,
   });
 
   /// `/v1/bible/versions` row, with the voiced count from `/progress` when known.
-  factory Edition.fromJson(Map<String, dynamic> json, {int voicedVerses = 0, int? totalVerses}) => Edition(
+  factory Edition.fromJson(
+    Map<String, dynamic> json, {
+    int voicedVerses = 0,
+    int? totalVerses,
+  }) => Edition(
     id: json['id'] as String,
     language: json['language'] as String,
     languageCode: json['languageCode'] as String? ?? '',
     translation: json['abbreviation'] as String? ?? json['id'] as String,
     name: json['name'] as String,
     attribution: json['attribution'] as String? ?? '',
-    textDirection: json['textDirection'] == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
+    textDirection: json['textDirection'] == 'rtl'
+        ? TextDirection.rtl
+        : TextDirection.ltr,
     voicedVerses: voicedVerses,
     totalVerses: totalVerses ?? defaultTotalVerses,
+    offlineVoices: json['offlineVoices'] == true,
   );
 
   static const defaultTotalVerses = 31102;
@@ -48,6 +56,10 @@ class Edition {
   /// Which way the scripture runs: right to left for Arabic.
   final TextDirection textDirection;
 
+  /// Whether this translation's voices can be downloaded with a book for offline listening. The
+  /// server keeps it off until the translation's rights are checked.
+  final bool offlineVoices;
+
   final int voicedVerses;
   final int totalVerses;
 
@@ -55,7 +67,13 @@ class Edition {
   final int finished;
 
   int get round => finished + 1;
-  int get percentVoiced => totalVerses == 0 ? 0 : (voicedVerses / totalVerses * 100).round();
+  int get percentVoiced =>
+      totalVerses == 0 ? 0 : (voicedVerses / totalVerses * 100).round();
+
+  /// Show a complete attribution verbatim; prefix shorter catalogue credits with the edition name.
+  String get citation => attribution.startsWith(name)
+      ? attribution
+      : '$name. $attribution';
 
   Edition withVoiced(int voiced) => Edition(
     id: id,
@@ -68,5 +86,6 @@ class Edition {
     totalVerses: totalVerses,
     finished: finished,
     textDirection: textDirection,
+    offlineVoices: offlineVoices,
   );
 }

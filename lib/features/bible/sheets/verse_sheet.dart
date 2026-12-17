@@ -148,12 +148,16 @@ class _VerseSheetState extends State<VerseSheet> {
             ),
             if (reading != null)
               if (_reporting && !reading.reportedByMe) ..._reportForm(context, reading) else ..._voiced(context, verse, reading)
-            else if (store.voicesUnavailable)
+            else if (store.voiceUnavailable)
               Panel(
                 gap: 4,
                 children: [
-                  Text(l10n.bibleOfflineNoticeTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(l10n.bibleOfflineVoicesNote, style: AppText.small),
+                  if (store.voicesUnavailable)
+                    Text(l10n.bibleOfflineNoticeTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    store.voicesUnavailable ? l10n.bibleOfflineVoicesNote : l10n.bibleVoiceServiceUnavailable,
+                    style: AppText.small,
+                  ),
                 ],
               )
             else if (!store.canRead)

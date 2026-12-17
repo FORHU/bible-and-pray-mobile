@@ -226,6 +226,25 @@ class ApiClient {
     limit: const Duration(minutes: 3),
   );
 
+  /// A GET that sends [etag] as `If-None-Match`. Returns null when the server answers 304 (nothing
+  /// changed), else the unwrapped `message` with the response's own ETag.
+  Future<({Object? body, String? etag})?> getIfChanged(
+    String path, {
+    String? etag,
+    bool auth = false,
+  }) async {
+    final response = await _sendResponse(
+      'GET',
+      path,
+      auth: auth,
+      limit: timeout,
+      headers: etag == null ? null : {'if-none-match': etag},
+    );
+    if (response.statusCode == 304) return null;
+    final body = _unwrap(response);
+    return (body: body, etag: response.headers['etag']);
+  }
+
   /// Fetches authenticated binary content using the same bearer and one-time 401 refresh flow as
   /// JSON calls. [url] must resolve to this API's origin so credentials are never sent elsewhere.
   Future<ApiBinaryResponse> getBytesFromUrl(

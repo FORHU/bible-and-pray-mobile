@@ -27,6 +27,7 @@ class Reading {
     required this.seconds,
     this.readerId,
     this.audioUrl,
+    this.localPath,
     this.requiresAuthentication = false,
     this.status = VoiceOverStatus.active,
     this.mine = false,
@@ -69,6 +70,10 @@ class Reading {
   /// Where to stream it; null for the example recordings, which are simulated.
   final String? audioUrl;
 
+  /// The same recording saved on this device (a downloaded voice pack). Plays instead of
+  /// [audioUrl] when set, so it works offline and uses no data.
+  final String? localPath;
+
   /// Whether the audio URL is served by the authenticated API rather than a public signed URL.
   final bool requiresAuthentication;
   final VoiceOverStatus status;
@@ -81,12 +86,13 @@ class Reading {
 
   bool get isMine => mine;
 
-  Reading copyWith({bool? reportedByMe, VoiceOverStatus? status}) => Reading(
+  Reading copyWith({bool? reportedByMe, VoiceOverStatus? status, String? localPath}) => Reading(
     id: id,
     readerName: readerName,
     readerId: readerId,
     seconds: seconds,
     audioUrl: audioUrl,
+    localPath: localPath ?? this.localPath,
     requiresAuthentication: requiresAuthentication,
     status: status ?? this.status,
     mine: mine,

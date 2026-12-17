@@ -520,6 +520,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '오프라인 상태입니다. 목소리와 녹음은 연결되면 다시 이용할 수 있습니다.';
 
   @override
+  String get bibleVoiceServiceUnavailable => '음성 녹음 서비스를 일시적으로 사용할 수 없습니다.';
+
+  @override
   String get bibleNoVoiceYet => '이 장에는 아직 목소리가 더해진 구절이 없습니다';
 
   @override
@@ -815,6 +818,58 @@ class AppLocalizationsKo extends AppLocalizations {
   String offlineRemovedToast(String book) {
     return '$book이 이 기기에서 제거되었습니다. 여전히 소유하고 있습니다.';
   }
+
+  @override
+  String get bibleVoicesFromDownloadNote => '오프라인 상태입니다. 이 음성은 다운로드한 파일에서 재생됩니다. 녹음은 연결되면 다시 할 수 있습니다.';
+
+  @override
+  String get offlineStorageFull => '이 기기에 공간이 부족합니다. 공간을 확보한 후 다시 시도해 주세요.';
+
+  @override
+  String get offlineVoicesTitle => '오프라인 음성';
+
+  @override
+  String offlineVoicesNote(String book) {
+    return '$book의 낭독 음성을 다운로드하면 인터넷 없이 들을 수 있습니다. 텍스트보다 용량이 큽니다.';
+  }
+
+  @override
+  String get offlineVoicesDownload => '음성 다운로드';
+
+  @override
+  String get offlineVoicesPreparing => '음성 목록을 가져오는 중…';
+
+  @override
+  String offlineVoicesDownloading(int done, int total) {
+    return '음성 다운로드 중… $done/$total';
+  }
+
+  @override
+  String get offlineVoicesCancel => '다운로드 중지';
+
+  @override
+  String offlineVoicesOnDevice(String book) {
+    return '$book의 음성이 이 기기에 있어 인터넷 없이 재생됩니다.';
+  }
+
+  @override
+  String get offlineVoicesRemove => '음성만 제거';
+
+  @override
+  String offlineVoicesSavedToast(String book) {
+    return '$book의 음성을 오프라인 듣기용으로 저장했습니다';
+  }
+
+  @override
+  String offlineVoicesRemovedToast(String book) {
+    return '$book의 음성을 이 기기에서 제거했습니다';
+  }
+
+  @override
+  String get offlineVoicesStoppedToast => '다운로드를 중지했습니다. 이미 저장된 음성은 남아 있고, 다음 다운로드는 거기서부터 이어집니다.';
+
+  @override
+  String get offlineVoicesNoneYet => '이 책에는 아직 다운로드할 수 있는 음성이 없습니다.';
 
   @override
   String purchaseSandboxSaveNote(String book, String translation) {

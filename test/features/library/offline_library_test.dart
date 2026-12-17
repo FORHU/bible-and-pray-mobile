@@ -93,4 +93,70 @@ void main() {
     expect((await reopened.list()).single.bookName, 'Ruth');
     expect((await reopened.read('en-asv', 'ruth'))!.chapters.length, 2);
   });
+
+  group('files on the device', () {
+    late Directory dir;
+    String? account;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('offline-books-');
+      addTearDown(() => dir.delete(recursive: true));
+      account = 'ana';
+    });
+
+    FileOfflineLibrary open({bool perAccount = true}) =>
+        FileOfflineLibrary(root: () async => dir, account: perAccount ? () => account : null);
+
+    OfflineBook book(String version, String bookId) => OfflineBook.fromBundle({
+      ...ruthBundle(),
+      'translation': {'id': version, 'abbreviation': version.toUpperCase()},
+      'book': {'id': bookId, 'name': bookId, 'order': 1, 'chapters': 2},
+    });
+
+    test('two downloads finishing together both stay listed', () async {
+      final library = open();
+
+      await Future.wait([library.save(book('en-asv', 'ruth')), library.save(book('en-asv', 'jonah')), library.save(book('de-tkw', 'ruth'))]);
+
+      expect((await library.list()).map((i) => '${i.version}/${i.bookId}'), unorderedEquals(['en-asv/ruth', 'en-asv/jonah', 'de-tkw/ruth']));
+    });
+
+    test('a missing or damaged list is rebuilt from the books themselves', () async {
+      final library = open();
+      await library.save(book('en-asv', 'ruth'));
+      await library.save(book('en-asv', 'jonah'));
+      final index = File('${dir.path}/offline_books/ana/index.json');
+
+      await index.writeAsString('{not json');
+      expect((await open().list()).map((i) => i.bookId), unorderedEquals(['ruth', 'jonah']));
+
+      await index.delete();
+      expect((await open().list()).map((i) => i.bookId), unorderedEquals(['ruth', 'jonah']));
+    });
+
+    test('each account sees only its own books, and no one sees any while signed out', () async {
+      final library = open();
+      await library.save(book('en-asv', 'ruth'));
+
+      account = 'ben';
+      expect(await library.list(), isEmpty);
+      expect(await library.read('en-asv', 'ruth'), isNull);
+      await library.save(book('en-asv', 'jonah'));
+
+      account = null;
+      expect(await library.list(), isEmpty);
+      await expectLater(library.save(book('en-asv', 'mark')), throwsStateError);
+
+      account = 'ana';
+      expect((await library.list()).map((i) => i.bookId), ['ruth']);
+    });
+
+    test('books saved before accounts had folders move to the first account that opens them', () async {
+      await open(perAccount: false).save(book('en-asv', 'ruth'));
+
+      expect((await open().list()).map((i) => i.bookId), ['ruth']);
+      account = 'ben';
+      expect(await open().list(), isEmpty);
+    });
+  });
 }

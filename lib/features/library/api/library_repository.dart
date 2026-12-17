@@ -1,5 +1,6 @@
 import '../models/offline_book.dart';
 import '../models/purchase.dart';
+import '../models/voice_pack.dart';
 
 /// Paid offline books. Buying (a purchase the server verifies with the payment provider) and
 /// downloading (free once you own the book) are separate; a download never creates a purchase.
@@ -18,4 +19,13 @@ abstract interface class LibraryRepository {
 
   /// The whole book in [version]. Throws `Forbidden` when you do not own it.
   Future<OfflineBook> download(String bookId, String version, {void Function(double progress)? onProgress});
+
+  /// The voices of [bookId] in [version] that can be kept for offline listening. Null when [etag]
+  /// (from an earlier answer) still matches: nothing changed. Throws `Forbidden` (`not_owned`)
+  /// when you do not own the book, and `Conflict` (`offline_voices_unavailable`) when the
+  /// translation's voices cannot be downloaded yet.
+  Future<VoiceManifest?> fetchVoiceManifest(String bookId, String version, {String? etag});
+
+  /// The bytes of one voice file from a manifest.
+  Future<List<int>> downloadVoice(VoiceFile file);
 }
