@@ -10,6 +10,7 @@ import 'package:biblenprayer/features/bible/stores/bible_store.dart';
 import 'package:biblenprayer/features/bible/stores/chapter_store.dart';
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
+import 'package:biblenprayer/features/library/stores/offline_voices_store.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +21,9 @@ class OfflineableRepository extends MockBibleRepository {
   bool offline = false;
   Object? chapterFailure;
   Object? readingsFailure;
+
+  /// When set, the chapter's voices online.
+  Map<int, Reading>? readings;
 
   @override
   Future<Chapter> fetchChapter(
@@ -40,7 +44,23 @@ class OfflineableRepository extends MockBibleRepository {
   ) async {
     if (readingsFailure != null) throw readingsFailure!;
     if (offline) throw const NetworkError('offline');
+    final online = readings;
+    if (online != null) return online;
     return super.fetchReadings(version, bookId, chapter);
+  }
+}
+
+/// Voices downloaded with a book, as the chapter screen asks for them.
+class SavedVoices implements OfflineVoiceSource {
+  SavedVoices(this.readings);
+
+  final Map<int, Reading> readings;
+  final asked = <String>[];
+
+  @override
+  Future<Map<int, Reading>> offlineReadings(String version, String bookId, int chapter) async {
+    asked.add('$version/$bookId/$chapter');
+    return readings;
   }
 }
 
@@ -65,11 +85,13 @@ void main() {
     String bookId,
     int chapter, {
     String version = 'en-asv',
+    OfflineVoiceSource? voices,
   }) async {
     final store = ChapterStore(
       repository: repo,
       bible: bible,
       offline: offline,
+      voices: voices,
       version: version,
       bookId: bookId,
       number: chapter,
@@ -300,5 +322,70 @@ void main() {
     repo.offline = true;
     final store = await open('exodus', 1);
     expect(store.error, isA<NetworkError>());
+  });
+
+  group('voices downloaded with the book', () {
+    Future<void> saveRuth() => offline.save(
+      OfflineBook.fromBundle({
+        'translation': {'id': 'en-asv', 'abbreviation': 'ASV'},
+        'book': {'id': 'ruth', 'name': 'Ruth'},
+        'chapters': [
+          {
+            'chapter': 1,
+            'verses': [
+              {'verse': 1, 'text': 'And it came to pass in the days when the judges judged.'},
+              {'verse': 2, 'text': 'And the name of the man was Elimelech.'},
+            ],
+          },
+        ],
+      }),
+    );
+
+    test('offline, the chapter plays the downloaded voices from the device', () async {
+      await saveRuth();
+      repo.offline = true;
+      final voices = SavedVoices({
+        1: const Reading(id: 'v1', readerName: 'Ana', seconds: 4, localPath: '/voices/v1.m4a'),
+      });
+
+      final store = await open('ruth', 1, voices: voices);
+
+      expect(store.error, isNull);
+      expect(store.voicesFromDownload, isTrue);
+      expect(store.voicesUnavailable, isFalse);
+      expect(store.voiceUnavailable, isFalse);
+      expect(store.readingOf(1)!.localPath, '/voices/v1.m4a');
+      expect(store.readingOf(2), isNull);
+      expect(voices.asked, ['en-asv/ruth/1']);
+    });
+
+    test('offline without downloaded voices, voices stay unavailable', () async {
+      await saveRuth();
+      repo.offline = true;
+
+      final store = await open('ruth', 1, voices: SavedVoices(const {}));
+
+      expect(store.voicesFromDownload, isFalse);
+      expect(store.voicesUnavailable, isTrue);
+    });
+
+    test('online, a voice that is also downloaded plays from the device; a replaced one streams', () async {
+      repo.readings = {
+        1: const Reading(id: 'v1', readerName: 'Ana', seconds: 4, audioUrl: 'https://api.example/v1/voice-overs/v1/audio'),
+        2: const Reading(id: 'v2-new', readerName: 'Ben', seconds: 5, audioUrl: 'https://api.example/v1/voice-overs/v2-new/audio'),
+      };
+      final voices = SavedVoices({
+        1: const Reading(id: 'v1', readerName: 'Ana', seconds: 4, localPath: '/voices/v1.m4a'),
+        2: const Reading(id: 'v2-old', readerName: 'Cy', seconds: 3, localPath: '/voices/v2-old.m4a'),
+      });
+
+      final store = await open('ruth', 1, voices: voices);
+
+      expect(store.voicesFromDownload, isFalse);
+      expect(store.readingOf(1)!.localPath, '/voices/v1.m4a');
+      expect(store.readingOf(1)!.audioUrl, isNotNull);
+      expect(store.readingOf(2)!.localPath, isNull);
+      expect(store.readingOf(2)!.readerName, 'Ben');
+    });
   });
 }

@@ -817,6 +817,58 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get bibleVoicesFromDownloadNote => 'オフラインです。これらの音声はダウンロードから再生されます。録音は接続すると再び使えます。';
+
+  @override
+  String get offlineStorageFull => 'この端末の空き容量が足りません。空き容量を増やしてからもう一度お試しください。';
+
+  @override
+  String get offlineVoicesTitle => 'オフライン音声';
+
+  @override
+  String offlineVoicesNote(String book) {
+    return '$bookの朗読音声をダウンロードすると、インターネットなしで聴けます。テキストより容量が大きくなります。';
+  }
+
+  @override
+  String get offlineVoicesDownload => '音声をダウンロード';
+
+  @override
+  String get offlineVoicesPreparing => '音声の一覧を取得しています…';
+
+  @override
+  String offlineVoicesDownloading(int done, int total) {
+    return '音声をダウンロード中… $done/$total';
+  }
+
+  @override
+  String get offlineVoicesCancel => 'ダウンロードを停止';
+
+  @override
+  String offlineVoicesOnDevice(String book) {
+    return '$bookの音声はこの端末にあり、インターネットなしで再生できます。';
+  }
+
+  @override
+  String get offlineVoicesRemove => '音声のみ削除';
+
+  @override
+  String offlineVoicesSavedToast(String book) {
+    return '$bookの音声をオフライン再生用に保存しました';
+  }
+
+  @override
+  String offlineVoicesRemovedToast(String book) {
+    return '$bookの音声をこの端末から削除しました';
+  }
+
+  @override
+  String get offlineVoicesStoppedToast => 'ダウンロードを停止しました。保存済みの音声は残り、次回のダウンロードはその続きから始まります。';
+
+  @override
+  String get offlineVoicesNoneYet => 'この書にはまだダウンロードできる音声がありません。';
+
+  @override
   String purchaseSandboxSaveNote(String book, String translation) {
     return 'ローカルサンドボックスを使ってこの端末に$book ($translation)を保存します。';
   }

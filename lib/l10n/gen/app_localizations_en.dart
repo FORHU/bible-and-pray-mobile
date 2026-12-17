@@ -862,6 +862,58 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get bibleVoicesFromDownloadNote => 'You are offline. These voices play from your download. Recording comes back when you are connected.';
+
+  @override
+  String get offlineStorageFull => 'There is not enough space on this device. Free some space and try again.';
+
+  @override
+  String get offlineVoicesTitle => 'Voices offline';
+
+  @override
+  String offlineVoicesNote(String book) {
+    return 'Download the readers\' voices of $book to listen without internet. They take more space than the text.';
+  }
+
+  @override
+  String get offlineVoicesDownload => 'Download voices';
+
+  @override
+  String get offlineVoicesPreparing => 'Getting the list of voices…';
+
+  @override
+  String offlineVoicesDownloading(int done, int total) {
+    return 'Downloading voices… $done of $total';
+  }
+
+  @override
+  String get offlineVoicesCancel => 'Stop download';
+
+  @override
+  String offlineVoicesOnDevice(String book) {
+    return 'The voices of $book are on this device and play without internet.';
+  }
+
+  @override
+  String get offlineVoicesRemove => 'Remove voices only';
+
+  @override
+  String offlineVoicesSavedToast(String book) {
+    return 'Voices of $book saved for offline listening';
+  }
+
+  @override
+  String offlineVoicesRemovedToast(String book) {
+    return 'Voices of $book removed from this device';
+  }
+
+  @override
+  String get offlineVoicesStoppedToast => 'Download stopped. The voices already saved stay, and the next download picks up from there.';
+
+  @override
+  String get offlineVoicesNoneYet => 'No voices are ready to download for this book yet.';
+
+  @override
   String purchaseSandboxSaveNote(String book, String translation) {
     return 'Save $book ($translation) on this device using the local sandbox.';
   }

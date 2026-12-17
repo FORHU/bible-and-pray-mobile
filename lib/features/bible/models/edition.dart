@@ -14,6 +14,7 @@ class Edition {
     this.totalVerses = defaultTotalVerses,
     this.finished = 0,
     this.textDirection = TextDirection.ltr,
+    this.offlineVoices = false,
   });
 
   /// `/v1/bible/versions` row, with the voiced count from `/progress` when known.
@@ -33,6 +34,7 @@ class Edition {
         : TextDirection.ltr,
     voicedVerses: voicedVerses,
     totalVerses: totalVerses ?? defaultTotalVerses,
+    offlineVoices: json['offlineVoices'] == true,
   );
 
   static const defaultTotalVerses = 31102;
@@ -53,6 +55,10 @@ class Edition {
 
   /// Which way the scripture runs: right to left for Arabic.
   final TextDirection textDirection;
+
+  /// Whether this translation's voices can be downloaded with a book for offline listening. The
+  /// server keeps it off until the translation's rights are checked.
+  final bool offlineVoices;
 
   final int voicedVerses;
   final int totalVerses;
@@ -80,5 +86,6 @@ class Edition {
     totalVerses: totalVerses,
     finished: finished,
     textDirection: textDirection,
+    offlineVoices: offlineVoices,
   );
 }

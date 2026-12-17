@@ -97,6 +97,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
     repository: services.bible.repository,
     bible: services.bible,
     offline: services.library.offline,
+    voices: services.voices,
     version: widget.version,
     bookId: widget.bookId,
     number: widget.number,
@@ -170,6 +171,8 @@ class _ChapterScreenState extends State<_ChapterScreen> {
             if (store.isFromDownload) KeepNote(l10n.bibleDownloadedChapterNote),
             if (store.voicesUnavailable)
               KeepNote(l10n.bibleOfflineVoicesNote)
+            else if (store.voicesFromDownload)
+              KeepNote(l10n.bibleVoicesFromDownloadNote)
             else if (store.voiceServiceUnavailable)
               KeepNote(l10n.bibleVoiceServiceUnavailable)
             else
@@ -267,8 +270,10 @@ PlaybackItem verseItem(Verse verse, Reading reading) {
     subtitle: readByName(reader.label),
     text: verse.text,
     voice: reader.voice,
-    url: reading.audioUrl,
-    requiresAuthentication: reading.requiresAuthentication,
+    // A saved copy (a downloaded voice pack) plays from the device, online or not.
+    url: reading.localPath == null ? reading.audioUrl : null,
+    localPath: reading.localPath,
+    requiresAuthentication: reading.localPath == null && reading.requiresAuthentication,
   );
 }
 

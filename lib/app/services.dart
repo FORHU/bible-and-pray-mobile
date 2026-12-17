@@ -16,8 +16,11 @@ import '../features/circles/stores/circle_store.dart';
 import '../features/library/api/api_library_repository.dart';
 import '../features/library/api/mock_library_repository.dart';
 import '../features/library/offline/device_offline_library.dart';
+import '../features/library/offline/device_voice_pack_storage.dart';
 import '../features/library/offline/offline_library.dart';
+import '../features/library/offline/voice_pack_storage.dart';
 import '../features/library/stores/library_store.dart';
+import '../features/library/stores/offline_voices_store.dart';
 import '../features/points/api/mock_points_repository.dart';
 import '../features/points/stores/points_store.dart';
 import '../features/prayers/api/mock_prayer_repository.dart';
@@ -67,6 +70,7 @@ class Services {
     required BibleRepository bibleRepository,
     required LibraryRepository libraryRepository,
     required OfflineLibrary offlineLibrary,
+    VoicePackStorage? voicePacks,
     required PrayerRepository prayerRepository,
     required CircleRepository circleRepository,
     required PointsRepository pointsRepository,
@@ -103,7 +107,20 @@ class Services {
         account: () => session.account?.id,
       ),
     );
+    voices = OfflineVoicesStore(
+      libraryRepository,
+      voicePacks ?? MemoryVoicePackStorage(),
+      account: () => offlineAccount,
+      onNotOwned: library.forgetBook,
+    );
     session.addListener(_onSessionChanged);
+  }
+
+  /// Whose downloads (books and voices) this device shows: the signed-in account, the example
+  /// reader, or no one. Each account keeps its own, and signing out hides them.
+  String? get offlineAccount {
+    if (!session.signedIn) return null;
+    return session.account?.id ?? (session.isExample ? 'example' : null);
   }
 
   /// Who the Bible and library stores were loaded for.
@@ -118,6 +135,9 @@ class Services {
         displayName: null,
       );
       _signedInAs = null;
+      // Signed out: this account's downloads are hidden until it signs in again.
+      library.refreshDownloads();
+      voices.load();
       return;
     }
     final who = session.account?.id ?? 'example';
@@ -125,6 +145,9 @@ class Services {
     if (who == _signedInAs) return;
     final switched = _signedInAs != null;
     _signedInAs = who;
+    // Downloads belong to an account: list this account's, and bring its voices up to date.
+    library.refreshDownloads();
+    voices.syncAll();
     prayers.load(force: true);
     if (!switched) return;
     for (final store in [bible, library, circles]) {
@@ -179,7 +202,8 @@ class Services {
       tokenStore: SecureTokenStore(),
       bibleRepository: ApiBibleRepository(client),
       libraryRepository: ApiLibraryRepository(client),
-      offlineLibrary: createDeviceOfflineLibrary(),
+      offlineLibrary: createDeviceOfflineLibrary(account: () => instance.offlineAccount),
+      voicePacks: createDeviceVoicePackStorage(),
       biblePreferences: DeviceBiblePreferences(),
       readChaptersJournal: DeviceReadChaptersJournal(),
       regionPreferences: DeviceRegionPreferences(),
@@ -199,6 +223,9 @@ class Services {
   final toasts = ToastController();
   late final BibleStore bible;
   final LibraryStore library;
+
+  /// Readers' voices downloaded with a book, for listening offline.
+  late final OfflineVoicesStore voices;
   final PrayerStore prayers;
   final CircleStore circles;
   final PointsStore points;
@@ -212,6 +239,8 @@ class Services {
   void loadAll() {
     bible.load();
     library.load();
+    // Brings downloaded voices up to date (a few bytes when nothing changed). Never throws.
+    voices.syncAll();
     prayers.load();
     circles.load();
     points.load();
