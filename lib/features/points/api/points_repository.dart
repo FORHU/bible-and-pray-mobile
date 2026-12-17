@@ -1,6 +1,6 @@
 import '../models/points.dart';
 
-/// Points: balance, purchases and love gifts. (Offline books are bought in the library.) `MockPointsRepository` stands in
+/// Points: balance, purchases and love gifts. `MockPointsRepository` stands in
 /// until the API (and real in-app purchase) exists. Points never turn back into cash.
 abstract interface class PointsRepository {
   Future<Wallet> fetchWallet();

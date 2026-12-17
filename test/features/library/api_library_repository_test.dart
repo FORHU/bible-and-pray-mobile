@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:biblenprayer/app/api/api_client.dart';
 import 'package:biblenprayer/features/library/api/api_library_repository.dart';
-import 'package:biblenprayer/features/library/models/purchase.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,8 +13,6 @@ class StaticTokens implements TokenAccess {
   @override
   Future<bool> refreshTokens() async => false;
 }
-
-const purchase = {'id': 'p1', 'bookId': 'ruth', 'amountCents': 99, 'currency': 'USD', 'status': 'pending', 'provider': 'sandbox'};
 
 void main() {
   late List<http.Request> sent;
@@ -35,39 +32,6 @@ void main() {
   }
 
   setUp(() => sent = []);
-
-  test('the catalog lists prices and what you own, for the signed-in user', () async {
-    serve({
-      'GET /v1/store/books': (_) => [
-        {'bookId': 'ruth', 'name': 'Ruth', 'amountCents': 149, 'currency': 'USD', 'forSale': true, 'owned': false, 'pendingPurchaseId': null},
-        {'bookId': 'john', 'name': 'John', 'amountCents': 99, 'currency': 'EUR', 'forSale': true, 'owned': true, 'pendingPurchaseId': null},
-      ],
-    });
-
-    final books = await repo.fetchCatalog();
-
-    expect(books.map((b) => [b.bookId, b.priceLabel, b.owned]), [
-      ['ruth', r'$1.49', false],
-      ['john', '€0.99', true],
-    ]);
-    expect(sent.single.headers['authorization'], 'Bearer access-1');
-  });
-
-  test('buying starts a purchase and returns the checkout; confirming asks the server', () async {
-    serve({
-      'POST /v1/store/books/ruth/purchases': (_) => {'purchase': purchase, 'checkout': {'provider': 'sandbox', 'paymentId': 'sbx_1'}},
-      'POST /v1/store/purchases/p1/confirm': (_) => {...purchase, 'status': 'completed'},
-      'POST /v1/payments/sandbox/payments/sbx_1/succeeded': (_) => {'status': 'succeeded'},
-    });
-
-    final start = await repo.startPurchase('ruth');
-    await repo.sandboxPay(start.checkout.paymentId, PaymentOutcome.succeeded);
-    final done = await repo.confirmPurchase(start.purchase.id);
-
-    expect(start.checkout.paymentId, 'sbx_1');
-    expect(done.status, PurchaseStatus.completed);
-    expect(sent.map((r) => r.url.path), ['/api/v1/store/books/ruth/purchases', '/api/v1/payments/sandbox/payments/sbx_1/succeeded', '/api/v1/store/purchases/p1/confirm']);
-  });
 
   test('downloads the book bundle for a translation', () async {
     serve({

@@ -9,14 +9,15 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../offline/voice_pack_storage.dart';
-import '../sheets/purchase_sheet.dart';
+import '../stores/offline_voices_store.dart';
 
-/// On a book's page: buy it for offline reading, or (once you own it) download it, see the
-/// download progress, and remove the copy from this device. Downloads are always free.
+/// On a book's page: one free button that downloads the readers' voices of the book for offline
+/// listening. The book's text downloads quietly with them, since a chapter opens offline only
+/// from a saved copy. Nothing is bought.
 ///
-/// When the translation allows it, the readers' voices download too, as a separate step: they
-/// are larger than the text. A book on this device can always be removed, even when the library
-/// cannot load (offline, or the server is down).
+/// What is on this device can always be removed, even when the translation's voices can no longer
+/// be downloaded or the library cannot load (offline, or the server is down). A copy of the text
+/// saved before voices could be downloaded still reads, and can be removed too.
 class BookOfflinePanel extends StatelessWidget {
   const BookOfflinePanel({super.key, required this.bookId, required this.bookName});
 
@@ -29,182 +30,108 @@ class BookOfflinePanel extends StatelessWidget {
   Widget _build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final library = services.library;
+    final voices = services.voices;
     final version = services.bible.version;
     final translation = services.bible.edition.translation;
-    final onDevice = library.isDownloaded(bookId, version);
+    final textSaved = library.isDownloaded(bookId, version);
+    final voicesSaved = voices.isDownloaded(bookId, version);
+    final offered = voices.supported && services.bible.edition.offlineVoices;
+    final complete = voicesSaved || (textSaved && !offered);
     final children = <Widget>[
       Row(
         children: [
-          const Icon(LucideIcons.download, size: 18),
+          const Icon(Icons.headphones_rounded, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(l10n.offlineReadOffline, style: AppText.h3)),
-          if (onDevice)
-            StatusTag(l10n.tagDownloaded, positive: true)
-          else if (library.owns(bookId))
-            StatusTag(l10n.tagOwned, positive: true),
+          if (complete) StatusTag(l10n.tagDownloaded, positive: true),
         ],
       ),
     ];
 
+    final textProgress = library.progressOf(bookId, version);
+    final voicesProgress = voices.progressOf(bookId, version);
     if (library.error != null) {
       children.addAll([
         Text(l10n.offlineLibraryLoadFailed, style: AppText.small),
         AppButton(label: l10n.loadFailedRetry, small: true, variant: AppButtonVariant.white, onPressed: () => library.load(force: true)),
       ]);
       // What is on this device does not need the server: it still reads, and can be removed.
-      if (onDevice) children.addAll(_onDevice(context, l10n, version, translation));
+      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
     } else if (!library.isLoaded) {
       children.add(const LinearProgressIndicator(minHeight: 2));
+    } else if (textProgress != null || voicesProgress != null) {
+      children.addAll(_progress(l10n, version, textProgress: textProgress, voicesProgress: voicesProgress));
+    } else if (complete) {
+      children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
     } else if (library.needsAccount) {
-      children.add(Text(l10n.offlineSignInToBuy, style: AppText.small));
-    } else if (library.progressOf(bookId, version) case final progress?) {
-      children.addAll([
-        ProgressBar(value: progress),
-        Text(
-          l10n.offlineDownloading(bookName, translation, (progress * 100).round()),
-          key: const Key('download-progress'),
-          style: AppText.small,
-        ),
-      ]);
-    } else if (library.owns(bookId)) {
-      if (onDevice) {
-        children.addAll(_onDevice(context, l10n, version, translation));
-      } else {
-        children.addAll([
-          Text(l10n.offlineOwnNote, style: AppText.small),
-          AppButton(
-            key: const Key('download-book'),
-            label: l10n.offlineDownloadTranslation(translation),
-            icon: LucideIcons.download,
-            expand: true,
-            onPressed: () => _download(context, version),
-          ),
-        ]);
-      }
+      children.add(Text(l10n.offlineSignInToDownload, style: AppText.small));
+    } else if (!offered) {
+      children.add(Text(l10n.offlineVoicesNotAvailable, style: AppText.small));
     } else {
-      final book = library.book(bookId);
-      if (book == null || !book.forSale) {
-        children.add(Text(l10n.offlineNotAvailable, style: AppText.small));
-      } else {
-        children.addAll([
-          Text(l10n.offlineBuyOnceNote(bookName), style: AppText.small),
-          AppButton(
-            key: const Key('buy-book'),
-            label: book.pendingPurchaseId == null ? l10n.offlineBuyFor(book.priceLabel) : l10n.offlineFinishBuying(book.priceLabel),
-            expand: true,
-            onPressed: () => showPurchaseSheet(context, bookId: bookId, bookName: bookName),
-          ),
-        ]);
-      }
-    }
-
-    final voices = _voices(context, l10n, version);
-    if (voices.isNotEmpty) {
-      children.addAll([const Divider(height: 8), ...voices]);
+      children.addAll([
+        Text(l10n.offlineVoicesNote(bookName), style: AppText.small),
+        AppButton(
+          key: const Key('download-voices'),
+          label: l10n.offlineVoicesDownload,
+          icon: LucideIcons.download,
+          expand: true,
+          onPressed: () => _download(context, version),
+        ),
+        // Text saved earlier (or by a download that stopped) can still be removed.
+        if (textSaved) _removeButton(context, l10n, version),
+      ]);
     }
     return Panel(gap: 12, children: children);
   }
 
-  List<Widget> _onDevice(BuildContext context, AppLocalizations l10n, String version, String translation) => [
-    Text(l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
-    AppButton(
-      key: const Key('remove-download'),
-      label: l10n.offlineRemoveFromDevice,
-      small: true,
-      variant: AppButtonVariant.white,
-      onPressed: () => _remove(context, version),
-    ),
-    FinePrint(l10n.offlineKeepForeverNote, center: false),
-  ];
-
-  /// The voices part: shown when the translation's voices can be downloaded and you own the
-  /// book, or when its voices are already on this device (so they can always be removed).
-  List<Widget> _voices(BuildContext context, AppLocalizations l10n, String version) {
-    final voices = services.voices;
-    final library = services.library;
-    if (!voices.supported) return const [];
-    final saved = voices.isDownloaded(bookId, version);
-    final progress = voices.progressOf(bookId, version);
-    final offered = services.bible.edition.offlineVoices && library.isLoaded && library.owns(bookId);
-    if (!saved && progress == null && !offered) return const [];
-
-    final header = Row(
-      children: [
-        const Icon(Icons.headphones_rounded, size: 18),
-        const SizedBox(width: 8),
-        Expanded(child: Text(l10n.offlineVoicesTitle, style: AppText.h3)),
-        if (saved) StatusTag(l10n.tagDownloaded, positive: true),
-      ],
-    );
-    if (progress != null) {
+  List<Widget> _progress(AppLocalizations l10n, String version, {double? textProgress, VoiceDownloadProgress? voicesProgress}) {
+    if (voicesProgress == null) {
+      // The text comes first and is small, so it shows as getting the voices ready.
       return [
-        header,
-        ProgressBar(value: progress.fraction),
-        Text(
-          progress.total == 0 ? l10n.offlineVoicesPreparing : l10n.offlineVoicesDownloading(progress.done, progress.total),
-          key: const Key('voices-progress'),
-          style: AppText.small,
-        ),
-        AppButton(
-          key: const Key('cancel-voices'),
-          label: l10n.offlineVoicesCancel,
-          small: true,
-          variant: AppButtonVariant.white,
-          onPressed: progress.cancelling ? null : () => voices.cancel(bookId, version),
-        ),
-      ];
-    }
-    if (saved) {
-      return [
-        header,
-        Text(l10n.offlineVoicesOnDevice(bookName), style: AppText.small),
-        AppButton(
-          key: const Key('remove-voices'),
-          label: l10n.offlineVoicesRemove,
-          small: true,
-          variant: AppButtonVariant.white,
-          onPressed: () => _removeVoices(context, version),
-        ),
+        ProgressBar(value: textProgress ?? 0),
+        Text(l10n.offlineVoicesPreparing, key: const Key('voices-progress'), style: AppText.small),
       ];
     }
     return [
-      header,
-      Text(l10n.offlineVoicesNote(bookName), style: AppText.small),
+      ProgressBar(value: voicesProgress.fraction),
+      Text(
+        voicesProgress.total == 0 ? l10n.offlineVoicesPreparing : l10n.offlineVoicesDownloading(voicesProgress.done, voicesProgress.total),
+        key: const Key('voices-progress'),
+        style: AppText.small,
+      ),
       AppButton(
-        key: const Key('download-voices'),
-        label: l10n.offlineVoicesDownload,
-        icon: LucideIcons.download,
-        expand: true,
-        onPressed: () => _downloadVoices(context, version),
+        key: const Key('cancel-voices'),
+        label: l10n.offlineVoicesCancel,
+        small: true,
+        variant: AppButtonVariant.white,
+        onPressed: voicesProgress.cancelling ? null : () => services.voices.cancel(bookId, version),
       ),
     ];
   }
 
+  List<Widget> _onDevice(BuildContext context, AppLocalizations l10n, String version, String translation, {required bool voicesSaved}) => [
+    Text(voicesSaved ? l10n.offlineVoicesOnDevice(bookName) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
+    _removeButton(context, l10n, version),
+    FinePrint(l10n.offlineDownloadAgainNote, center: false),
+  ];
+
+  Widget _removeButton(BuildContext context, AppLocalizations l10n, String version) => AppButton(
+    key: const Key('remove-download'),
+    label: l10n.offlineRemoveFromDevice,
+    small: true,
+    variant: AppButtonVariant.white,
+    onPressed: () => _remove(context, version),
+  );
+
+  /// Saves the book's text (when it is not on this device yet), then its voices.
   Future<void> _download(BuildContext context, String version) async {
     final l10n = AppLocalizations.of(context);
+    final library = services.library;
+    final voices = services.voices;
     try {
-      await services.library.download(bookId, version);
-      services.toasts.show(l10n.offlineSavedToast(bookName));
-    } on OfflineStorageFull {
-      services.toasts.show(l10n.offlineStorageFull);
-    } on ApiException catch (e) {
-      services.toasts.show(e is NetworkError ? l10n.offlineDownloadOfflineRetry : e.message);
-    }
-  }
-
-  /// Removes the book from this device, its voices in this translation included.
-  Future<void> _remove(BuildContext context, String version) async {
-    final l10n = AppLocalizations.of(context);
-    await services.library.removeDownload(bookId, version);
-    await services.voices.remove(bookId, version);
-    services.toasts.show(l10n.offlineRemovedToast(bookName));
-  }
-
-  Future<void> _downloadVoices(BuildContext context, String version) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      final complete = await services.voices.download(bookId, version);
-      final pack = services.voices.pack(bookId, version);
+      if (!library.isDownloaded(bookId, version)) await library.download(bookId, version);
+      final complete = await voices.download(bookId, version);
+      final pack = voices.pack(bookId, version);
       if (complete && pack != null && pack.files.isEmpty) {
         services.toasts.show(l10n.offlineVoicesNoneYet);
       } else if (complete) {
@@ -216,14 +143,18 @@ class BookOfflinePanel extends StatelessWidget {
       services.toasts.show(l10n.offlineStorageFull);
     } on VoiceFileMismatch {
       services.toasts.show(l10n.offlineDownloadOfflineRetry);
+    } on Unauthorized {
+      services.toasts.show(l10n.offlineSignInToDownload);
     } on ApiException catch (e) {
       services.toasts.show(e is NetworkError ? l10n.offlineDownloadOfflineRetry : e.message);
     }
   }
 
-  Future<void> _removeVoices(BuildContext context, String version) async {
+  /// Removes the book from this device: its voices and its text in this translation.
+  Future<void> _remove(BuildContext context, String version) async {
     final l10n = AppLocalizations.of(context);
     await services.voices.remove(bookId, version);
-    services.toasts.show(l10n.offlineVoicesRemovedToast(bookName));
+    await services.library.removeDownload(bookId, version);
+    services.toasts.show(l10n.offlineRemovedToast(bookName));
   }
 }

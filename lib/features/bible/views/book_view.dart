@@ -15,7 +15,7 @@ import '../../library/models/offline_book.dart';
 import '../models/book.dart';
 
 /// A book: how far you have read it, your voiced verse in it (or the invitation to voice one), its
-/// chapters (the ones you read marked), and buying or downloading it for offline reading. With
+/// chapters (the ones you read marked), and downloading its voices for offline listening. With
 /// [version] (from the offline list) it opens the copy on this device even when the Bible could not
 /// load.
 class BookView extends StatelessWidget {
