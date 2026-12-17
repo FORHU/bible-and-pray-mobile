@@ -139,6 +139,7 @@
   "biblePlayChapter": "章を再生",
   "bibleDownloadedChapterNote": "ダウンロード済み: この章はインターネットなしで読めます。",
   "bibleOfflineVoicesNote": "オフラインです。声と録音は接続すると使えるようになります。",
+  "bibleVoiceServiceUnavailable": "音声録音は一時的に利用できません。",
   "bibleNoVoiceYet": "この章にはまだ声が加わった聖句がありません",
   "bibleBackToBook": "{book}に戻る",
   "bibleChapterOf": "{of}章中{n}章",

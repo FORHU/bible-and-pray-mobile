@@ -139,6 +139,7 @@
   "biblePlayChapter": "Reproducir capítulo",
   "bibleDownloadedChapterNote": "Descargado: este capítulo se lee sin internet.",
   "bibleOfflineVoicesNote": "Estás sin conexión. Las voces y la grabación vuelven cuando estés conectado.",
+  "bibleVoiceServiceUnavailable": "Las grabaciones de voz no están disponibles temporalmente.",
   "bibleNoVoiceYet": "Ningún versículo de este capítulo tiene voz todavía",
   "bibleBackToBook": "Volver a {book}",
   "bibleChapterOf": "Capítulo {n} de {of}",

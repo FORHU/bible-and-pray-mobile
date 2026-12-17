@@ -137,6 +137,35 @@ void main() {
     );
   });
 
+  test('the KRV edition uses the API catalogue ID, Korean metadata, and exact attribution', () async {
+    const attribution =
+        'Korean Revised Version (개역한글판), Korean Bible Society, 1961.';
+    serve({
+      'GET /v1/bible/versions': (_) => [
+        {
+          'id': 'kor-korean',
+          'name': 'Korean Revised Version (개역한글판)',
+          'abbreviation': 'KRV',
+          'language': '한국어',
+          'languageCode': 'ko',
+          'textDirection': 'ltr',
+          'attribution': attribution,
+          'voicedVerses': 0,
+          'totalVerses': 31102,
+        },
+      ],
+    });
+
+    final edition = (await repo.fetchEditions()).single;
+
+    expect(edition.id, 'kor-korean');
+    expect(edition.language, '한국어');
+    expect(edition.languageCode, 'ko');
+    expect(edition.translation, 'KRV');
+    expect(edition.attribution, attribution);
+    expect(edition.citation.endsWith(attribution), isTrue);
+  });
+
   test('one catalogue request supplies progress for every edition', () async {
     serve({
       'GET /v1/bible/versions': (req) {
@@ -210,6 +239,55 @@ void main() {
       ]);
     },
   );
+
+  test('Korean chapters preserve the API source row order, numbers, and exact text', () async {
+    const firstText = '  한글 테스트 문장 — 본문이 아닌 데이터 보존 검사  ';
+    const secondText = '한국어 유니코드 표시 확인 · 원문을 변환하지 않음';
+    serve({
+      'GET /v1/bible/kor-korean/books': (_) => [
+        {
+          'id': 'genesis',
+          'name': '창세기',
+          'order': 1,
+          'chapters': 50,
+          'verses': 1533,
+          'sourceVerses': 1532,
+        },
+      ],
+      'GET /v1/bible/kor-korean/progress': (_) => progress('kor-korean', 0),
+      'GET /v1/bible/kor-korean/books/genesis/chapters/1': (_) => {
+        'version': 'kor-korean',
+        'book': 'genesis',
+        'chapter': 1,
+        'referenceSystem': 'source',
+        'sourceRevision': '68b2745a4373',
+        'absenceNotes': <Object?>[],
+        'verses': [
+          {'verse': 2, 'text': firstText},
+          {'verse': 1, 'text': secondText},
+        ],
+      },
+    });
+
+    final book = (await repo.fetchBooks('kor-korean')).single;
+    final chapter = await repo.fetchChapter('kor-korean', 'genesis', 1);
+
+    expect(book.name, '창세기');
+    expect(
+      book.totalVerses,
+      1533,
+      reason: 'the existing verses field remains canonical',
+    );
+    expect(chapter.book, '창세기');
+    expect(
+      chapter.verses.map((verse) => [verse.number, verse.text]),
+      [
+        [2, firstText],
+        [1, secondText],
+      ],
+      reason: 'source order and text are used without sorting, trimming, or rewriting',
+    );
+  });
 
   test('voice-overs are keyed by verse, with absolute audio URLs, asked as the signed-in reader', () async {
     serve({

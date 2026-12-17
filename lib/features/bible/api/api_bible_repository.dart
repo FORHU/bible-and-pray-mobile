@@ -100,6 +100,9 @@ class ApiBibleRepository implements BibleRepository {
     return bookId;
   }
 
+  /// Korean responses may carry source/canonical mapping and absence-note metadata alongside
+  /// `verses`. The reader builds rows only from the source `verses` array; it never folds an
+  /// absence note into Scripture or uses crosswalk metadata to alter rows.
   @override
   Future<Chapter> fetchChapter(
     String version,

@@ -2,10 +2,33 @@ import 'package:biblenprayer/features/bible/models/book.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Book book({int chapters = 50, int read = 0, int voiced = 0}) =>
-      Book(id: 'genesis', name: 'Genesis', order: 1, chapters: chapters, totalVerses: 1533, voicedVerses: voiced, chaptersRead: read);
+  Book book({int chapters = 50, int read = 0, int voiced = 0}) => Book(
+    id: 'genesis',
+    name: 'Genesis',
+    order: 1,
+    chapters: chapters,
+    totalVerses: 1533,
+    voicedVerses: voiced,
+    chaptersRead: read,
+  );
 
   group('reading progress counts chapters you marked read, not voices', () {
+    test('Korean sourceVerses does not replace the catalogue canonical verses count', () {
+      final korean = Book.fromJson({
+        'id': 'genesis',
+        'name': '창세기',
+        'order': 1,
+        'chapters': 50,
+        'verses': 1533,
+        'sourceVerses': 1532,
+      });
+
+      expect(korean.name, '창세기');
+      expect(korean.chapters, 50);
+      expect(korean.totalVerses, 1533);
+      expect(korean.percentRead, 0);
+    });
+
     test('the percentage is chapters read of the book\'s chapters', () {
       expect(book(read: 0).percentRead, 0);
       expect(book(read: 25).percentRead, 50);

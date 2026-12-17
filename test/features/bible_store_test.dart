@@ -2,6 +2,7 @@ import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/features/bible/api/bible_preferences.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/book.dart';
+import 'package:biblenprayer/features/bible/models/edition.dart';
 import 'package:biblenprayer/features/bible/models/reading.dart';
 import 'package:biblenprayer/features/bible/models/report.dart';
 import 'package:biblenprayer/features/bible/stores/bible_store.dart';
@@ -27,6 +28,38 @@ class FlakyBibleRepository extends MockBibleRepository {
   }
 }
 
+class KoreanCatalogueRepository extends FlakyBibleRepository {
+  @override
+  Future<List<Edition>> fetchEditions() async => [
+    ...await super.fetchEditions(),
+    const Edition(
+      id: 'kor-korean',
+      language: '한국어',
+      languageCode: 'ko',
+      translation: 'KRV',
+      name: 'Korean Revised Version (개역한글판)',
+      attribution:
+          'Korean Revised Version (개역한글판), Korean Bible Society, 1961.',
+    ),
+  ];
+
+  @override
+  Future<List<Book>> fetchBooks(String version) async {
+    if (version == 'kor-korean') {
+      return const [
+        Book(
+          id: 'genesis',
+          name: '창세기',
+          order: 1,
+          chapters: 50,
+          totalVerses: 1533,
+        ),
+      ];
+    }
+    return super.fetchBooks(version);
+  }
+}
+
 void main() {
   late FlakyBibleRepository repo;
   late MemoryBiblePreferences prefs;
@@ -47,6 +80,22 @@ void main() {
   });
 
   group('language', () {
+    test(
+      'the API catalogue makes KRV selectable by its Korean language metadata',
+      () async {
+        repo = KoreanCatalogueRepository();
+        await loaded();
+
+        expect(store.languages, contains('한국어'));
+        await store.setLanguage('한국어');
+
+        expect(store.version, 'kor-korean');
+        expect(store.edition.translation, 'KRV');
+        expect(book('genesis').name, '창세기');
+        expect(await prefs.readVersion(), 'kor-korean');
+      },
+    );
+
     test('English is selected by default', () async {
       await loaded();
 
@@ -77,11 +126,14 @@ void main() {
       expect(store.language, 'Deutsch');
     });
 
-    test('a remembered translation the API no longer offers falls back to English', () async {
-      await prefs.writeVersion('xx-gone');
-      await loaded();
-      expect(store.version, 'en-asv');
-    });
+    test(
+      'a remembered translation the API no longer offers falls back to English',
+      () async {
+        await prefs.writeVersion('xx-gone');
+        await loaded();
+        expect(store.version, 'en-asv');
+      },
+    );
 
     test('when a language’s books cannot load, the store says so and can try again', () async {
       await loaded();
@@ -99,57 +151,99 @@ void main() {
   });
 
   group('one verse per book', () {
-    test('your 11 books show your verse, and you are a Faithful Reader', () async {
-      await loaded();
+    test(
+      'your 11 books show your verse, and you are a Faithful Reader',
+      () async {
+        await loaded();
 
-      expect(store.booksVoiced, 11);
-      expect(store.level.name, 'Faithful Reader');
-      expect(store.booksToNextLevel, 14);
-      expect(book('psalms').myVerse, 'Psalms 23:4');
-      expect(store.canRead('psalms'), isFalse);
-      expect(store.canRead('genesis'), isTrue);
-      expect(store.nextBookToRead!.id, 'genesis');
-    });
+        expect(store.booksVoiced, 11);
+        expect(store.level.name, 'Faithful Reader');
+        expect(store.booksToNextLevel, 14);
+        expect(book('psalms').myVerse, 'Psalms 23:4');
+        expect(store.canRead('psalms'), isFalse);
+        expect(store.canRead('genesis'), isTrue);
+        expect(store.nextBookToRead!.id, 'genesis');
+      },
+    );
 
-    test('a voice-over you just recorded counts at once: book, level, edition', () async {
-      await loaded();
-      final voicedBefore = book('genesis').voicedVerses;
-      final editionBefore = store.edition.voicedVerses;
+    test(
+      'a voice-over you just recorded counts at once: book, level, edition',
+      () async {
+        await loaded();
+        final voicedBefore = book('genesis').voicedVerses;
+        final editionBefore = store.edition.voicedVerses;
 
-      store.recordMine(const MyVoiceOver(bookId: 'genesis', version: 'en-asv', chapter: 1, verse: 12));
+        store.recordMine(
+          const MyVoiceOver(
+            bookId: 'genesis',
+            version: 'en-asv',
+            chapter: 1,
+            verse: 12,
+          ),
+        );
 
-      expect(store.booksVoiced, 12);
-      expect(store.canRead('genesis'), isFalse);
-      expect(book('genesis').myVerse, 'Genesis 1:12');
-      expect(book('genesis').voicedVerses, voicedBefore + 1);
-      expect(store.edition.voicedVerses, editionBefore + 1);
-      expect(store.nextBookToRead!.id, 'exodus');
-    });
+        expect(store.booksVoiced, 12);
+        expect(store.canRead('genesis'), isFalse);
+        expect(book('genesis').myVerse, 'Genesis 1:12');
+        expect(book('genesis').voicedVerses, voicedBefore + 1);
+        expect(store.edition.voicedVerses, editionBefore + 1);
+        expect(store.nextBookToRead!.id, 'exodus');
+      },
+    );
 
     test('a removed voice-over frees its book', () async {
       repo = FlakyBibleRepository();
       await loaded();
-      store.recordMine(const MyVoiceOver(bookId: 'genesis', version: 'en-asv', chapter: 1, verse: 12, status: VoiceOverStatus.removed));
+      store.recordMine(
+        const MyVoiceOver(
+          bookId: 'genesis',
+          version: 'en-asv',
+          chapter: 1,
+          verse: 12,
+          status: VoiceOverStatus.removed,
+        ),
+      );
       expect(store.canRead('genesis'), isTrue);
     });
 
-    test('without an account you have voiced nothing, and the Bible still loads', () async {
-      repo.signedOut = true;
-      await loaded();
-      expect(store.booksVoiced, 0);
-    });
+    test(
+      'without an account you have voiced nothing, and the Bible still loads',
+      () async {
+        repo.signedOut = true;
+        await loaded();
+        expect(store.booksVoiced, 0);
+      },
+    );
   });
 
   group('chapters you read', () {
-    test('each book carries the chapters you marked read, not its voices', () async {
-      await loaded();
+    test(
+      'each book carries the chapters you marked read, not its voices',
+      () async {
+        await loaded();
 
-      expect([book('ruth').chaptersRead, book('ruth').percentRead, book('ruth').isRead], [4, 100, true]);
-      expect(book('jonah').percentRead, 50);
-      expect(book('genesis').percentRead, 0);
-      expect(book('matthew').isFinished, isTrue, reason: 'Matthew is fully voiced');
-      expect(book('matthew').percentRead, 25, reason: 'but you read 7 of its 28 chapters');
-    });
+        expect(
+          [
+            book('ruth').chaptersRead,
+            book('ruth').percentRead,
+            book('ruth').isRead,
+          ],
+          [4, 100, true],
+        );
+        expect(book('jonah').percentRead, 50);
+        expect(book('genesis').percentRead, 0);
+        expect(
+          book('matthew').isFinished,
+          isTrue,
+          reason: 'Matthew is fully voiced',
+        );
+        expect(
+          book('matthew').percentRead,
+          25,
+          reason: 'but you read 7 of its 28 chapters',
+        );
+      },
+    );
 
     test('marking a chapter read moves its book along at once', () async {
       await loaded();
@@ -179,18 +273,27 @@ void main() {
       expect(store.reportQueue, isEmpty);
 
       await loaded(staff: true);
-      expect(store.reportQueue.map((r) => r.reference), ['Psalms 51:3', 'Genesis 1:7', 'John 3:8']);
+      expect(store.reportQueue.map((r) => r.reference), [
+        'Psalms 51:3',
+        'Genesis 1:7',
+        'John 3:8',
+      ]);
       expect(store.openReports, 3);
     });
 
     test('removing a voice-over closes it and counts it this week', () async {
       await loaded(staff: true);
       final removedBefore = store.removedThisWeek;
-      final genesis = store.reportQueue.firstWhere((r) => r.reference == 'Genesis 1:7');
+      final genesis = store.reportQueue.firstWhere(
+        (r) => r.reference == 'Genesis 1:7',
+      );
 
       await store.moderate(genesis.id, ModerationAction.remove);
 
-      expect(store.reportQueue.firstWhere((r) => r.id == genesis.id).status, VoiceOverStatus.removed);
+      expect(
+        store.reportQueue.firstWhere((r) => r.id == genesis.id).status,
+        VoiceOverStatus.removed,
+      );
       expect(store.openReports, 2);
       expect(store.removedThisWeek, removedBefore + 1);
     });

@@ -550,6 +550,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Estás sin conexión. Las voces y la grabación vuelven cuando estés conectado.';
 
   @override
+  String get bibleVoiceServiceUnavailable =>
+      'Las grabaciones de voz no están disponibles temporalmente.';
+
+  @override
   String get bibleNoVoiceYet =>
       'Ningún versículo de este capítulo tiene voz todavía';
 
