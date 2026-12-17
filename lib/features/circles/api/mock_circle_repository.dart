@@ -177,8 +177,9 @@ class MockCircleRepository implements CircleRepository {
 
   Circle _find(String id) {
     final index = _indexOf(id);
-    if (index == -1)
+    if (index == -1) {
       throw const NotFound('Circle not found.', 'circle_not_found');
+    }
     return _circles[index];
   }
 
@@ -245,8 +246,9 @@ class MockCircleRepository implements CircleRepository {
   @override
   Future<CircleJoinResult> joinPublic(String id) => _respond(() {
     final index = _indexOf(id);
-    if (index == -1)
+    if (index == -1) {
       throw const NotFound('Circle not found.', 'circle_not_found');
+    }
     final circle = _circles[index];
     if (circle.joined) return CircleJoinResult(circle: circle, joined: false);
     final joined = circle.copyWith(joined: true, role: CircleRole.member);
@@ -257,8 +259,9 @@ class MockCircleRepository implements CircleRepository {
   @override
   Future<void> leave(String id) => _respond(() {
     final index = _indexOf(id);
-    if (index == -1)
+    if (index == -1) {
       throw const NotFound('Circle not found.', 'circle_not_found');
+    }
     final circle = _circles[index];
     if (circle.role == CircleRole.owner) {
       throw const Conflict(
@@ -402,8 +405,9 @@ class MockCircleRepository implements CircleRepository {
     String country = '',
   }) => _respond(() {
     final index = _indexOf(circleId);
-    if (index == -1)
+    if (index == -1) {
       throw const NotFound('Circle not found.', 'circle_not_found');
+    }
     final updated = _circles[index].copyWith(
       name: name,
       description: description.isEmpty ? null : description,
@@ -568,8 +572,9 @@ class MockCircleRepository implements CircleRepository {
   @override
   Future<void> removeMember({required String circleId, required String userId}) => _respond(() {
     final index = _indexOf(circleId);
-    if (index == -1)
+    if (index == -1) {
       throw const NotFound('Circle not found.', 'circle_not_found');
+    }
     final circle = _circles[index];
     _circles[index] = circle.copyWith(
       memberIds: circle.memberIds.where((id) => id != userId).toList(),

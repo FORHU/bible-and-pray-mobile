@@ -96,8 +96,9 @@ class MockBibleRepository implements BibleRepository {
     }
 
     for (var v = 1; v <= MockBibleData.genesis1Asv.length; v++) {
-      if (MockBibleData.genesisVoiced(v))
+      if (MockBibleData.genesisVoiced(v)) {
         add('en-asv', 'genesis', 1, v, MockBibleData.genesisReader(v));
+      }
     }
     add('en-asv', 'psalms', 23, 1, MockBibleData.verseOfTheDayReader);
     for (final (bookId, chapter, verse) in MockBibleData.myVoiceOvers) {
@@ -212,8 +213,9 @@ class MockBibleRepository implements BibleRepository {
         _ => MockBibleData.genesis1Asv,
       };
     }
-    if (bookId == 'psalms' && chapter == 23 && version == 'en-asv')
+    if (bookId == 'psalms' && chapter == 23 && version == 'en-asv') {
       return MockBibleData.psalm23Asv;
+    }
     final name = _name(version, _canon(bookId)!);
     return [
       for (var v = 1; v <= 12; v++)
@@ -234,8 +236,9 @@ class MockBibleRepository implements BibleRepository {
         : (version == 'de-tkw'
               ? MockBibleData.germanChapters[bookId] ?? book.$3
               : book.$3);
-    if (book == null || chapter < 1 || chapter > chapters)
+    if (book == null || chapter < 1 || chapter > chapters) {
       throw const NotFound('Book or chapter not found.');
+    }
     return book;
   }
 
@@ -358,25 +361,29 @@ class MockBibleRepository implements BibleRepository {
     String? description,
   }) => _respond(() {
     final voice = _find(reading.id);
-    if (voice.mine)
+    if (voice.mine) {
       throw const Forbidden(
         'You cannot report your own voice-over.',
         'own_voice_over',
       );
-    if (!voice.reporters.add(_me))
+    }
+    if (!voice.reporters.add(_me)) {
       throw const Conflict(
         'You have already reported this voice-over.',
         'already_reported',
       );
+    }
     voice.reasons = {
       ...voice.reasons,
       reason: (voice.reasons[reason] ?? 0) + 1,
     };
     final note = description?.trim();
-    if (reason == ReportReason.other && note != null && note.isNotEmpty)
+    if (reason == ReportReason.other && note != null && note.isNotEmpty) {
       voice.notes.add(note);
-    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active)
+    }
+    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active) {
       voice.status = VoiceOverStatus.flagged;
+    }
     return ReportOutcome(reportCount: voice.reportCount, status: voice.status);
   });
 
@@ -411,8 +418,9 @@ class MockBibleRepository implements BibleRepository {
       ...voice.reasons,
       reason: (voice.reasons[reason] ?? 0) + 1,
     };
-    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active)
+    if (voice.reportCount >= flagAt && voice.status == VoiceOverStatus.active) {
       voice.status = VoiceOverStatus.flagged;
+    }
   }
 
   @override
@@ -515,11 +523,12 @@ class MockBibleRepository implements BibleRepository {
       ModerationAction.approve => voice.status != VoiceOverStatus.approved,
       ModerationAction.remove => true,
     };
-    if (!allowed)
+    if (!allowed) {
       throw const Conflict(
         'This voice-over cannot change that way.',
         'invalid_transition',
       );
+    }
     voice.status = switch (action) {
       ModerationAction.review => VoiceOverStatus.underReview,
       ModerationAction.approve => VoiceOverStatus.approved,
