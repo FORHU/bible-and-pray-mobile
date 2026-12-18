@@ -30,7 +30,14 @@ class FullBleed extends StatelessWidget {
 /// The scrolling body every screen shares: 18px gutter, 24px between sections, and room at the
 /// bottom for the now-playing bar and the floating button.
 class TabScreen extends StatelessWidget {
-  const TabScreen({super.key, required this.children, this.gap = 24, this.top = 8, this.safeTop = true});
+  const TabScreen({
+    super.key,
+    required this.children,
+    this.gap = 24,
+    this.top = 8,
+    this.safeTop = true,
+    this.onRefresh,
+  });
 
   static const bottomRoom = 120.0;
 
@@ -39,23 +46,30 @@ class TabScreen extends StatelessWidget {
   final double top;
   final bool safeTop;
 
+  /// When set, pulling the screen down from the top runs this and shows a spinner until it ends.
+  final Future<void> Function()? onRefresh;
+
   @override
   Widget build(BuildContext context) {
+    final refresh = onRefresh;
+    final scroll = SingleChildScrollView(
+      // A short screen can still be pulled down to refresh.
+      physics: refresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: top, bottom: bottomRoom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: gapped(
+          children.map(
+            (c) => c is FullBleed ? c : Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: c),
+          ),
+          gap,
+        ),
+      ),
+    );
     return SafeArea(
       top: safeTop,
       bottom: false,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(top: top, bottom: bottomRoom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: gapped(
-            children.map(
-              (c) => c is FullBleed ? c : Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: c),
-            ),
-            gap,
-          ),
-        ),
-      ),
+      child: refresh == null ? scroll : RefreshIndicator(onRefresh: refresh, child: scroll),
     );
   }
 }

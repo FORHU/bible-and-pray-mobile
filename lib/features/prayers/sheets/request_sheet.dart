@@ -49,6 +49,12 @@ class _RequestSheetState extends State<RequestSheet> {
   DateTime? _retryAt;
   Timer? _retryTimer;
 
+  @override
+  void initState() {
+    super.initState();
+    services.prayers.pauseWallChecks();
+  }
+
   int get _secondsUntilRetry {
     final remaining = _retryAt?.difference(clock.now()).inMicroseconds ?? 0;
     if (remaining <= 0) return 0;
@@ -68,6 +74,7 @@ class _RequestSheetState extends State<RequestSheet> {
 
   @override
   void dispose() {
+    services.prayers.resumeWallChecks();
     _retryTimer?.cancel();
     _recorder.dispose();
     super.dispose();
