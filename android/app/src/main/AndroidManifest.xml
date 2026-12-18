@@ -5,7 +5,10 @@
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
+        <!-- enableOnBackInvokedCallback: Android 14+ sends the back swipe's progress to Flutter, so
+             an inner screen follows the finger and shows the page under it (predictive back). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
