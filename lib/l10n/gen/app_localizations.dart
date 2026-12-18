@@ -4070,6 +4070,30 @@ abstract class AppLocalizations {
   /// **'Recording… tap to stop'**
   String get recorderRecordingNote;
 
+  /// No description provided for @recorderDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this recording?'**
+  String get recorderDiscardTitle;
+
+  /// No description provided for @recorderDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It hasn\'t been sent yet, so closing now loses it.'**
+  String get recorderDiscardBody;
+
+  /// No description provided for @recorderDiscardButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get recorderDiscardButton;
+
+  /// No description provided for @recorderKeepButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get recorderKeepButton;
+
   /// No description provided for @recorderSimulatedDoneNote.
   ///
   /// In en, this message translates to:

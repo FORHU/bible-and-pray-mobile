@@ -207,7 +207,7 @@ class _OfflineBooks extends StatelessWidget {
               trailing: library.isDownloaded(book.id, bible.version)
                   ? StatusTag(l10n.tagDownloaded, positive: true)
                   : const Icon(LucideIcons.download, size: 18, color: AppColors.ink),
-              onTap: () => context.go('/bible/${book.id}'),
+              onTap: () => context.push('/bible/${book.id}'),
             ),
       ], 10),
     );

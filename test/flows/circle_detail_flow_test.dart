@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'helpers.dart';
 
@@ -898,6 +899,23 @@ void main() {
       await tapKey(tester, 'chapter-back');
       expect(find.text('5 members have read this chapter'), findsOneWidget);
       expect(reads, 3);
+    });
+
+    testWidgets('paging through the shared chapter stays in the circle reading, and back returns to the circle', (tester) async {
+      var reads = 0;
+      await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true,
+        reading: (_) async => selection(count: ++reads == 1 ? 4 : 5));
+      await tapText(tester, 'Bible');
+      expect(find.text('4 members have read this chapter'), findsOneWidget);
+      await tapKey(tester, 'circle-reading-open');
+      await tapKey(tester, 'next-chapter');
+      final location = GoRouter.of(tester.element(find.byKey(const Key('chapter-back'))))
+          .routerDelegate.currentConfiguration.last;
+      expect((location as ImperativeRouteMatch).matches.uri.toString(),
+          '/bible/john/4?version=en-asv&from=circle');
+      await tapKey(tester, 'chapter-back');
+      expect(find.text('Shared Bible reading'), findsOneWidget);
+      expect(find.text('5 members have read this chapter'), findsOneWidget);
     });
 
     testWidgets('admin saves once and shows only the returned selection and Updates', (tester) async {

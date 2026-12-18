@@ -30,7 +30,7 @@ class VerseOfTheDayCard extends StatelessWidget {
 
     void play() {
       if (reading == null) {
-        context.go('/bible/${verse.bookId}/${verse.chapter}');
+        context.push('/bible/${verse.bookId}/${verse.chapter}');
         return;
       }
       services.player.play(verseItem(verse, reading));

@@ -2468,6 +2468,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recorderRecordingNote => 'Recording… tap to stop';
 
   @override
+  String get recorderDiscardTitle => 'Discard this recording?';
+
+  @override
+  String get recorderDiscardBody =>
+      'It hasn\'t been sent yet, so closing now loses it.';
+
+  @override
+  String get recorderDiscardButton => 'Discard';
+
+  @override
+  String get recorderKeepButton => 'Keep it';
+
+  @override
   String get recorderSimulatedDoneNote =>
       'Simulated take (no microphone yet). Listen back, then upload.';
 

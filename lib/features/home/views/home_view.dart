@@ -196,7 +196,7 @@ class _AdminButton extends StatelessWidget {
               variant: AppButtonVariant.white,
               expand: true,
               trailing: CountBadge('${services.bible.openReports}'),
-              onPressed: () => context.go('/admin'),
+              onPressed: () => context.push('/admin'),
             ),
     );
   }

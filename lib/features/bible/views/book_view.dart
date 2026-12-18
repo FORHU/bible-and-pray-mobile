@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router/stack_navigation.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
@@ -106,7 +107,7 @@ class _Online extends StatelessWidget {
             kicker: l10n.bibleOneVerseYoursToVoice(book.name),
             title: l10n.bibleChooseChapter,
             icon: LucideIcons.mic,
-            onTap: () => context.go('/bible/${book.id}/1'),
+            onTap: () => context.openOnTop('/bible/${book.id}/1'),
           ),
         _ChapterGrid(
           bookId: book.id,
@@ -179,8 +180,13 @@ class _Hero extends StatelessWidget {
               CircleIconButton(
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
-                semanticLabel: l10n.bibleBackToBooks,
-                onPressed: () => context.go('/bible'),
+                key: const Key('book-back'),
+                // A book opened from Points goes back there, like swiping back does.
+                semanticLabel: context.isOpenedOver
+                    ? l10n.genericBack
+                    : l10n.bibleBackToBooks,
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/bible'),
               ),
               Flexible(child: Pill(pill)),
             ],
@@ -304,7 +310,7 @@ class _ChapterGrid extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.go('/bible/$bookId/$c$query'),
+          onTap: () => context.openOnTop('/bible/$bookId/$c$query'),
           // No inner SizedBox: the enclosing GridView cell already gives this Stack a fixed,
           // evenly-shared width and height (see the grid delegate above), so the tile fills
           // exactly its share of the row instead of a hardcoded size that left a gap at the edge.
