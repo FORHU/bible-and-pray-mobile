@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,7 +90,10 @@ class _MyRequestCard extends StatelessWidget {
     final prayers = services.prayers;
     final hasNew = request.newCount > 0;
     final shown = request.voices.take(shownVoices).toList();
-    void open() => prayers.openMyRequest(request.id);
+    void open() {
+      prayers.openMyRequest(request.id);
+      context.push('/prayers/request/${request.id}');
+    }
     void play() {
       final queue = myPrayerQueue(request, onlyNew: hasNew);
       services.player.playQueue(queue);
