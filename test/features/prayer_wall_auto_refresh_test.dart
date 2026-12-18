@@ -90,6 +90,17 @@ void main() {
       expect(prayers.wallError, isNull);
     });
 
+    test('pulling down reloads whichever list is showing', () async {
+      final repository = _LiveWallRepository(['older']);
+      final prayers = PrayerStore(repository);
+      await prayers.load();
+      repository.add('newer');
+
+      await prayers.refreshCurrentTab();
+
+      expect(prayers.requests.map((r) => r.id), ['newer', 'older']);
+    });
+
     test('pages loaded with Load more stay when a new request arrives', () async {
       final repository = _LiveWallRepository(['d', 'c', 'b', 'a'], pageSize: 2);
       final prayers = PrayerStore(repository);

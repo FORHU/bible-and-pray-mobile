@@ -39,6 +39,20 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
   Timer? _replyTimer;
   Timer? _wallTimer;
 
+  /// Pulled down to refresh: the pull's own spinner shows, so the wall's loading bar stays hidden.
+  bool _pulling = false;
+
+  Future<void> _pullToRefresh() async {
+    setState(() => _pulling = true);
+    try {
+      await services.prayers.refreshCurrentTab();
+    } catch (_) {
+      // Each list shows its own retry message; the spinner just stops.
+    } finally {
+      if (mounted) setState(() => _pulling = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -105,6 +119,7 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
         return Stack(
           children: [
             TabScreen(
+              onRefresh: _pullToRefresh,
               children: [
                 TopBar(title: l10n.navPrayers),
                 TitleBlock(kicker: kicker, title: title),
@@ -127,7 +142,9 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 16),
                       ],
-                      if (prayers.wallLoading && prayers.requests.isNotEmpty) ...[
+                      if (prayers.wallLoading &&
+                          prayers.requests.isNotEmpty &&
+                          !_pulling) ...[
                         const LinearProgressIndicator(minHeight: 2),
                         const SizedBox(height: 16),
                       ],

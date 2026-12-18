@@ -444,6 +444,13 @@ class PrayerStore extends LoadableStore {
     }
   }
 
+  /// Pull down to refresh: reloads whichever list is showing (the wall, For me or History).
+  Future<void> refreshCurrentTab() => switch (_tab) {
+    PrayerTab.wall => refreshWall(),
+    PrayerTab.mine => isLoaded ? checkForReplies() : load(force: true),
+    PrayerTab.history => refreshHistory(),
+  };
+
   Future<void> refreshWall() async {
     final revision = _accountRevision;
     final token = ++_wallRequestToken;
