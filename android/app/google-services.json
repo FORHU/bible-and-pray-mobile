@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "113828800017",
+    "project_id": "bible-and-pray",
+    "storage_bucket": "bible-and-pray.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:113828800017:android:58f605050dce235028f3b0",
+        "android_client_info": {
+          "package_name": "com.forhu.biblenprayer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhnYmFblbIREEj4_-n71nitKDN2ohMhjk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
