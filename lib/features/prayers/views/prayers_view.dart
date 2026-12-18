@@ -13,6 +13,7 @@ import '../../../shared/components/layout.dart';
 import '../../../shared/components/segmented.dart';
 import '../../../shared/components/top_bar.dart';
 import '../../../shared/components/sheet.dart';
+import '../../library/components/offline_tab_notice.dart';
 import '../components/history_section.dart';
 import '../components/my_request_page.dart';
 import '../components/my_requests_section.dart';
@@ -65,6 +66,7 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
     return StoreGate(
       stores: [services.prayers, services.points],
       alsoListenTo: [services.player],
+      offline: (context, retry) => OfflineTabNotice(onRetry: retry),
       builder: (context) {
         final l10n = AppLocalizations.of(context);
         final prayers = services.prayers;

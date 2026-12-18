@@ -117,6 +117,20 @@ class AppLocalizationsTl extends AppLocalizations {
   String get loadFailedRetry => 'Subukan ulit';
 
   @override
+  String get offlineTabTitle => 'Offline ka';
+
+  @override
+  String get offlineTabBody =>
+      'Kailangan ng koneksyon ang screen na ito. Mababasa pa rin ang mga na-download mong aklat kahit walang internet.';
+
+  @override
+  String get offlineTabBodyNoDownloads =>
+      'Kailangan ng koneksyon ang screen na ito. Mababasa nang walang internet ang mga aklat na ida-download mo.';
+
+  @override
+  String get offlineTabOpenDownloads => 'Buksan ang mga na-download na aklat';
+
+  @override
   String get appName => 'BibleNPrayer';
 
   @override
@@ -411,7 +425,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get bibleOfflineKeepNote =>
-      'Mababasa ang mga ito kahit walang internet. Babalik ang mga tinig, pag-record, at iba pang aklat kapag kumonekta ka.';
+      'Mababasa ang mga ito kahit walang internet, kasama ang mga tinig na na-download mo. Babalik ang pag-record at iba pang aklat kapag kumonekta ka.';
 
   @override
   String bibleOfflineSubtitle(String translation, int count) {
@@ -482,7 +496,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get bibleOfflineReadingNote =>
-      'Binabasa mo ang kopya sa device na ito. Kailangan ng koneksyon ang mga tinig at pag-record.';
+      'Binabasa mo ang kopya sa device na ito. Mapapakinggan din ang mga na-download na tinig. Kailangan ng koneksyon ang pag-record.';
 
   @override
   String get bibleChaptersHeader => 'Mga Kabanata';

@@ -11,6 +11,7 @@ import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../../shared/components/top_bar.dart';
 import '../../bible/components/book_row.dart';
+import '../../library/components/offline_tab_notice.dart';
 import '../models/points.dart';
 import '../stores/points_store.dart';
 
@@ -23,6 +24,7 @@ class PointsView extends StatelessWidget {
     return StoreGate(
       stores: [services.points, services.bible],
       alsoListenTo: [services.library],
+      offline: (context, retry) => OfflineTabNotice(onRetry: retry),
       builder: (context) {
         final l10n = AppLocalizations.of(context);
         final points = services.points;
