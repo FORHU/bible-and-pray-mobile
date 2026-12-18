@@ -936,5 +936,9 @@
   "@nowPlayingPositionSuffix": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}}},
   "nowPlayingErrorSubtitle": "Could not play. Tap the recording to retry.",
   "nowPlayingLoadingSubtitle": "Loading recording...",
-  "nowPlayingStopSemantics": "Stop"
+  "nowPlayingStopSemantics": "Stop",
+  "recordingAgreementLoading": "Loading the recording agreement…",
+  "recordingAgreementLoadFailed": "Couldn't load the recording agreement.",
+  "recordingAgreementAccept": "I agree",
+  "recordingAgreementAccepting": "Saving…"
 }

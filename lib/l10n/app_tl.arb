@@ -701,5 +701,9 @@
   "pointsActivityBoughtTitle": "Binili ang {points} puntos",
   "pointsActivityDemoPurchaseSubtitle": "Demo purchase, walang bayad",
   "pointsActivityLoveGiftSentTitle": "Naipadala ang love gift",
-  "pointsActivitySplitEvenlySubtitle": "Pantay na nahati sa {recipients} taong nagdasal"
+  "pointsActivitySplitEvenlySubtitle": "Pantay na nahati sa {recipients} taong nagdasal",
+  "recordingAgreementLoading": "Nilo-load ang kasunduan sa pag-record…",
+  "recordingAgreementLoadFailed": "Hindi ma-load ang kasunduan sa pag-record.",
+  "recordingAgreementAccept": "Sang-ayon ako",
+  "recordingAgreementAccepting": "Sine-save…"
 }

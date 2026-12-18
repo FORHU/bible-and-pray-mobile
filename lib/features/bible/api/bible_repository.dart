@@ -4,6 +4,7 @@ import '../models/edition.dart';
 import '../models/progress.dart';
 import '../models/reading.dart';
 import '../models/recent_reading.dart';
+import '../models/recording_agreement.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 
@@ -38,6 +39,13 @@ abstract interface class BibleRepository {
     required Verse verse,
     required RecordedClip clip,
   });
+
+  /// The agreement a reader accepts before recording, and whether the signed-in reader has.
+  Future<RecordingAgreement> fetchRecordingAgreement();
+
+  /// Accepts [version] of the recording agreement and returns it, now accepted. Throws `Conflict`
+  /// (`agreement_outdated`) when the wording changed since the reader was shown it.
+  Future<RecordingAgreement> acceptRecordingAgreement(String version);
 
   /// Reports a voice-over once. Throws `Conflict` (`already_reported`) the second time.
   Future<ReportOutcome> reportRecording(

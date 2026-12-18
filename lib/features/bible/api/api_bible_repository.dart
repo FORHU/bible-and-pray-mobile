@@ -6,6 +6,7 @@ import '../models/edition.dart';
 import '../models/progress.dart';
 import '../models/reading.dart';
 import '../models/recent_reading.dart';
+import '../models/recording_agreement.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_repository.dart';
@@ -36,6 +37,23 @@ class ApiBibleRepository implements BibleRepository {
   String _bible(String version) => '/v1/bible/${Uri.encodeComponent(version)}';
   String _chapter(String version, String bookId, int chapter) =>
       '${_bible(version)}/books/${Uri.encodeComponent(bookId)}/chapters/$chapter';
+
+  @override
+  Future<RecordingAgreement> fetchRecordingAgreement() async {
+    try {
+      return RecordingAgreement.fromJson(_map(await _client.get('/v1/voice-overs/agreement', auth: true)));
+    } on NotFound catch (error) {
+      // A server from before the agreement existed answers a bare 404 (no code): it has nothing
+      // to agree to and offers no recording offline, so recording goes on as it always did.
+      if (error.code != null) rethrow;
+      return RecordingAgreement.notRequired;
+    }
+  }
+
+  @override
+  Future<RecordingAgreement> acceptRecordingAgreement(String version) async => RecordingAgreement.fromJson(
+    _map(await _client.post('/v1/voice-overs/agreement', body: {'version': version}, auth: true)),
+  );
 
   @override
   Future<List<Edition>> fetchEditions() async {

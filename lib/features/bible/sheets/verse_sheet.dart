@@ -15,6 +15,7 @@ import '../../../shared/components/sheet.dart';
 import '../../../shared/components/voice.dart';
 import '../components/reader.dart';
 import '../models/reading.dart';
+import '../models/recording_agreement.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import '../stores/chapter_store.dart';
@@ -53,7 +54,54 @@ class _VerseSheetState extends State<VerseSheet> {
   ReportOutcome? _reportSent;
   String? _reportProblem;
 
+  // The agreement a signed-in reader accepts before the recorder is shown. Only recordings by
+  // readers who accepted it go into offline voice downloads.
+  RecordingAgreement? _agreement;
+  bool _agreementLoading = false;
+  bool _accepting = false;
+  String? _agreementProblem;
+
   ChapterStore get store => widget.store;
+
+  Future<void> _loadAgreement({String? problem}) {
+    setState(() {
+      _agreementLoading = true;
+      _agreementProblem = problem;
+    });
+    return _fetchAgreement();
+  }
+
+  Future<void> _fetchAgreement() async {
+    try {
+      final agreement = await store.recordingAgreement();
+      if (mounted) setState(() => _agreement = agreement);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      setState(() => _agreementProblem = e is NetworkError ? l10n.offlineConnectRetry : l10n.recordingAgreementLoadFailed);
+    } finally {
+      if (mounted) setState(() => _agreementLoading = false);
+    }
+  }
+
+  Future<void> _acceptAgreement(RecordingAgreement agreement) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _accepting = true;
+      _agreementProblem = null;
+    });
+    try {
+      final accepted = await store.acceptRecordingAgreement(agreement.version);
+      if (mounted) setState(() => _agreement = accepted);
+    } on Conflict catch (e) {
+      // The wording changed while it was open: show the new wording, to be read and agreed again.
+      if (mounted) await _loadAgreement(problem: e.message);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _agreementProblem = _explain(l10n, e, l10n.bibleSignInToRecord));
+    } finally {
+      if (mounted) setState(() => _accepting = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -190,7 +238,54 @@ class _VerseSheetState extends State<VerseSheet> {
     );
   }
 
+  /// Shown in place of the recorder until a signed-in reader has accepted the agreement. Signed
+  /// out, the recorder shows as before and the upload asks them to sign in.
+  List<Widget>? _agreementStep(AppLocalizations l10n) {
+    if (!services.session.signedIn) return null;
+    final agreement = _agreement;
+    if (agreement != null && agreement.accepted) return null;
+    if (agreement == null) {
+      if (!_agreementLoading && _agreementProblem == null) {
+        // First time the recorder would show: fetch the agreement, showing that it is loading.
+        _agreementLoading = true;
+        Future.microtask(_fetchAgreement);
+      }
+      return [
+        if (_agreementLoading)
+          Panel(children: [Text(l10n.recordingAgreementLoading, style: AppText.small)])
+        else ...[
+          _Notice(_agreementProblem ?? l10n.recordingAgreementLoadFailed),
+          AppButton(
+            key: const Key('retry-recording-agreement'),
+            label: l10n.loadFailedRetry,
+            variant: AppButtonVariant.plain,
+            expand: true,
+            onPressed: () => _loadAgreement(),
+          ),
+        ],
+      ];
+    }
+    return [
+      Panel(
+        key: const Key('recording-agreement'),
+        gap: 6,
+        children: [
+          Text(agreement.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final line in agreement.body) Text(line, style: AppText.small),
+        ],
+      ),
+      if (_agreementProblem != null) _Notice(_agreementProblem!),
+      AppButton(
+        key: const Key('accept-recording-agreement'),
+        label: _accepting ? l10n.recordingAgreementAccepting : l10n.recordingAgreementAccept,
+        expand: true,
+        onPressed: _accepting || _agreementLoading ? null : () => _acceptAgreement(agreement),
+      ),
+    ];
+  }
+
   List<Widget> _recorderFlow(AppLocalizations l10n, Verse verse) {
+    if (_agreementStep(l10n) case final step?) return step;
     final clip = _recorder.clip;
     return [
       Panel(

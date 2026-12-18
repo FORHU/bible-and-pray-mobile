@@ -4183,6 +4183,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get nowPlayingStopSemantics;
+
+  /// No description provided for @recordingAgreementLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the recording agreement…'**
+  String get recordingAgreementLoading;
+
+  /// No description provided for @recordingAgreementLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the recording agreement.'**
+  String get recordingAgreementLoadFailed;
+
+  /// No description provided for @recordingAgreementAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree'**
+  String get recordingAgreementAccept;
+
+  /// No description provided for @recordingAgreementAccepting.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get recordingAgreementAccepting;
 }
 
 class _AppLocalizationsDelegate

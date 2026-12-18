@@ -202,7 +202,10 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               chapters: chapters ?? store.downloadedChapterCount,
               query: query,
             ),
-            if (edition != null) FinePrint(edition.citation),
+            if (edition != null)
+              FinePrint(edition.citation)
+            else if (store.downloadCitation case final citation?)
+              FinePrint(citation),
           ],
         );
       },

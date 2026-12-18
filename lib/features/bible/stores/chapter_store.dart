@@ -7,6 +7,7 @@ import '../../library/offline/offline_library.dart';
 import '../../library/stores/offline_voices_store.dart';
 import '../api/bible_repository.dart';
 import '../models/reading.dart';
+import '../models/recording_agreement.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_store.dart';
@@ -43,6 +44,7 @@ class ChapterStore extends LoadableStore {
   bool _voiceServiceUnavailable = false;
   bool _voicesFromDownload = false;
   TextDirection _textDirection = TextDirection.ltr;
+  String? _downloadCitation;
 
   @override
   Future<void> fetch() async {
@@ -50,6 +52,7 @@ class ChapterStore extends LoadableStore {
     final downloaded = book?.chapter(number);
     _downloadedChapterCount = downloaded == null ? null : book!.chapters.length;
     _textDirection = book?.textDirection ?? _translationDirection();
+    _downloadCitation = book?.citation;
     _voicesFromDownload = false;
     if (downloaded != null) {
       _chapter = downloaded;
@@ -143,6 +146,10 @@ class ChapterStore extends LoadableStore {
 
   bool get voiceUnavailable => _voicesUnavailable || _voiceServiceUnavailable;
 
+  /// The translation's credit line saved with the downloaded copy, for when the catalogue of
+  /// translations cannot load (offline). Null when not read from a download, or saved without one.
+  String? get downloadCitation => _downloadCitation;
+
   /// Which way this chapter's text runs: from the downloaded copy, else from its translation.
   TextDirection get textDirection => _textDirection;
 
@@ -162,6 +169,12 @@ class ChapterStore extends LoadableStore {
     }
     return null;
   }
+
+  /// The agreement a signed-in reader accepts before recording, and whether they have.
+  Future<RecordingAgreement> recordingAgreement() => _repository.fetchRecordingAgreement();
+
+  /// Accepts [version] of the recording agreement, the one the reader was shown.
+  Future<RecordingAgreement> acceptRecordingAgreement(String version) => _repository.acceptRecordingAgreement(version);
 
   /// One verse per book: you can voice a verse here until you have voiced one in this book.
   bool get canRead => _bible.canRead(bookId);
