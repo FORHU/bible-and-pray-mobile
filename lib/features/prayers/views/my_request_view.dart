@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../shared/components/layout.dart';
 import '../../library/components/offline_tab_notice.dart';
 import '../components/my_request_page.dart';
@@ -34,20 +35,25 @@ class MyRequestView extends StatelessWidget {
         // Leaving by swipe or Android back: Prayers shows For me again, as the back button did.
         if (didPop && prayers.openRequestId == requestId) prayers.closeMyRequest();
       },
-      child: StoreGate(
-        stores: [prayers, services.points],
-        alsoListenTo: [services.player],
-        offline: (context, retry) => OfflineTabNotice(onRetry: retry),
-        builder: (context) {
-          final open = prayers.myRequests.any((r) => r.id == requestId);
-          if (!open) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) close(context);
-            });
-            return const SizedBox.shrink();
-          }
-          return TabScreen(children: [MyRequestPage(request: prayers.myRequestById(requestId))]);
-        },
+      // Its own background, like every screen opened over a tab: without it the screen is
+      // see-through and the list shows through it while you swipe it away.
+      child: Material(
+        color: AppColors.bg,
+        child: StoreGate(
+          stores: [prayers, services.points],
+          alsoListenTo: [services.player],
+          offline: (context, retry) => OfflineTabNotice(onRetry: retry),
+          builder: (context) {
+            final open = prayers.myRequests.any((r) => r.id == requestId);
+            if (!open) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) close(context);
+              });
+              return const SizedBox.shrink();
+            }
+            return TabScreen(children: [MyRequestPage(request: prayers.myRequestById(requestId))]);
+          },
+        ),
       ),
     );
   }

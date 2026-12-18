@@ -17,80 +17,81 @@ class ReportQueueView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StoreGate(
-      stores: [services.bible],
-      alsoListenTo: [services.player],
-      builder: (context) {
-        final l10n = AppLocalizations.of(context);
-        final bible = services.bible;
-        if (!bible.isStaff) {
+    return Material(
+      // Its own background, so the screen is not see-through while you swipe it away.
+      color: AppColors.bg,
+      child: StoreGate(
+        stores: [services.bible],
+        alsoListenTo: [services.player],
+        builder: (context) {
+          final l10n = AppLocalizations.of(context);
+          final bible = services.bible;
+          if (!bible.isStaff) {
+            return TabScreen(
+              children: [
+                _BackRow(),
+                Panel(
+                  children: [
+                    Text(l10n.adminModeratorsOnlyTitle, style: AppText.h3),
+                    Text(l10n.adminModeratorsOnlyBody, style: AppText.muted),
+                  ],
+                ),
+              ],
+            );
+          }
           return TabScreen(
             children: [
-              _BackRow(),
-              Panel(
+              Row(
                 children: [
-                  Text(l10n.adminModeratorsOnlyTitle, style: AppText.h3),
-                  Text(l10n.adminModeratorsOnlyBody, style: AppText.muted),
+                  CircleIconButton(
+                    icon: LucideIcons.chevronLeft,
+                    iconSize: 20,
+                    semanticLabel: l10n.adminBackToHomeSemantics,
+                    onPressed: () => _backToHome(context),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.adminReportQueueTitle,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink),
+                    ),
+                  ),
+                  const _AdminTag(),
                 ],
               ),
-            ],
-          );
-        }
-        return TabScreen(
-          children: [
-            Row(
-              children: [
-                CircleIconButton(
-                  icon: LucideIcons.chevronLeft,
-                  iconSize: 20,
-                  semanticLabel: l10n.adminBackToHomeSemantics,
-                  onPressed: () => _backToHome(context),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.adminReportQueueTitle,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink),
+              // Equal heights, so a label that wraps does not make one card taller.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: gapped(
+                    [
+                      Expanded(
+                        child: _Stat(value: bible.openReports, label: l10n.adminStatToReview),
+                      ),
+                      Expanded(
+                        child: _Stat(value: bible.totalReports, label: l10n.adminStatTotalReports),
+                      ),
+                      Expanded(
+                        child: _Stat(value: bible.removedThisWeek, label: l10n.adminStatRemovedThisWeek),
+                      ),
+                    ],
+                    8,
+                    axis: Axis.horizontal,
                   ),
                 ),
-                const _AdminTag(),
-              ],
-            ),
-            // Equal heights, so a label that wraps does not make one card taller.
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: gapped(
-                  [
-                    Expanded(
-                      child: _Stat(value: bible.openReports, label: l10n.adminStatToReview),
-                    ),
-                    Expanded(
-                      child: _Stat(value: bible.totalReports, label: l10n.adminStatTotalReports),
-                    ),
-                    Expanded(
-                      child: _Stat(value: bible.removedThisWeek, label: l10n.adminStatRemovedThisWeek),
-                    ),
-                  ],
-                  8,
-                  axis: Axis.horizontal,
+              ),
+              Text(l10n.adminQueueExplainer, style: AppText.small),
+              if (bible.reportQueue.isEmpty)
+                Panel(children: [Text(l10n.adminQueueEmptyNote, style: AppText.muted)])
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: gapped([for (final item in bible.reportQueue) ReportCard(item: item)], 10),
                 ),
-              ),
-            ),
-            Text(
-              l10n.adminQueueExplainer,
-              style: AppText.small,
-            ),
-            if (bible.reportQueue.isEmpty)
-              Panel(children: [Text(l10n.adminQueueEmptyNote, style: AppText.muted)])
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: gapped([for (final item in bible.reportQueue) ReportCard(item: item)], 10),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -151,7 +152,12 @@ class _BackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: AppLocalizations.of(context).adminBackToHomeSemantics, onPressed: () => _backToHome(context)),
+        CircleIconButton(
+          icon: LucideIcons.chevronLeft,
+          iconSize: 20,
+          semanticLabel: AppLocalizations.of(context).adminBackToHomeSemantics,
+          onPressed: () => _backToHome(context),
+        ),
       ],
     );
   }
