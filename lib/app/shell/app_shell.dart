@@ -52,17 +52,29 @@ class _AppShellState extends State<AppShell> {
     scheduleMicrotask(services.loadAll);
   }
 
+  /// Android back on the first screen of Bible, Prayers, Circles or Points goes to Home, the
+  /// way most tabbed apps behave; only back on Home leaves the app. Screens opened inside a tab
+  /// are popped by their own navigator before this is asked.
+  bool get _backGoesHome =>
+      widget.location != '/home' && AppShell.tabPaths.contains(widget.location);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Stack(
-        children: [
-          Positioned.fill(child: widget.child),
-          const Positioned(left: 12, right: 12, bottom: 12, child: NowPlayingBar()),
-        ],
+    return PopScope<Object?>(
+      canPop: !_backGoesHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _backGoesHome) context.go('/home');
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Stack(
+          children: [
+            Positioned.fill(child: widget.child),
+            const Positioned(left: 12, right: 12, bottom: 12, child: NowPlayingBar()),
+          ],
+        ),
+        bottomNavigationBar: _TabBar(location: widget.location),
       ),
-      bottomNavigationBar: _TabBar(location: widget.location),
     );
   }
 }
