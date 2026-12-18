@@ -2367,6 +2367,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recorderRecordingNote => '녹음 중… 탭하여 정지';
 
   @override
+  String get recorderDiscardTitle => '이 녹음을 삭제할까요?';
+
+  @override
+  String get recorderDiscardBody => '아직 보내지 않았으므로 지금 닫으면 사라집니다.';
+
+  @override
+  String get recorderDiscardButton => '삭제';
+
+  @override
+  String get recorderKeepButton => '유지';
+
+  @override
   String get recorderSimulatedDoneNote =>
       '시뮬레이션 녹음 (아직 마이크 없음). 다시 들어본 다음 업로드하세요.';
 

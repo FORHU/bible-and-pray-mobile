@@ -11,6 +11,7 @@ import '../audio/playback.dart';
 import '../audio/recorder_controller.dart';
 import 'app_button.dart';
 import 'basics.dart';
+import 'recording_guard.dart';
 
 /// Waveform, clock, mic button with a progress ring, and Listen / Record again once done.
 class RecorderPanel extends StatelessWidget {
@@ -63,116 +64,119 @@ class RecorderPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([controller, services.player]),
-      builder: (context, _) {
-        final phase = controller.phase;
-        final playing = services.player.isPlaying(_playbackKey);
-        final paused = services.player.isPaused(_playbackKey);
-        final note = switch (phase) {
-          RecorderPhase.idle => l10n.recorderIdleNote(label, controller.maxSeconds),
-          RecorderPhase.recording => l10n.recorderRecordingNote,
-          RecorderPhase.done =>
-            controller.isSimulated ? l10n.recorderSimulatedDoneNote : l10n.recorderDoneNote,
-        };
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.line),
-          ),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 56,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _LiveWavePainter(controller.levels),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                formatClock(controller.elapsed.inSeconds),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppText.tabular,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _MicButton(controller: controller, label: label),
-              const SizedBox(height: 12),
-              Text(
-                note,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-              if (controller.error case final error?) ...[
-                const SizedBox(height: 8),
-                Text(
-                  error,
-                  key: const Key('recorder-error'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.warmText,
+    return RecordingGuard(
+      controller: controller,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([controller, services.player]),
+        builder: (context, _) {
+          final phase = controller.phase;
+          final playing = services.player.isPlaying(_playbackKey);
+          final paused = services.player.isPaused(_playbackKey);
+          final note = switch (phase) {
+            RecorderPhase.idle => l10n.recorderIdleNote(label, controller.maxSeconds),
+            RecorderPhase.recording => l10n.recorderRecordingNote,
+            RecorderPhase.done =>
+              controller.isSimulated ? l10n.recorderSimulatedDoneNote : l10n.recorderDoneNote,
+          };
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 56,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _LiveWavePainter(controller.levels),
                   ),
                 ),
-              ],
-              if (phase == RecorderPhase.done) ...[
                 const SizedBox(height: 12),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    if (playing)
-                      AppButton(
-                        label: l10n.recorderPauseButton,
-                        icon: Icons.pause_rounded,
-                        variant: AppButtonVariant.white,
-                        small: true,
-                        onPressed: services.player.pause,
-                      )
-                    else if (paused)
-                      AppButton(
-                        label: l10n.recorderResumeButton,
-                        icon: Icons.play_arrow_rounded,
-                        variant: AppButtonVariant.white,
-                        small: true,
-                        onPressed: services.player.resume,
-                      )
-                    else
-                      AppButton(
-                        label: l10n.recorderListenBackButton,
-                        icon: Icons.play_arrow_rounded,
-                        variant: AppButtonVariant.white,
-                        small: true,
-                        onPressed: () => _listenBack(l10n),
-                      ),
-                    if (playing || paused)
-                      AppButton(
-                        label: l10n.recorderStopButton,
-                        icon: Icons.stop_rounded,
-                        variant: AppButtonVariant.white,
-                        small: true,
-                        onPressed: services.player.stop,
-                      ),
-                    AppButton(
-                      label: l10n.recorderRecordAgainButton,
-                      variant: AppButtonVariant.white,
-                      small: true,
-                      onPressed: controller.reset,
-                    ),
-                  ],
+                Text(
+                  formatClock(controller.elapsed.inSeconds),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppText.tabular,
+                  ),
                 ),
+                const SizedBox(height: 12),
+                _MicButton(controller: controller, label: label),
+                const SizedBox(height: 12),
+                Text(
+                  note,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                if (controller.error case final error?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error,
+                    key: const Key('recorder-error'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.warmText,
+                    ),
+                  ),
+                ],
+                if (phase == RecorderPhase.done) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      if (playing)
+                        AppButton(
+                          label: l10n.recorderPauseButton,
+                          icon: Icons.pause_rounded,
+                          variant: AppButtonVariant.white,
+                          small: true,
+                          onPressed: services.player.pause,
+                        )
+                      else if (paused)
+                        AppButton(
+                          label: l10n.recorderResumeButton,
+                          icon: Icons.play_arrow_rounded,
+                          variant: AppButtonVariant.white,
+                          small: true,
+                          onPressed: services.player.resume,
+                        )
+                      else
+                        AppButton(
+                          label: l10n.recorderListenBackButton,
+                          icon: Icons.play_arrow_rounded,
+                          variant: AppButtonVariant.white,
+                          small: true,
+                          onPressed: () => _listenBack(l10n),
+                        ),
+                      if (playing || paused)
+                        AppButton(
+                          label: l10n.recorderStopButton,
+                          icon: Icons.stop_rounded,
+                          variant: AppButtonVariant.white,
+                          small: true,
+                          onPressed: services.player.stop,
+                        ),
+                      AppButton(
+                        label: l10n.recorderRecordAgainButton,
+                        variant: AppButtonVariant.white,
+                        small: true,
+                        onPressed: controller.reset,
+                      ),
+                    ],
+                  ),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 }

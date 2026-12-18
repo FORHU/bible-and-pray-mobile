@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,8 +20,85 @@ Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .88),
-    builder: builder,
+    builder: (context) => SheetDragLock(child: builder(context)),
   );
+}
+
+/// Lets a widget inside an app sheet stop the sheet being dragged closed, the one way of closing
+/// a bottom sheet that skips [PopScope]. While anything holds the lock, a downward drag on the
+/// sheet asks the route to pop instead ([Navigator.maybePop]), so a [PopScope] inside can ask
+/// first. [RecordingGuard] uses it so an unsent recording is never dragged away.
+class SheetDragLock extends StatefulWidget {
+  const SheetDragLock({super.key, required this.child});
+
+  final Widget child;
+
+  /// The lock of the sheet around [context], or null outside an app sheet.
+  static SheetDragLockState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SheetDragLockScope>()?.state;
+
+  @override
+  State<SheetDragLock> createState() => SheetDragLockState();
+}
+
+class SheetDragLockState extends State<SheetDragLock> {
+  final _holders = <Object>{};
+  double _dragged = 0;
+
+  bool get isLocked => _holders.isNotEmpty;
+
+  void hold(Object holder) {
+    if (_holders.add(holder) && _holders.length == 1) _rebuild();
+  }
+
+  void release(Object holder) {
+    if (_holders.remove(holder) && _holders.isEmpty) _rebuild();
+  }
+
+  /// Holders change while the frame is being built (a recorder appearing, or leaving the tree
+  /// once its take is sent), when this ancestor can't be marked dirty, so wait for the frame.
+  void _rebuild() {
+    if (!mounted) return;
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = isLocked;
+    return _SheetDragLockScope(
+      state: this,
+      // Deeper than the sheet's own drag handling, so this wins the drag while locked. A
+      // scrolling body still scrolls: its scroll view sits deeper again.
+      child: GestureDetector(
+        onVerticalDragStart: locked ? (_) => _dragged = 0 : null,
+        onVerticalDragUpdate: locked ? (details) => _dragged += details.delta.dy : null,
+        onVerticalDragEnd: locked
+            ? (details) {
+                if (_dragged > 60 || (details.primaryVelocity ?? 0) > 400) {
+                  Navigator.of(context).maybePop();
+                }
+              }
+            : null,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _SheetDragLockScope extends InheritedWidget {
+  const _SheetDragLockScope({required this.state, required super.child});
+
+  final SheetDragLockState state;
+
+  @override
+  bool updateShouldNotify(_SheetDragLockScope oldWidget) => state != oldWidget.state;
 }
 
 /// A sheet's scrolling content: grab handle, then [children] 18px apart.
@@ -90,7 +168,8 @@ class SheetHeader extends StatelessWidget {
             shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => Navigator.of(context).pop(),
+              // maybePop, so a sheet that guards its content (an unsent recording) can ask first.
+              onTap: () => Navigator.of(context).maybePop(),
               child: const SizedBox(width: 36, height: 36, child: Icon(LucideIcons.x, size: 16, color: AppColors.ink)),
             ),
           ),

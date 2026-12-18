@@ -2361,6 +2361,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recorderRecordingNote => '録音中… タップして停止';
 
   @override
+  String get recorderDiscardTitle => 'この録音を破棄しますか?';
+
+  @override
+  String get recorderDiscardBody => 'まだ送信されていないため、今閉じると失われます。';
+
+  @override
+  String get recorderDiscardButton => '破棄';
+
+  @override
+  String get recorderKeepButton => '残す';
+
+  @override
   String get recorderSimulatedDoneNote =>
       'シミュレーション録音 (マイクはまだありません)。聞き直してからアップロードしてください。';
 

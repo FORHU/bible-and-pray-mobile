@@ -2462,6 +2462,19 @@ class AppLocalizationsTl extends AppLocalizations {
   String get recorderRecordingNote => 'Nag-record… i-tap para ihinto';
 
   @override
+  String get recorderDiscardTitle => 'Itapon ang rekording na ito?';
+
+  @override
+  String get recorderDiscardBody =>
+      'Hindi pa ito naipapadala, kaya mawawala ito kapag isinara mo ngayon.';
+
+  @override
+  String get recorderDiscardButton => 'Itapon';
+
+  @override
+  String get recorderKeepButton => 'Panatilihin';
+
+  @override
   String get recorderSimulatedDoneNote =>
       'Simulated take (walang mikropono pa). Pakinggan ulit, pagkatapos i-upload.';
 
