@@ -709,5 +709,22 @@
   "recordingAgreementLoading": "Nilo-load ang kasunduan sa pag-record…",
   "recordingAgreementLoadFailed": "Hindi ma-load ang kasunduan sa pag-record.",
   "recordingAgreementAccept": "Sang-ayon ako",
-  "recordingAgreementAccepting": "Sine-save…"
+  "recordingAgreementAccepting": "Sine-save…",
+
+  "notificationsTitle": "Mga notification",
+  "notificationsMorningReading": "Pagbasa sa umaga",
+  "notificationsEveningReading": "Pagbasa sa gabi",
+  "notificationsReminderAt": "Paalala sa {time}",
+  "notificationsChangeTime": "Palitan ang oras",
+  "notificationsPrayerUpdates": "Kapag may nanalangin para sa iyong kahilingan",
+  "notificationsPrayerUpdatesNote": "Hindi kailanman ipinapakita ang pamagat o mga salita ng iyong kahilingan.",
+  "notificationsEveningNote": "Hindi ipapadala sa mga araw na nakabasa ka na.",
+  "notificationsBlockedOnPhone": "Naka-off ang mga notification ng app na ito sa settings ng iyong telepono.",
+  "notificationsUnavailable": "Hindi pa makakatanggap ng mga notification ang bersyong ito ng app.",
+  "notificationsLoadFailed": "Hindi ma-load ang iyong mga setting ng notification.",
+  "notificationsRetry": "Subukan ulit",
+  "reminderOfferTitle": "Gusto mo ba ng paalala na magbasa?",
+  "reminderOfferBody": "Maaari ka naming paalalahanan sa 7:00 AM at 8:00 PM. Hindi ipapadala ang sa gabi sa mga araw na nakabasa ka na. Mababago mo ito sa iyong account.",
+  "reminderOfferYes": "Paalalahanan ako",
+  "reminderOfferNo": "Hindi muna"
 }

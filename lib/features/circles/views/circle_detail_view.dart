@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -27,9 +29,13 @@ import 'circles_view.dart' show circleVisibilityLabel;
 /// Members tabs. Replaces the old `CircleDetailSheet` modal with a pushed route (`/circles/:id`),
 /// following the V3 prototype's redesign: the circle's content is too much for a bottom sheet.
 class CircleDetailView extends StatefulWidget {
-  const CircleDetailView({super.key, required this.circleId});
+  const CircleDetailView({super.key, required this.circleId, this.openPrayers = false});
 
   final String circleId;
+
+  /// Opens on Prayers, at For me: where a prayer notification about your own request leads
+  /// (`/circles/:id?tab=prayers`).
+  final bool openPrayers;
 
   @override
   State<CircleDetailView> createState() => _CircleDetailViewState();
@@ -105,6 +111,10 @@ class _CircleDetailViewState extends State<CircleDetailView> {
   @override
   void initState() {
     super.initState();
+    if (widget.openPrayers) {
+      _tab = CircleDetailTab.prayers;
+      _prayerTab = CirclePrayerTab.forMe;
+    }
     _editName.addListener(() => setState(() {}));
     _prayerSearch.addListener(() => setState(() {}));
     _load();
@@ -492,6 +502,8 @@ class _CircleDetailViewState extends State<CircleDetailView> {
         _prayersTotal = _prayersTotal + 1;
       });
       if (!services.isMockMode) _loadPrayerUpdates();
+      // Prayer notifications are on by default: after your request is the moment to ask Android.
+      unawaited(services.notifications.askAfterPrayerRequest());
     } on BadRequest catch (error) {
       // The API validates the title the same way the composer does, so this is the backstop for
       // anything the composer let through; its own text is more specific than ours would be.

@@ -793,7 +793,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineReadOffline => 'Read offline';
 
   @override
-  String get offlineSignInToDownload => 'Sign in with your email account to download voices for offline listening.';
+  String get offlineSignInToDownload =>
+      'Sign in with your email account to download voices for offline listening.';
 
   @override
   String get offlineLibraryLoadFailed => 'Your library could not load.';
@@ -807,7 +808,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineRemoveFromDevice => 'Remove from this device';
 
   @override
-  String get offlineDownloadAgainNote => 'You can download it again any time, free.';
+  String get offlineDownloadAgainNote =>
+      'You can download it again any time, free.';
 
   @override
   String get offlineDownloadOfflineRetry =>
@@ -819,10 +821,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bibleVoicesFromDownloadNote => 'You are offline. These voices play from your download. Recording comes back when you are connected.';
+  String get bibleVoicesFromDownloadNote =>
+      'You are offline. These voices play from your download. Recording comes back when you are connected.';
 
   @override
-  String get offlineStorageFull => 'There is not enough space on this device. Free some space and try again.';
+  String get offlineStorageFull =>
+      'There is not enough space on this device. Free some space and try again.';
 
   @override
   String offlineVoicesNote(String book) {
@@ -830,7 +834,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesNotAvailable => 'The voices of this translation can\'t be downloaded for offline listening yet.';
+  String get offlineVoicesNotAvailable =>
+      'The voices of this translation can\'t be downloaded for offline listening yet.';
 
   @override
   String get offlineVoicesDownload => 'Download voices';
@@ -857,10 +862,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesStoppedToast => 'Download stopped. The voices already saved stay, and the next download picks up from there.';
+  String get offlineVoicesStoppedToast =>
+      'Download stopped. The voices already saved stay, and the next download picks up from there.';
 
   @override
-  String get offlineVoicesNoneYet => 'No voices are ready to download for this book yet.';
+  String get offlineVoicesNoneYet =>
+      'No voices are ready to download for this book yet.';
 
   @override
   String get loadingEllipsis => 'Loading…';
@@ -2203,10 +2210,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pointsSignInForOfflineNote => 'Sign in with your email account to download voices for offline listening.';
+  String get pointsSignInForOfflineNote =>
+      'Sign in with your email account to download voices for offline listening.';
 
   @override
-  String get pointsNoOfflineBooksNote => 'Download a book\'s voices from its page in the Bible tab to listen without internet.';
+  String get pointsNoOfflineBooksNote =>
+      'Download a book\'s voices from its page in the Bible tab to listen without internet.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2553,11 +2562,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingAgreementLoading => 'Loading the recording agreement…';
 
   @override
-  String get recordingAgreementLoadFailed => 'Couldn\'t load the recording agreement.';
+  String get recordingAgreementLoadFailed =>
+      'Couldn\'t load the recording agreement.';
 
   @override
   String get recordingAgreementAccept => 'I agree';
 
   @override
   String get recordingAgreementAccepting => 'Saving…';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsMorningReading => 'Morning reading';
+
+  @override
+  String get notificationsEveningReading => 'Evening reading';
+
+  @override
+  String notificationsReminderAt(String time) {
+    return 'Reminder at $time';
+  }
+
+  @override
+  String get notificationsChangeTime => 'Change time';
+
+  @override
+  String get notificationsPrayerUpdates =>
+      'When someone prays for your request';
+
+  @override
+  String get notificationsPrayerUpdatesNote =>
+      'Never shows your request\'s title or words.';
+
+  @override
+  String get notificationsEveningNote =>
+      'Skipped on days you have already read.';
+
+  @override
+  String get notificationsBlockedOnPhone =>
+      'Notifications are off for this app in your phone\'s settings.';
+
+  @override
+  String get notificationsUnavailable =>
+      'This version of the app can\'t receive notifications yet.';
+
+  @override
+  String get notificationsLoadFailed =>
+      'Your notification settings could not load.';
+
+  @override
+  String get notificationsRetry => 'Try again';
+
+  @override
+  String get reminderOfferTitle => 'Want a reminder to read?';
+
+  @override
+  String get reminderOfferBody =>
+      'We can remind you at 7:00 AM and 8:00 PM. The evening one is skipped on days you have already read. You can change this in your account.';
+
+  @override
+  String get reminderOfferYes => 'Remind me';
+
+  @override
+  String get reminderOfferNo => 'Not now';
 }

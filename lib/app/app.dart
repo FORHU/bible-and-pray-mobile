@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/notifications/models/notification_target.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../shared/components/toast.dart';
 import '../shared/locale/app_locale.dart';
@@ -20,6 +21,31 @@ class BibleNPrayerApp extends StatefulWidget {
 
 class _BibleNPrayerAppState extends State<BibleNPrayerApp> {
   late final GoRouter _router = buildRouter(services.session);
+
+  @override
+  void initState() {
+    super.initState();
+    services.notifications.attachOpener(_openNotification);
+  }
+
+  /// A tapped notification. Opened on the next turn of the event loop, so a sign-in that just
+  /// finished has settled the router on Home first.
+  void _openNotification(Map<String, String> data) {
+    final target = notificationTarget(data);
+    if (target == null) return;
+    Future<void>.delayed(Duration.zero, () {
+      if (!mounted) return;
+      switch (target) {
+        case ReadingTarget():
+          _router.go(target.location);
+        case PrayerTarget(:final requestId):
+          services.prayers.openFromNotification(requestId);
+          _router.go('/prayers');
+        case CirclePrayerTarget():
+          _router.go(target.location);
+      }
+    });
+  }
 
   @override
   void dispose() {
