@@ -15,7 +15,6 @@ import '../../../shared/components/top_bar.dart';
 import '../../../shared/components/sheet.dart';
 import '../../library/components/offline_tab_notice.dart';
 import '../components/history_section.dart';
-import '../components/my_request_page.dart';
 import '../components/my_requests_section.dart';
 import '../components/request_card.dart';
 import '../sheets/new_request_sheet.dart';
@@ -71,11 +70,6 @@ class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
         final l10n = AppLocalizations.of(context);
         final prayers = services.prayers;
         final tab = prayers.tab;
-        if (prayers.openRequestId case final id?) {
-          return TabScreen(
-            children: [MyRequestPage(request: prayers.myRequestById(id))],
-          );
-        }
         final (kicker, title) = switch (tab) {
           PrayerTab.wall => (
             l10n.wallOpenRequestsKicker(prayers.openCount),

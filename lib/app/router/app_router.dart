@@ -11,6 +11,7 @@ import '../../features/circles/views/circle_detail_view.dart';
 import '../../features/circles/views/circles_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/points/views/points_view.dart';
+import '../../features/prayers/views/my_request_view.dart';
 import '../../features/prayers/views/prayers_view.dart';
 import '../shell/app_shell.dart';
 import '../views/loading_view.dart';
@@ -73,6 +74,16 @@ GoRouter buildRouter(SessionStore session) {
           GoRoute(
             path: '/prayers',
             pageBuilder: (context, state) => const NoTransitionPage(child: PrayersView()),
+            routes: [
+              // One of your requests, over For me so swiping back returns there.
+              GoRoute(
+                path: 'request/:id',
+                builder: (context, state) => MyRequestView(
+                  key: ValueKey(state.pathParameters['id']),
+                  requestId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/circles',

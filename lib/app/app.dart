@@ -40,7 +40,8 @@ class _BibleNPrayerAppState extends State<BibleNPrayerApp> {
           _router.go(target.location);
         case PrayerTarget(:final requestId):
           services.prayers.openFromNotification(requestId);
-          _router.go('/prayers');
+          // Over For me, so back returns there. A request that is no longer open shows For me.
+          _router.go(services.prayers.openRequestId == requestId ? '/prayers/request/$requestId' : '/prayers');
         case CirclePrayerTarget():
           _router.go(target.location);
       }

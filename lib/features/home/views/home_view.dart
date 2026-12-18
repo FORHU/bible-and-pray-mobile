@@ -119,7 +119,7 @@ class _FeedEntries {
               occurredAt: _newestVoiceAt(mine) ?? now,
               onOpen: () {
                 services.prayers.openMyRequest(mine.id);
-                context.go('/prayers');
+                context.push('/prayers/request/${mine.id}');
               },
             ),
           ),
