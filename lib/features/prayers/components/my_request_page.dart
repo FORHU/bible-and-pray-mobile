@@ -13,6 +13,7 @@ import '../models/prayer_request.dart';
 import '../sheets/cancel_request_sheet.dart';
 import '../sheets/love_gift_sheet.dart';
 import 'my_requests_section.dart';
+import '../views/my_request_view.dart';
 import 'prayer_voice_row.dart';
 import 'request_body.dart';
 
@@ -60,7 +61,7 @@ class _MyRequestPageState extends State<MyRequestPage> {
               icon: LucideIcons.chevronLeft,
               iconSize: 20,
               semanticLabel: l10n.myRequestBackSemantics,
-              onPressed: prayers.closeMyRequest,
+              onPressed: () => MyRequestView.close(context),
             ),
             const SizedBox(width: 10),
             Expanded(
