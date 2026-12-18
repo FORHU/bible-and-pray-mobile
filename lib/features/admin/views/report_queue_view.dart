@@ -44,7 +44,7 @@ class ReportQueueView extends StatelessWidget {
                   icon: LucideIcons.chevronLeft,
                   iconSize: 20,
                   semanticLabel: l10n.adminBackToHomeSemantics,
-                  onPressed: () => context.go('/home'),
+                  onPressed: () => _backToHome(context),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -151,8 +151,18 @@ class _BackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: AppLocalizations.of(context).adminBackToHomeSemantics, onPressed: () => context.go('/home')),
+        CircleIconButton(icon: LucideIcons.chevronLeft, iconSize: 20, semanticLabel: AppLocalizations.of(context).adminBackToHomeSemantics, onPressed: () => _backToHome(context)),
       ],
     );
+  }
+}
+
+/// Back to Home: the page the queue was pushed over, or Home itself when the queue was opened
+/// straight from its address (a link, or the web's address bar) with nothing under it.
+void _backToHome(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/home');
   }
 }
