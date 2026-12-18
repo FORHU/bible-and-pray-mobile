@@ -72,6 +72,8 @@ class MockLibraryRepository implements LibraryRepository {
       textDirection: edition.textDirection,
       chapters: chapters,
       downloadedAt: DateTime.now(),
+      translationName: edition.name,
+      attribution: edition.attribution,
     );
   }
 
@@ -101,7 +103,17 @@ class MockLibraryRepository implements LibraryRepository {
             }(),
       ];
       final revision = sha256Hex(utf8.encode(files.map((f) => f.id).join(','))).substring(0, 32);
-      return VoiceManifest(version: version, bookId: bookId, bookName: bookId, revision: revision, etag: '"$revision"', files: files);
+      final edition = MockBibleData.editions.where((e) => e.id == version).firstOrNull;
+      return VoiceManifest(
+        version: version,
+        bookId: bookId,
+        bookName: bookId,
+        revision: revision,
+        etag: '"$revision"',
+        files: files,
+        translationName: edition?.name,
+        attribution: edition?.attribution,
+      );
     });
     return manifest.etag == etag ? null : manifest;
   }

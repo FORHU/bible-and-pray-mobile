@@ -701,5 +701,9 @@
   "pointsActivityBoughtTitle": "Compraste {points} puntos",
   "pointsActivityDemoPurchaseSubtitle": "Compra de prueba, sin cargo",
   "pointsActivityLoveGiftSentTitle": "Regalo de amor enviado",
-  "pointsActivitySplitEvenlySubtitle": "Repartido en partes iguales entre {recipients} personas que oraron"
+  "pointsActivitySplitEvenlySubtitle": "Repartido en partes iguales entre {recipients} personas que oraron",
+  "recordingAgreementLoading": "Cargando el acuerdo de grabación…",
+  "recordingAgreementLoadFailed": "No se pudo cargar el acuerdo de grabación.",
+  "recordingAgreementAccept": "Acepto",
+  "recordingAgreementAccepting": "Guardando…"
 }

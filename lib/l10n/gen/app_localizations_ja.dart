@@ -2425,4 +2425,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nowPlayingStopSemantics => '停止';
+
+  @override
+  String get recordingAgreementLoading => '録音の同意書を読み込んでいます…';
+
+  @override
+  String get recordingAgreementLoadFailed => '録音の同意書を読み込めませんでした。';
+
+  @override
+  String get recordingAgreementAccept => '同意します';
+
+  @override
+  String get recordingAgreementAccepting => '保存中…';
 }

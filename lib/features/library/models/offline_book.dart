@@ -12,6 +12,8 @@ class OfflineBook {
     required this.chapters,
     required this.downloadedAt,
     this.textDirection = TextDirection.ltr,
+    this.translationName,
+    this.attribution,
   });
 
   /// The API's download (`format: biblenprayer.book.v1`).
@@ -31,6 +33,8 @@ class OfflineBook {
       },
       downloadedAt: at ?? DateTime.now(),
       textDirection: translation['textDirection'] == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
+      translationName: translation['name'] as String?,
+      attribution: translation['attribution'] as String?,
     );
   }
 
@@ -48,6 +52,14 @@ class OfflineBook {
   /// Which way the text runs (from the translation); left to right for books saved before the API said.
   final TextDirection textDirection;
 
+  /// The translation's full name and its credit line, as the API sent them with the download.
+  /// Missing on books saved before the app kept them.
+  final String? translationName;
+  final String? attribution;
+
+  /// The credit line to show with the saved text, or null when the download did not carry one.
+  String? get citation => creditLine(translationName, attribution);
+
   OfflineBookInfo get info => OfflineBookInfo(version: version, bookId: bookId, bookName: bookName, translation: translation, chapterCount: chapters.length, downloadedAt: downloadedAt);
 
   Chapter? chapter(int number) {
@@ -63,7 +75,13 @@ class OfflineBook {
 
   Map<String, dynamic> toJson() => {
     'format': 'biblenprayer.book.v1',
-    'translation': {'id': version, 'abbreviation': translation, 'textDirection': textDirection.name},
+    'translation': {
+      'id': version,
+      'abbreviation': translation,
+      'textDirection': textDirection.name,
+      if (translationName != null) 'name': translationName,
+      if (attribution != null) 'attribution': attribution,
+    },
     'book': {'id': bookId, 'name': bookName},
     'chapters': [
       for (final MapEntry(key: chapter, value: verses) in chapters.entries)
@@ -74,6 +92,15 @@ class OfflineBook {
     ],
     'downloadedAt': downloadedAt.toIso8601String(),
   };
+}
+
+/// A translation's credit line, shown with its text and its downloaded voices: the attribution
+/// as is when it already names the translation, else the name first (as `Edition.citation` does).
+/// Null when there is no attribution.
+String? creditLine(String? name, String? attribution) {
+  if (attribution == null || attribution.trim().isEmpty) return null;
+  if (name == null || name.isEmpty || attribution.startsWith(name)) return attribution;
+  return '$name. $attribution';
 }
 
 /// What the library lists without loading every verse.

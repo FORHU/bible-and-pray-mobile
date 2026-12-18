@@ -2553,4 +2553,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nowPlayingStopSemantics => 'Detener';
+
+  @override
+  String get recordingAgreementLoading => 'Cargando el acuerdo de grabación…';
+
+  @override
+  String get recordingAgreementLoadFailed => 'No se pudo cargar el acuerdo de grabación.';
+
+  @override
+  String get recordingAgreementAccept => 'Acepto';
+
+  @override
+  String get recordingAgreementAccepting => 'Guardando…';
 }

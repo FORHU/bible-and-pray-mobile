@@ -142,4 +142,65 @@ void main() {
     expect(find.text('Uploaded'), findsOneWidget);
     expect(store.readingOf(12)!.isMine, isTrue);
   });
+
+  group('recording agreement', () {
+    testWidgets('a signed-in reader agrees before the recorder shows', (tester) async {
+      services.session.signInAsExample();
+      repository.agreedToRecording = false;
+
+      await openSheet(tester);
+
+      expect(find.byKey(const Key('recording-agreement')), findsOneWidget);
+      expect(find.text('Before you record'), findsOneWidget);
+      expect(find.byType(RecorderPanel), findsNothing);
+      expect(find.byKey(const Key('upload-verse')), findsNothing);
+
+      await tapKey(tester, 'accept-recording-agreement');
+
+      expect(repository.agreedToRecording, isTrue);
+      expect(find.byKey(const Key('recording-agreement')), findsNothing);
+      expect(find.byType(RecorderPanel), findsOneWidget);
+
+      await recordFor(tester, const Duration(seconds: 4));
+      await tapKey(tester, 'upload-verse');
+
+      expect(find.text('Uploaded'), findsOneWidget);
+    });
+
+    testWidgets('a reader who already agreed goes straight to the recorder', (tester) async {
+      services.session.signInAsExample();
+
+      await openSheet(tester);
+
+      expect(find.byKey(const Key('recording-agreement')), findsNothing);
+      expect(find.byType(RecorderPanel), findsOneWidget);
+    });
+
+    testWidgets('new wording while it is open is shown again to be agreed', (tester) async {
+      services.session.signInAsExample();
+      repository.agreedToRecording = false;
+      await openSheet(tester);
+
+      repository.recordingAgreementVersion = 'example-2';
+      await tapKey(tester, 'accept-recording-agreement');
+
+      expect(repository.agreedToRecording, isFalse);
+      expect(find.text('The recording agreement has changed. Read the new one and agree again.'), findsOneWidget);
+      expect(find.byType(RecorderPanel), findsNothing);
+
+      await tapKey(tester, 'accept-recording-agreement');
+
+      expect(repository.agreedToRecording, isTrue);
+      expect(find.byType(RecorderPanel), findsOneWidget);
+    });
+
+    testWidgets('signed out, the recorder shows as before', (tester) async {
+      repository.agreedToRecording = false;
+
+      await openSheet(tester);
+
+      expect(find.byKey(const Key('recording-agreement')), findsNothing);
+      expect(find.byType(RecorderPanel), findsOneWidget);
+    });
+  });
 }

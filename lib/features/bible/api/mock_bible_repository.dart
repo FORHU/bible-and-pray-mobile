@@ -6,6 +6,7 @@ import '../models/edition.dart';
 import '../models/progress.dart';
 import '../models/reading.dart';
 import '../models/recent_reading.dart';
+import '../models/recording_agreement.dart';
 import '../models/report.dart';
 import '../models/verse.dart';
 import 'bible_repository.dart';
@@ -57,6 +58,23 @@ class MockBibleRepository implements BibleRepository {
   }
 
   final Duration latency;
+
+  /// Whether the example reader has accepted the recording agreement. Accepted by default, so the
+  /// example app records straight away; tests set it to false to walk through the agreement.
+  bool agreedToRecording = true;
+
+  /// The agreement's version in the example data. Tests change it to act out new wording.
+  String recordingAgreementVersion = 'example-1';
+
+  RecordingAgreement get _agreement => RecordingAgreement(
+    version: recordingAgreementVersion,
+    title: 'Before you record',
+    body: const [
+      'You agree to share your recording of this verse with other readers of Bible and Pray.',
+      "Your recording can be saved on readers' phones to listen offline.",
+    ],
+    accepted: agreedToRecording,
+  );
 
   static const _me = 'me';
   static const flagAt = 6;
@@ -168,6 +186,18 @@ class MockBibleRepository implements BibleRepository {
             (bookId == null || v.bookId == bookId),
       )
       .length;
+
+  @override
+  Future<RecordingAgreement> fetchRecordingAgreement() => _respond(() => _agreement);
+
+  @override
+  Future<RecordingAgreement> acceptRecordingAgreement(String version) => _respond(() {
+    if (version != recordingAgreementVersion) {
+      throw const Conflict('The recording agreement has changed. Read the new one and agree again.', 'agreement_outdated');
+    }
+    agreedToRecording = true;
+    return _agreement;
+  });
 
   @override
   Future<List<Edition>> fetchEditions() => _respond(

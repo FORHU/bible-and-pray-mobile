@@ -2431,4 +2431,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nowPlayingStopSemantics => '정지';
+
+  @override
+  String get recordingAgreementLoading => '녹음 동의서를 불러오는 중…';
+
+  @override
+  String get recordingAgreementLoadFailed => '녹음 동의서를 불러오지 못했습니다.';
+
+  @override
+  String get recordingAgreementAccept => '동의합니다';
+
+  @override
+  String get recordingAgreementAccepting => '저장 중…';
 }
