@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -51,6 +53,20 @@ abstract final class AppText {
 }
 
 abstract final class AppTheme {
+  /// How an inner screen opens, and how swiping back closes it.
+  ///
+  /// Android: predictive back. The screen follows a back swipe from either edge and shows the page
+  /// under it (Android 14+, with `enableOnBackInvokedCallback` in the manifest); older Android
+  /// fades. iOS: the native swipe from the left edge. On the web the browser's own back (and
+  /// Safari's edge swipe) already goes back, so Flutter's swipe stays off there to avoid going back
+  /// twice.
+  static const pageTransitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: kIsWeb ? FadeForwardsPageTransitionsBuilder() : PredictiveBackPageTransitionsBuilder(),
+      TargetPlatform.iOS: kIsWeb ? FadeForwardsPageTransitionsBuilder() : CupertinoPageTransitionsBuilder(),
+    },
+  );
+
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.espresso,
@@ -67,6 +83,7 @@ abstract final class AppTheme {
       textTheme: const TextTheme(bodyMedium: AppText.body, bodyLarge: AppText.body),
       textSelectionTheme: const TextSelectionThemeData(cursorColor: AppColors.espresso),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.espresso),
+      pageTransitionsTheme: pageTransitions,
     );
   }
 }
