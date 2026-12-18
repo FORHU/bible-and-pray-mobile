@@ -752,7 +752,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get offlineReadOffline => 'オフラインで読む';
 
   @override
-  String get offlineSignInToDownload => 'オフラインで聴くための音声をダウンロードするには、メールアカウントでサインインしてください。';
+  String get offlineSignInToDownload =>
+      'オフラインで聴くための音声をダウンロードするには、メールアカウントでサインインしてください。';
 
   @override
   String get offlineLibraryLoadFailed => 'ライブラリを読み込めませんでした。';
@@ -777,7 +778,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get bibleVoicesFromDownloadNote => 'オフラインです。これらの音声はダウンロードから再生されます。録音は接続すると再び使えます。';
+  String get bibleVoicesFromDownloadNote =>
+      'オフラインです。これらの音声はダウンロードから再生されます。録音は接続すると再び使えます。';
 
   @override
   String get offlineStorageFull => 'この端末の空き容量が足りません。空き容量を増やしてからもう一度お試しください。';
@@ -815,7 +817,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesStoppedToast => 'ダウンロードを停止しました。保存済みの音声は残り、次回のダウンロードはその続きから始まります。';
+  String get offlineVoicesStoppedToast =>
+      'ダウンロードを停止しました。保存済みの音声は残り、次回のダウンロードはその続きから始まります。';
 
   @override
   String get offlineVoicesNoneYet => 'この書にはまだダウンロードできる音声がありません。';
@@ -2104,10 +2107,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get pointsSignInForOfflineNote => 'オフラインで聴くための音声をダウンロードするには、メールアカウントでサインインしてください。';
+  String get pointsSignInForOfflineNote =>
+      'オフラインで聴くための音声をダウンロードするには、メールアカウントでサインインしてください。';
 
   @override
-  String get pointsNoOfflineBooksNote => '聖書タブの書籍ページから音声をダウンロードすると、インターネットなしで聴けます。';
+  String get pointsNoOfflineBooksNote =>
+      '聖書タブの書籍ページから音声をダウンロードすると、インターネットなしで聴けます。';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2449,4 +2454,55 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get recordingAgreementAccepting => '保存中…';
+
+  @override
+  String get notificationsTitle => '通知';
+
+  @override
+  String get notificationsMorningReading => '朝の聖書通読';
+
+  @override
+  String get notificationsEveningReading => '夜の聖書通読';
+
+  @override
+  String notificationsReminderAt(String time) {
+    return '$timeにお知らせ';
+  }
+
+  @override
+  String get notificationsChangeTime => '時刻を変更';
+
+  @override
+  String get notificationsPrayerUpdates => '誰かがあなたのリクエストのために祈ったとき';
+
+  @override
+  String get notificationsPrayerUpdatesNote => 'リクエストのタイトルや内容は表示されません。';
+
+  @override
+  String get notificationsEveningNote => 'その日にすでに読んでいれば送られません。';
+
+  @override
+  String get notificationsBlockedOnPhone => '端末の設定で、このアプリの通知がオフになっています。';
+
+  @override
+  String get notificationsUnavailable => 'このバージョンのアプリはまだ通知を受け取れません。';
+
+  @override
+  String get notificationsLoadFailed => '通知の設定を読み込めませんでした。';
+
+  @override
+  String get notificationsRetry => '再試行';
+
+  @override
+  String get reminderOfferTitle => '聖書を読むリマインダーを受け取りますか？';
+
+  @override
+  String get reminderOfferBody =>
+      '午前7時と午後8時にお知らせします。夜のお知らせは、その日にすでに読んでいれば送られません。アカウントからいつでも変更できます。';
+
+  @override
+  String get reminderOfferYes => '受け取る';
+
+  @override
+  String get reminderOfferNo => '今はしない';
 }

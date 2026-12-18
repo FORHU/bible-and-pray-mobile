@@ -1343,13 +1343,13 @@ abstract class AppLocalizations {
   /// No description provided for @offlineVoicesNote.
   ///
   /// In en, this message translates to:
-  /// **'Download the readers' voices of {book}, free, to listen without internet. The book's text comes with them.'**
+  /// **'Download the readers\' voices of {book}, free, to listen without internet. The book\'s text comes with them.'**
   String offlineVoicesNote(String book);
 
   /// No description provided for @offlineVoicesNotAvailable.
   ///
   /// In en, this message translates to:
-  /// **'The voices of this translation can't be downloaded for offline listening yet.'**
+  /// **'The voices of this translation can\'t be downloaded for offline listening yet.'**
   String get offlineVoicesNotAvailable;
 
   /// No description provided for @offlineVoicesDownload.
@@ -3629,7 +3629,7 @@ abstract class AppLocalizations {
   /// No description provided for @pointsNoOfflineBooksNote.
   ///
   /// In en, this message translates to:
-  /// **'Download a book's voices from its page in the Bible tab to listen without internet.'**
+  /// **'Download a book\'s voices from its page in the Bible tab to listen without internet.'**
   String get pointsNoOfflineBooksNote;
 
   /// No description provided for @pointsBookDetailLabel.
@@ -4231,6 +4231,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving…'**
   String get recordingAgreementAccepting;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsMorningReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning reading'**
+  String get notificationsMorningReading;
+
+  /// No description provided for @notificationsEveningReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening reading'**
+  String get notificationsEveningReading;
+
+  /// No description provided for @notificationsReminderAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder at {time}'**
+  String notificationsReminderAt(String time);
+
+  /// No description provided for @notificationsChangeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change time'**
+  String get notificationsChangeTime;
+
+  /// No description provided for @notificationsPrayerUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'When someone prays for your request'**
+  String get notificationsPrayerUpdates;
+
+  /// No description provided for @notificationsPrayerUpdatesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Never shows your request\'s title or words.'**
+  String get notificationsPrayerUpdatesNote;
+
+  /// No description provided for @notificationsEveningNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped on days you have already read.'**
+  String get notificationsEveningNote;
+
+  /// No description provided for @notificationsBlockedOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for this app in your phone\'s settings.'**
+  String get notificationsBlockedOnPhone;
+
+  /// No description provided for @notificationsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of the app can\'t receive notifications yet.'**
+  String get notificationsUnavailable;
+
+  /// No description provided for @notificationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your notification settings could not load.'**
+  String get notificationsLoadFailed;
+
+  /// No description provided for @notificationsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get notificationsRetry;
+
+  /// No description provided for @reminderOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Want a reminder to read?'**
+  String get reminderOfferTitle;
+
+  /// No description provided for @reminderOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We can remind you at 7:00 AM and 8:00 PM. The evening one is skipped on days you have already read. You can change this in your account.'**
+  String get reminderOfferBody;
+
+  /// No description provided for @reminderOfferYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get reminderOfferYes;
+
+  /// No description provided for @reminderOfferNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get reminderOfferNo;
 }
 
 class _AppLocalizationsDelegate

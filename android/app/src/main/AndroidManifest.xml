@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Recording a verse's voice-over. Asked for the first time the reader taps the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Reading reminders and prayer notifications (Android 13+). Asked only when you turn one
+         on, or after your first prayer request; never at launch. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
@@ -36,6 +39,14 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Push notifications that arrive while the app is closed: their small icon and, when the
+             server names none, their channel. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="prayer_updates" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

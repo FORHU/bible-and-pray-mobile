@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/api/api_exception.dart';
@@ -90,6 +92,8 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
         place: user.place,
       );
       if (mounted) setState(() => _posted = true);
+      // Prayer notifications are on by default: after your request is the moment to ask Android.
+      unawaited(services.notifications.askAfterPrayerRequest());
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = switch (error) {

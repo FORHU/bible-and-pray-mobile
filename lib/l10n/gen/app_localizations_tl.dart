@@ -779,7 +779,8 @@ class AppLocalizationsTl extends AppLocalizations {
   String get offlineReadOffline => 'Basahin offline';
 
   @override
-  String get offlineSignInToDownload => 'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
+  String get offlineSignInToDownload =>
+      'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
 
   @override
   String get offlineLibraryLoadFailed => 'Hindi ma-load ang iyong library.';
@@ -793,7 +794,8 @@ class AppLocalizationsTl extends AppLocalizations {
   String get offlineRemoveFromDevice => 'Alisin sa device na ito';
 
   @override
-  String get offlineDownloadAgainNote => 'Puwede mo itong i-download ulit anumang oras, libre.';
+  String get offlineDownloadAgainNote =>
+      'Puwede mo itong i-download ulit anumang oras, libre.';
 
   @override
   String get offlineDownloadOfflineRetry =>
@@ -805,10 +807,12 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get bibleVoicesFromDownloadNote => 'Offline ka. Ang mga boses na ito ay tumutugtog mula sa iyong download. Babalik ang pagre-record kapag nakakonekta ka.';
+  String get bibleVoicesFromDownloadNote =>
+      'Offline ka. Ang mga boses na ito ay tumutugtog mula sa iyong download. Babalik ang pagre-record kapag nakakonekta ka.';
 
   @override
-  String get offlineStorageFull => 'Kulang ang espasyo sa device na ito. Magbakante ng espasyo at subukan ulit.';
+  String get offlineStorageFull =>
+      'Kulang ang espasyo sa device na ito. Magbakante ng espasyo at subukan ulit.';
 
   @override
   String offlineVoicesNote(String book) {
@@ -816,7 +820,8 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesNotAvailable => 'Hindi pa puwedeng i-download ang mga boses ng saling ito para pakinggan offline.';
+  String get offlineVoicesNotAvailable =>
+      'Hindi pa puwedeng i-download ang mga boses ng saling ito para pakinggan offline.';
 
   @override
   String get offlineVoicesDownload => 'I-download ang mga boses';
@@ -843,10 +848,12 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesStoppedToast => 'Huminto ang download. Mananatili ang mga boses na na-save na, at doon magpapatuloy ang susunod na download.';
+  String get offlineVoicesStoppedToast =>
+      'Huminto ang download. Mananatili ang mga boses na na-save na, at doon magpapatuloy ang susunod na download.';
 
   @override
-  String get offlineVoicesNoneYet => 'Wala pang boses na handang i-download para sa aklat na ito.';
+  String get offlineVoicesNoneYet =>
+      'Wala pang boses na handang i-download para sa aklat na ito.';
 
   @override
   String get loadingEllipsis => 'Nilo-load…';
@@ -2192,10 +2199,12 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get pointsSignInForOfflineNote => 'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
+  String get pointsSignInForOfflineNote =>
+      'Mag-sign in gamit ang email account mo para mag-download ng mga boses at pakinggan ito offline.';
 
   @override
-  String get pointsNoOfflineBooksNote => 'I-download ang mga boses ng isang aklat mula sa page nito sa Bible tab para makinig kahit walang internet.';
+  String get pointsNoOfflineBooksNote =>
+      'I-download ang mga boses ng isang aklat mula sa page nito sa Bible tab para makinig kahit walang internet.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2544,14 +2553,73 @@ class AppLocalizationsTl extends AppLocalizations {
   String get nowPlayingStopSemantics => 'Ihinto';
 
   @override
-  String get recordingAgreementLoading => 'Nilo-load ang kasunduan sa pag-record…';
+  String get recordingAgreementLoading =>
+      'Nilo-load ang kasunduan sa pag-record…';
 
   @override
-  String get recordingAgreementLoadFailed => 'Hindi ma-load ang kasunduan sa pag-record.';
+  String get recordingAgreementLoadFailed =>
+      'Hindi ma-load ang kasunduan sa pag-record.';
 
   @override
   String get recordingAgreementAccept => 'Sang-ayon ako';
 
   @override
   String get recordingAgreementAccepting => 'Sine-save…';
+
+  @override
+  String get notificationsTitle => 'Mga notification';
+
+  @override
+  String get notificationsMorningReading => 'Pagbasa sa umaga';
+
+  @override
+  String get notificationsEveningReading => 'Pagbasa sa gabi';
+
+  @override
+  String notificationsReminderAt(String time) {
+    return 'Paalala sa $time';
+  }
+
+  @override
+  String get notificationsChangeTime => 'Palitan ang oras';
+
+  @override
+  String get notificationsPrayerUpdates =>
+      'Kapag may nanalangin para sa iyong kahilingan';
+
+  @override
+  String get notificationsPrayerUpdatesNote =>
+      'Hindi kailanman ipinapakita ang pamagat o mga salita ng iyong kahilingan.';
+
+  @override
+  String get notificationsEveningNote =>
+      'Hindi ipapadala sa mga araw na nakabasa ka na.';
+
+  @override
+  String get notificationsBlockedOnPhone =>
+      'Naka-off ang mga notification ng app na ito sa settings ng iyong telepono.';
+
+  @override
+  String get notificationsUnavailable =>
+      'Hindi pa makakatanggap ng mga notification ang bersyong ito ng app.';
+
+  @override
+  String get notificationsLoadFailed =>
+      'Hindi ma-load ang iyong mga setting ng notification.';
+
+  @override
+  String get notificationsRetry => 'Subukan ulit';
+
+  @override
+  String get reminderOfferTitle => 'Gusto mo ba ng paalala na magbasa?';
+
+  @override
+  String get reminderOfferBody =>
+      'Maaari ka naming paalalahanan sa 7:00 AM at 8:00 PM. Hindi ipapadala ang sa gabi sa mga araw na nakabasa ka na. Mababago mo ito sa iyong account.';
+
+  @override
+  String get reminderOfferYes => 'Paalalahanan ako';
+
+  @override
+  String get reminderOfferNo => 'Hindi muna';
 }

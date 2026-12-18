@@ -5,6 +5,18 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services") apply false
+}
+
+// Builds with OFFLINE_SANDBOX=true get their own app id (see the debug build type below).
+val dartDefines = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
+val offlineSandbox = Base64.getEncoder().encodeToString("OFFLINE_SANDBOX=true".toByteArray()) in dartDefines
+
+// Push notifications need the Firebase project's google-services.json in this folder. Without
+// it the app builds and runs as before, with notifications off. The offline test build has
+// another app id that the Firebase project doesn't list, so it skips push too.
+if (file("google-services.json").exists() && !offlineSandbox) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -15,6 +27,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications (push notifications shown while the app is open) needs it.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -54,9 +68,7 @@ android {
 
     buildTypes {
         debug {
-            val defines = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
-            val sandboxFlag = Base64.getEncoder().encodeToString("OFFLINE_SANDBOX=true".toByteArray())
-            if (sandboxFlag in defines) {
+            if (offlineSandbox) {
                 applicationIdSuffix = ".offlinetest"
                 manifestPlaceholders["appLabel"] = "Bible Offline Test"
             }
@@ -75,4 +87,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
