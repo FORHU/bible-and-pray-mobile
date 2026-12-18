@@ -55,14 +55,16 @@ abstract final class AppText {
 abstract final class AppTheme {
   /// How an inner screen opens, and how swiping back closes it.
   ///
-  /// Android: predictive back. The screen follows a back swipe from either edge and shows the page
-  /// under it (Android 14+, with `enableOnBackInvokedCallback` in the manifest); older Android
-  /// fades. iOS: the native swipe from the left edge. On the web the browser's own back (and
+  /// Android with gesture navigation: predictive back. The screen follows a back swipe from either
+  /// edge and shows the page under it (Android 14+, with `enableOnBackInvokedCallback` in the
+  /// manifest); older Android fades. Android with the 3 navigation buttons has no back swipe of
+  /// its own, so the app draws the iPhone's swipe from the left edge there
+  /// ([AndroidSwipeBackPageTransitionsBuilder]). iOS: the native swipe from the left edge. On the web the browser's own back (and
   /// Safari's edge swipe) already goes back, so Flutter's swipe stays off there to avoid going back
   /// twice.
   static const pageTransitions = PageTransitionsTheme(
     builders: {
-      TargetPlatform.android: kIsWeb ? FadeForwardsPageTransitionsBuilder() : PredictiveBackPageTransitionsBuilder(),
+      TargetPlatform.android: kIsWeb ? FadeForwardsPageTransitionsBuilder() : AndroidSwipeBackPageTransitionsBuilder(),
       TargetPlatform.iOS: kIsWeb ? FadeForwardsPageTransitionsBuilder() : CupertinoPageTransitionsBuilder(),
     },
   );
@@ -85,5 +87,41 @@ abstract final class AppTheme {
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.espresso),
       pageTransitionsTheme: pageTransitions,
     );
+  }
+}
+
+/// Page transitions for Android that always let people swipe back.
+///
+/// With gesture navigation, Android owns the screen's edges: its back gesture shows a preview of
+/// the page underneath ([PredictiveBackPageTransitionsBuilder]). With the 3 navigation buttons,
+/// Android has no back swipe at all, so the app draws the iPhone's swipe from the left edge
+/// instead ([CupertinoPageTransitionsBuilder]). The phone reports gesture navigation as a left
+/// system gesture inset.
+class AndroidSwipeBackPageTransitionsBuilder extends PageTransitionsBuilder {
+  const AndroidSwipeBackPageTransitionsBuilder();
+
+  static const _systemGesture = PredictiveBackPageTransitionsBuilder();
+  static const _edgeSwipe = CupertinoPageTransitionsBuilder();
+
+  /// Whether the phone has its own back gesture on the left edge.
+  static bool hasSystemBackGesture(BuildContext context) =>
+      (MediaQuery.maybeSystemGestureInsetsOf(context)?.left ?? 0) > 0;
+
+  @override
+  Duration get transitionDuration => _systemGesture.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => _systemGesture.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final builder = hasSystemBackGesture(context) ? _systemGesture : _edgeSwipe;
+    return builder.buildTransitions<T>(route, context, animation, secondaryAnimation, child);
   }
 }
