@@ -330,6 +330,17 @@ class PrayerStore extends LoadableStore {
 
   void closeMyRequest() => showTab(PrayerTab.mine);
 
+  /// A tapped "someone prayed for your request": that request's page, with its newest voices.
+  /// A request that is no longer open shows For me instead.
+  void openFromNotification(String requestId) {
+    if (isLoaded && !_mine.any((r) => r.id == requestId)) {
+      showTab(PrayerTab.mine);
+      return;
+    }
+    openMyRequest(requestId);
+    if (refreshOnTabChange) unawaited(isLoaded ? checkForReplies() : load(force: true));
+  }
+
   // The wall
 
   List<PrayerRequest> get requests => _requests;

@@ -709,5 +709,22 @@
   "recordingAgreementLoading": "録音の同意書を読み込んでいます…",
   "recordingAgreementLoadFailed": "録音の同意書を読み込めませんでした。",
   "recordingAgreementAccept": "同意します",
-  "recordingAgreementAccepting": "保存中…"
+  "recordingAgreementAccepting": "保存中…",
+
+  "notificationsTitle": "通知",
+  "notificationsMorningReading": "朝の聖書通読",
+  "notificationsEveningReading": "夜の聖書通読",
+  "notificationsReminderAt": "{time}にお知らせ",
+  "notificationsChangeTime": "時刻を変更",
+  "notificationsPrayerUpdates": "誰かがあなたのリクエストのために祈ったとき",
+  "notificationsPrayerUpdatesNote": "リクエストのタイトルや内容は表示されません。",
+  "notificationsEveningNote": "その日にすでに読んでいれば送られません。",
+  "notificationsBlockedOnPhone": "端末の設定で、このアプリの通知がオフになっています。",
+  "notificationsUnavailable": "このバージョンのアプリはまだ通知を受け取れません。",
+  "notificationsLoadFailed": "通知の設定を読み込めませんでした。",
+  "notificationsRetry": "再試行",
+  "reminderOfferTitle": "聖書を読むリマインダーを受け取りますか？",
+  "reminderOfferBody": "午前7時と午後8時にお知らせします。夜のお知らせは、その日にすでに読んでいれば送られません。アカウントからいつでも変更できます。",
+  "reminderOfferYes": "受け取る",
+  "reminderOfferNo": "今はしない"
 }

@@ -944,5 +944,23 @@
   "recordingAgreementLoading": "Loading the recording agreement…",
   "recordingAgreementLoadFailed": "Couldn't load the recording agreement.",
   "recordingAgreementAccept": "I agree",
-  "recordingAgreementAccepting": "Saving…"
+  "recordingAgreementAccepting": "Saving…",
+
+  "notificationsTitle": "Notifications",
+  "notificationsMorningReading": "Morning reading",
+  "notificationsEveningReading": "Evening reading",
+  "notificationsReminderAt": "Reminder at {time}",
+  "@notificationsReminderAt": {"placeholders": {"time": {"type": "String"}}},
+  "notificationsChangeTime": "Change time",
+  "notificationsPrayerUpdates": "When someone prays for your request",
+  "notificationsPrayerUpdatesNote": "Never shows your request's title or words.",
+  "notificationsEveningNote": "Skipped on days you have already read.",
+  "notificationsBlockedOnPhone": "Notifications are off for this app in your phone's settings.",
+  "notificationsUnavailable": "This version of the app can't receive notifications yet.",
+  "notificationsLoadFailed": "Your notification settings could not load.",
+  "notificationsRetry": "Try again",
+  "reminderOfferTitle": "Want a reminder to read?",
+  "reminderOfferBody": "We can remind you at 7:00 AM and 8:00 PM. The evening one is skipped on days you have already read. You can change this in your account.",
+  "reminderOfferYes": "Remind me",
+  "reminderOfferNo": "Not now"
 }

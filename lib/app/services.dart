@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../features/auth/api/api_auth_repository.dart';
@@ -21,6 +24,12 @@ import '../features/library/offline/offline_library.dart';
 import '../features/library/offline/voice_pack_storage.dart';
 import '../features/library/stores/library_store.dart';
 import '../features/library/stores/offline_voices_store.dart';
+import '../features/notifications/api/api_notification_repository.dart';
+import '../features/notifications/api/notification_preferences.dart';
+import '../features/notifications/api/notification_repository.dart';
+import '../features/notifications/push/firebase_push_channel.dart';
+import '../features/notifications/push/push_channel.dart';
+import '../features/notifications/stores/notification_store.dart';
 import '../features/points/api/mock_points_repository.dart';
 import '../features/points/stores/points_store.dart';
 import '../features/prayers/api/mock_prayer_repository.dart';
@@ -80,6 +89,10 @@ class Services {
     ReadChaptersJournal? readChaptersJournal,
     RegionPreferences? regionPreferences,
     AppLocalePreferences? localePreferences,
+    NotificationRepository? notificationRepository,
+    PushChannel? pushChannel,
+    NotificationPreferences? notificationPreferences,
+    bool notificationsSupported = false,
     bool exampleIsStaff = false,
     this.isMockMode = false,
   }) : session = SessionStore(
@@ -107,6 +120,16 @@ class Services {
         account: () => session.account?.id,
       ),
     );
+    notifications = NotificationStore(
+      repository: notificationRepository ?? MockNotificationRepository(),
+      channel: pushChannel ?? NoPushChannel(),
+      preferences: notificationPreferences,
+      supported: notificationsSupported,
+      // The example reader has no account on the server, so nothing to notify.
+      account: () => session.signedIn && !session.isExample ? session.account?.id : null,
+      localeCode: () => locale.language.code,
+    );
+    locale.addListener(_onLanguageChanged);
     voices = OfflineVoicesStore(
       libraryRepository,
       voicePacks ?? MemoryVoicePackStorage(),
@@ -128,6 +151,7 @@ class Services {
   /// Your voice-overs, chapters read, books and staff access belong to an account: another account
   /// signing in reloads them.
   void _onSessionChanged() {
+    unawaited(notifications.accountChanged());
     if (!session.signedIn) {
       prayers.setAccountIdentity(
         session.isExample ? 'example' : 'signed-out',
@@ -154,13 +178,34 @@ class Services {
     }
   }
 
+  String? _language;
+
+  /// Notifications follow the app's language: their text (chosen by the API) and channel names.
+  void _onLanguageChanged() {
+    final code = locale.language.code;
+    if (code == _language) return;
+    final first = _language == null;
+    _language = code;
+    if (!first) unawaited(notifications.languageChanged());
+  }
+
+  /// Signs out, first telling the API to stop sending this account's notifications here.
+  Future<void> signOut() async {
+    await notifications.beforeSignOut();
+    await session.signOut();
+  }
+
   /// Everything on example data with simulated audio. The example reader sees the moderation
-  /// queue, as in the prototype. Tests pass their own [auth] or [tokens] to control sign-in.
+  /// queue, as in the prototype. Tests pass their own [auth] or [tokens] to control sign-in, and a
+  /// [pushChannel] with [notificationsSupported] to try notifications.
   factory Services.mock({
     Duration latency = const Duration(milliseconds: 250),
     AuthRepository? auth,
     TokenStore? tokens,
     OfflineLibrary? offline,
+    NotificationRepository? notificationRepository,
+    PushChannel? pushChannel,
+    bool notificationsSupported = false,
   }) {
     final bible = MockBibleRepository(latency: latency);
     return Services(
@@ -177,6 +222,9 @@ class Services {
       pointsRepository: MockPointsRepository(latency: latency),
       playback: SimulatedPlaybackEngine(),
       newRecorder: SimulatedRecorder.new,
+      notificationRepository: notificationRepository,
+      pushChannel: pushChannel,
+      notificationsSupported: notificationsSupported,
       exampleIsStaff: true,
       isMockMode: true,
     );
@@ -212,6 +260,11 @@ class Services {
       pointsRepository: MockPointsRepository(),
       playback: playback,
       newRecorder: MicRecorder.new,
+      notificationRepository: ApiNotificationRepository(client),
+      pushChannel: FirebasePushChannel(channelNames: () => notificationChannelNames(instance.locale.language.code)),
+      notificationPreferences: DeviceNotificationPreferences(),
+      // Android first; iPhone push is a later phase.
+      notificationsSupported: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
     );
     client.tokens = instance.session;
     return instance;
@@ -225,6 +278,9 @@ class Services {
 
   /// Readers' voices downloaded with a book, for listening offline.
   late final OfflineVoicesStore voices;
+
+  /// Reading reminders and prayer notifications.
+  late final NotificationStore notifications;
   final PrayerStore prayers;
   final CircleStore circles;
   final PointsStore points;

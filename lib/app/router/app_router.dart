@@ -79,7 +79,9 @@ GoRouter buildRouter(SessionStore session) {
               GoRoute(
                 path: ':id',
                 builder: (context, state) => CircleDetailView(
-                  key: ValueKey(state.pathParameters['id']), circleId: state.pathParameters['id']!,
+                  key: ValueKey(state.pathParameters['id']),
+                  circleId: state.pathParameters['id']!,
+                  openPrayers: state.uri.queryParameters['tab'] == 'prayers',
                 ),
               ),
             ],

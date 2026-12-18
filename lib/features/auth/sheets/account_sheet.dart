@@ -8,13 +8,14 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/sheet.dart';
 import '../../../shared/components/top_bar.dart';
+import '../../notifications/components/notification_settings_section.dart';
 import 'api_diagnostics_screen.dart';
 import 'edit_profile_sheet.dart';
 
 Future<void> showAccountSheet(BuildContext context) =>
     showAppSheet<void>(context, (_) => const AccountSheet());
 
-/// Who is signed in, and the way out.
+/// Who is signed in, notification choices, and the way out.
 class AccountSheet extends StatefulWidget {
   const AccountSheet({super.key});
 
@@ -28,7 +29,7 @@ class _AccountSheetState extends State<AccountSheet> {
   Future<void> _signOut() async {
     setState(() => _busy = true);
     final navigator = Navigator.of(context);
-    await services.session.signOut();
+    await services.signOut();
     if (mounted) navigator.pop();
   }
 
@@ -80,6 +81,7 @@ class _AccountSheetState extends State<AccountSheet> {
             expand: true,
             onPressed: () => showEditProfileSheet(context),
           ),
+        if (services.notifications.offered) const NotificationSettingsSection(),
         AppButton(
           key: const Key('account-sign-out'),
           label: _busy ? l10n.accountSigningOutEllipsis : l10n.accountSignOutButton,

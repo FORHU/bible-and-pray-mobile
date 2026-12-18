@@ -15,6 +15,7 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
+import '../../notifications/sheets/reminder_offer_sheet.dart';
 import '../components/next_verse_card.dart';
 import '../components/reader.dart';
 import '../components/text_size_control.dart';
@@ -434,6 +435,7 @@ class _MarkAsRead extends StatelessWidget {
       if (!sent) {
         services.toasts.show(l10n.bibleSavedOnDevice);
       }
+      if (read && context.mounted) await offerReadingReminders(context);
     } on Unauthorized {
       services.toasts.show(l10n.bibleSignInToTrackReading);
     } on NetworkError {

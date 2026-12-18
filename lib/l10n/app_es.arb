@@ -709,5 +709,22 @@
   "recordingAgreementLoading": "Cargando el acuerdo de grabación…",
   "recordingAgreementLoadFailed": "No se pudo cargar el acuerdo de grabación.",
   "recordingAgreementAccept": "Acepto",
-  "recordingAgreementAccepting": "Guardando…"
+  "recordingAgreementAccepting": "Guardando…",
+
+  "notificationsTitle": "Notificaciones",
+  "notificationsMorningReading": "Lectura de la mañana",
+  "notificationsEveningReading": "Lectura de la noche",
+  "notificationsReminderAt": "Recordatorio a las {time}",
+  "notificationsChangeTime": "Cambiar hora",
+  "notificationsPrayerUpdates": "Cuando alguien ora por tu petición",
+  "notificationsPrayerUpdatesNote": "Nunca muestra el título ni las palabras de tu petición.",
+  "notificationsEveningNote": "Se omite los días en que ya leíste.",
+  "notificationsBlockedOnPhone": "Las notificaciones de esta app están desactivadas en los ajustes de tu teléfono.",
+  "notificationsUnavailable": "Esta versión de la app todavía no puede recibir notificaciones.",
+  "notificationsLoadFailed": "No se pudieron cargar tus ajustes de notificaciones.",
+  "notificationsRetry": "Reintentar",
+  "reminderOfferTitle": "¿Quieres un recordatorio para leer?",
+  "reminderOfferBody": "Podemos recordártelo a las 7:00 a. m. y a las 8:00 p. m. El de la noche se omite los días en que ya leíste. Puedes cambiarlo en tu cuenta.",
+  "reminderOfferYes": "Recuérdame",
+  "reminderOfferNo": "Ahora no"
 }

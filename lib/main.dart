@@ -14,5 +14,7 @@ void main() {
   // accounts and the Bible on the real API and puts only Prayer on example data.
   services = kHybridDemo ? Services.demo() : Services.live();
   unawaited(services.session.restore());
+  // Sets push up and catches a notification that opened the app. Never asks for permission here.
+  unawaited(services.notifications.start());
   runApp(const BibleNPrayerApp());
 }

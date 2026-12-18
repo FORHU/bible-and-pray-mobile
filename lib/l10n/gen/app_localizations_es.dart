@@ -801,7 +801,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineReadOffline => 'Leer sin conexión';
 
   @override
-  String get offlineSignInToDownload => 'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
+  String get offlineSignInToDownload =>
+      'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
 
   @override
   String get offlineLibraryLoadFailed => 'Tu biblioteca no se pudo cargar.';
@@ -815,7 +816,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineRemoveFromDevice => 'Quitar de este dispositivo';
 
   @override
-  String get offlineDownloadAgainNote => 'Puedes descargarlo de nuevo cuando quieras, gratis.';
+  String get offlineDownloadAgainNote =>
+      'Puedes descargarlo de nuevo cuando quieras, gratis.';
 
   @override
   String get offlineDownloadOfflineRetry =>
@@ -827,10 +829,12 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get bibleVoicesFromDownloadNote => 'Estás sin conexión. Estas voces se reproducen desde tu descarga. La grabación vuelve cuando te conectes.';
+  String get bibleVoicesFromDownloadNote =>
+      'Estás sin conexión. Estas voces se reproducen desde tu descarga. La grabación vuelve cuando te conectes.';
 
   @override
-  String get offlineStorageFull => 'No hay suficiente espacio en este dispositivo. Libera espacio e inténtalo de nuevo.';
+  String get offlineStorageFull =>
+      'No hay suficiente espacio en este dispositivo. Libera espacio e inténtalo de nuevo.';
 
   @override
   String offlineVoicesNote(String book) {
@@ -838,7 +842,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesNotAvailable => 'Las voces de esta traducción aún no se pueden descargar para escuchar sin conexión.';
+  String get offlineVoicesNotAvailable =>
+      'Las voces de esta traducción aún no se pueden descargar para escuchar sin conexión.';
 
   @override
   String get offlineVoicesDownload => 'Descargar voces';
@@ -865,10 +870,12 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get offlineVoicesStoppedToast => 'Descarga detenida. Las voces ya guardadas se quedan y la próxima descarga sigue desde ahí.';
+  String get offlineVoicesStoppedToast =>
+      'Descarga detenida. Las voces ya guardadas se quedan y la próxima descarga sigue desde ahí.';
 
   @override
-  String get offlineVoicesNoneYet => 'Todavía no hay voces listas para descargar en este libro.';
+  String get offlineVoicesNoneYet =>
+      'Todavía no hay voces listas para descargar en este libro.';
 
   @override
   String get loadingEllipsis => 'Cargando…';
@@ -2218,10 +2225,12 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get pointsSignInForOfflineNote => 'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
+  String get pointsSignInForOfflineNote =>
+      'Inicia sesión con tu correo para descargar voces y escucharlas sin conexión.';
 
   @override
-  String get pointsNoOfflineBooksNote => 'Descarga las voces de un libro desde su página en la pestaña Biblia para escuchar sin internet.';
+  String get pointsNoOfflineBooksNote =>
+      'Descarga las voces de un libro desde su página en la pestaña Biblia para escuchar sin internet.';
 
   @override
   String pointsBookDetailLabel(int chapters, String translation) {
@@ -2571,11 +2580,67 @@ class AppLocalizationsEs extends AppLocalizations {
   String get recordingAgreementLoading => 'Cargando el acuerdo de grabación…';
 
   @override
-  String get recordingAgreementLoadFailed => 'No se pudo cargar el acuerdo de grabación.';
+  String get recordingAgreementLoadFailed =>
+      'No se pudo cargar el acuerdo de grabación.';
 
   @override
   String get recordingAgreementAccept => 'Acepto';
 
   @override
   String get recordingAgreementAccepting => 'Guardando…';
+
+  @override
+  String get notificationsTitle => 'Notificaciones';
+
+  @override
+  String get notificationsMorningReading => 'Lectura de la mañana';
+
+  @override
+  String get notificationsEveningReading => 'Lectura de la noche';
+
+  @override
+  String notificationsReminderAt(String time) {
+    return 'Recordatorio a las $time';
+  }
+
+  @override
+  String get notificationsChangeTime => 'Cambiar hora';
+
+  @override
+  String get notificationsPrayerUpdates => 'Cuando alguien ora por tu petición';
+
+  @override
+  String get notificationsPrayerUpdatesNote =>
+      'Nunca muestra el título ni las palabras de tu petición.';
+
+  @override
+  String get notificationsEveningNote => 'Se omite los días en que ya leíste.';
+
+  @override
+  String get notificationsBlockedOnPhone =>
+      'Las notificaciones de esta app están desactivadas en los ajustes de tu teléfono.';
+
+  @override
+  String get notificationsUnavailable =>
+      'Esta versión de la app todavía no puede recibir notificaciones.';
+
+  @override
+  String get notificationsLoadFailed =>
+      'No se pudieron cargar tus ajustes de notificaciones.';
+
+  @override
+  String get notificationsRetry => 'Reintentar';
+
+  @override
+  String get reminderOfferTitle => '¿Quieres un recordatorio para leer?';
+
+  @override
+  String get reminderOfferBody =>
+      'Podemos recordártelo a las 7:00 a. m. y a las 8:00 p. m. El de la noche se omite los días en que ya leíste. Puedes cambiarlo en tu cuenta.';
+
+  @override
+  String get reminderOfferYes => 'Recuérdame';
+
+  @override
+  String get reminderOfferNo => 'Ahora no';
 }
