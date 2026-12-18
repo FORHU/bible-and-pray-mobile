@@ -2,6 +2,8 @@ import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/auth/api/mock_auth_repository.dart';
 import 'package:biblenprayer/features/auth/api/token_store.dart';
+import 'package:biblenprayer/features/auth/models/account.dart';
+import 'package:biblenprayer/features/auth/stores/session_store.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
 import 'package:biblenprayer/features/bible/models/edition.dart';
 import 'package:biblenprayer/features/bible/models/reading.dart';
@@ -38,6 +40,47 @@ class OfflineBibleRepository extends MockBibleRepository {
   @override
   Future<Set<int>> setChapterRead(String version, String bookId, int chapter, {required bool read}) async => throw const NetworkError('offline');
 }
+
+/// A device with Ruth (four chapters, ASV) saved for offline reading.
+Future<MemoryOfflineLibrary> _ruthOnDevice() async {
+  final offline = MemoryOfflineLibrary();
+  await offline.save(
+    OfflineBook.fromBundle({
+      'translation': {'id': 'en-asv', 'abbreviation': 'ASV'},
+      'book': {'id': 'ruth', 'name': 'Ruth'},
+      'chapters': [
+        {
+          'chapter': 1,
+          'verses': [
+            {'verse': 1, 'text': 'And it came to pass in the days when the judges judged, that there was a famine in the land.'},
+          ],
+        },
+        for (var chapter = 2; chapter <= 4; chapter++)
+          {
+            'chapter': chapter,
+            'verses': [
+              {'verse': 1, 'text': 'Text from downloaded chapter $chapter.'},
+            ],
+          },
+      ],
+    }),
+  );
+  return offline;
+}
+
+/// No connection to the API: the Bible cannot load, so only what is on the device reads.
+Services _offlineServices(OfflineLibrary offline, {MockAuthRepository? auth, TokenStore? tokens}) => Services(
+  authRepository: auth ?? MockAuthRepository(),
+  tokenStore: tokens ?? MemoryTokenStore(),
+  bibleRepository: OfflineBibleRepository(),
+  libraryRepository: MockLibraryRepository(latency: Duration.zero),
+  offlineLibrary: offline,
+  prayerRepository: MockPrayerRepository(latency: Duration.zero),
+  circleRepository: MockCircleRepository(latency: Duration.zero),
+  pointsRepository: MockPointsRepository(latency: Duration.zero),
+  playback: SimulatedPlaybackEngine(),
+  newRecorder: SimulatedRecorder.new,
+);
 
 Future<void> _openBook(WidgetTester tester, String id) async {
   await tapKey(tester, 'nav-bible');
@@ -86,44 +129,14 @@ void main() {
     expect(services.library.isDownloaded('ruth', 'en-asv'), isFalse);
   });
 
-  testWidgets('offline, the downloaded books still open and read', (tester) async {
-    final offline = MemoryOfflineLibrary();
-    await offline.save(
-      OfflineBook.fromBundle({
-        'translation': {'id': 'en-asv', 'abbreviation': 'ASV'},
-        'book': {'id': 'ruth', 'name': 'Ruth'},
-        'chapters': [
-          {
-            'chapter': 1,
-            'verses': [
-              {'verse': 1, 'text': 'And it came to pass in the days when the judges judged, that there was a famine in the land.'},
-            ],
-          },
-          for (var chapter = 2; chapter <= 4; chapter++)
-            {
-              'chapter': chapter,
-              'verses': [
-                {'verse': 1, 'text': 'Text from downloaded chapter $chapter.'},
-              ],
-            },
-        ],
-      }),
-    );
-    final using = Services(
-      authRepository: MockAuthRepository(),
-      tokenStore: MemoryTokenStore(),
-      bibleRepository: OfflineBibleRepository(),
-      libraryRepository: MockLibraryRepository(latency: Duration.zero),
-      offlineLibrary: offline,
-      prayerRepository: MockPrayerRepository(latency: Duration.zero),
-      circleRepository: MockCircleRepository(latency: Duration.zero),
-      pointsRepository: MockPointsRepository(latency: Duration.zero),
-      playback: SimulatedPlaybackEngine(),
-      newRecorder: SimulatedRecorder.new,
-    );
-    await startApp(tester, using: using);
+  testWidgets('offline, Home points to the downloaded books, which still open and read', (tester) async {
+    await startApp(tester, using: _offlineServices(await _ruthOnDevice()));
 
-    await tapKey(tester, 'nav-bible');
+    // Home needs the server, so offline it says so and offers the books on this device.
+    expect(find.byKey(const Key('offline-tab-notice')), findsOneWidget);
+    expect(find.text('Could not load this screen'), findsNothing);
+    await tapKey(tester, 'open-downloads');
+
     expect(find.text('Your downloaded books'), findsOneWidget);
     await tapKey(tester, 'offline-en-asv-ruth');
     await tapKey(tester, 'chapter-1');
@@ -143,5 +156,33 @@ void main() {
     expect(find.byKey(const Key('next-chapter')), findsNothing);
     await tapKey(tester, 'previous-chapter');
     expect(find.text('Text from downloaded chapter 3.'), findsOneWidget);
+  });
+
+  testWidgets('opened without a connection, the app starts on the downloaded books', (tester) async {
+    final auth = MockAuthRepository();
+    final tokens = MemoryTokenStore(auth.seed(email: 'ruth@example.com', password: 'password1', displayName: 'Ruth Martin'))
+      ..savedAccount = const Account(id: 'user-1', email: 'ruth@example.com', displayName: 'Ruth Martin');
+    final using = _offlineServices(await _ruthOnDevice(), auth: auth, tokens: tokens);
+    await startApp(tester, signedIn: false, using: using);
+
+    auth.failNext = const NetworkError('offline');
+    final restoring = using.session.restore();
+    await settle(tester);
+    await restoring;
+    await settle(tester);
+
+    expect(using.session.status, SessionStatus.signedIn);
+    expect(using.session.isOffline, isTrue);
+    expect(find.text('Your downloaded books'), findsOneWidget);
+    expect(find.byKey(const Key('offline-en-asv-ruth')), findsOneWidget);
+  });
+
+  testWidgets('offline with nothing downloaded, Home says so and offers only to try again', (tester) async {
+    await startApp(tester, using: _offlineServices(MemoryOfflineLibrary()));
+
+    expect(find.byKey(const Key('offline-tab-notice')), findsOneWidget);
+    expect(find.text('This screen needs a connection. Books you download read without internet.'), findsOneWidget);
+    expect(find.byKey(const Key('open-downloads')), findsNothing);
+    expect(find.byKey(const Key('offline-retry')), findsOneWidget);
   });
 }

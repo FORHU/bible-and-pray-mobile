@@ -9,6 +9,7 @@ import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/top_bar.dart';
+import '../../library/components/offline_tab_notice.dart';
 import '../../prayers/models/prayer_request.dart';
 import '../../prayers/sheets/request_sheet.dart';
 import '../components/feed_cards.dart';
@@ -35,6 +36,7 @@ class _HomeViewState extends State<HomeView> {
     return StoreGate(
       stores: [services.bible, services.prayers, services.points],
       alsoListenTo: [services.session, services.circles],
+      offline: (context, retry) => OfflineTabNotice(onRetry: retry),
       builder: (context) => TabScreen(
         children: [
           TopBar(title: l10n.appName),
