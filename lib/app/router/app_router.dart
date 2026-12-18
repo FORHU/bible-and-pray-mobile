@@ -88,10 +88,10 @@ GoRouter buildRouter(SessionStore session) {
             path: '/points',
             pageBuilder: (context, state) => const NoTransitionPage(child: PointsView()),
           ),
-          // Admin report queue, opened from Home. No tab is selected.
+          // Admin report queue, pushed over Home so swiping back returns there. No tab is selected.
           GoRoute(
             path: '/admin',
-            pageBuilder: (context, state) => const NoTransitionPage(child: ReportQueueView()),
+            builder: (context, state) => const ReportQueueView(),
           ),
         ],
       ),
