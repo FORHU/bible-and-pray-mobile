@@ -365,6 +365,85 @@ class PrayerStore extends LoadableStore {
   Future<void> search(String value) =>
       updateFilters(_filters.copyWith(search: value));
 
+  int _wallEdits = 0;
+  int _wallEditsInFlight = 0;
+  bool _checkingWall = false;
+  int _wallCheckPauses = 0;
+
+  /// Holds [checkWallForUpdates] while someone has a request open to listen or pray, so the
+  /// request does not slide off the wall under them. Pair with [resumeWallChecks].
+  void pauseWallChecks() => _wallCheckPauses++;
+
+  void resumeWallChecks() {
+    if (_wallCheckPauses > 0) _wallCheckPauses--;
+  }
+
+  /// Runs a change to the wall made on this phone (praying, saving, posting and so on) so that
+  /// [checkWallForUpdates] never lays an older server answer over it.
+  Future<T> _editingWall<T>(Future<T> Function() edit) async {
+    _wallEdits++;
+    _wallEditsInFlight++;
+    try {
+      return await edit();
+    } finally {
+      _wallEditsInFlight--;
+      _wallEdits++;
+    }
+  }
+
+  /// Quietly asks for the first wall page and shows new requests, with no loading bar and no
+  /// error message, while the Prayer Wall is on screen. Skipped while the wall is already
+  /// loading, while a change made here is being saved, or while an earlier check is running.
+  /// Once more pages are loaded, those pages are kept and the first page's requests are merged in.
+  Future<void> checkWallForUpdates() async {
+    if (_tab != PrayerTab.wall ||
+        !isLoaded ||
+        isLoading ||
+        _wallLoading ||
+        _loadingMore ||
+        _checkingWall ||
+        _wallCheckPauses > 0 ||
+        _wallEditsInFlight > 0) {
+      return;
+    }
+    final revision = _accountRevision;
+    final token = _wallRequestToken;
+    final edits = _wallEdits;
+    final wallFilters = _filters;
+    _checkingWall = true;
+    try {
+      final result = await _repository.fetchWall(wallFilters.copyWith(page: 1));
+      if (revision != _accountRevision ||
+          token != _wallRequestToken ||
+          edits != _wallEdits ||
+          !identical(wallFilters, _filters) ||
+          _wallCheckPauses > 0 ||
+          _wallLoading ||
+          _loadingMore) {
+        return;
+      }
+      if (_wallPage <= 1) {
+        _requests = _orderedWall(result.items);
+        _wallPage = result.page;
+        _wallPageSize = result.pageSize;
+      } else {
+        final firstPageIds = {for (final request in result.items) request.id};
+        _requests = _orderedWall([
+          ...result.items,
+          ..._requests.where((request) => !firstPageIds.contains(request.id)),
+        ]);
+      }
+      _categories = result.categories;
+      _wallTotal = result.total;
+      if (!_wallErrorIsMore) _wallError = null;
+      notifyListeners();
+    } catch (_) {
+      // Keep what is shown. The next check tries again.
+    } finally {
+      _checkingWall = false;
+    }
+  }
+
   Future<void> refreshWall() async {
     final revision = _accountRevision;
     final token = ++_wallRequestToken;
@@ -485,6 +564,12 @@ class PrayerStore extends LoadableStore {
     String requestId,
     Duration length, {
     RecordedClip? clip,
+  }) => _editingWall(() => _pray(requestId, length, clip: clip));
+
+  Future<void> _pray(
+    String requestId,
+    Duration length, {
+    RecordedClip? clip,
   }) async {
     final revision = _accountRevision;
     final request = requestById(requestId);
@@ -512,7 +597,10 @@ class PrayerStore extends LoadableStore {
     }
   }
 
-  Future<void> setSaved(String requestId, bool saved) async {
+  Future<void> setSaved(String requestId, bool saved) =>
+      _editingWall(() => _setSaved(requestId, saved));
+
+  Future<void> _setSaved(String requestId, bool saved) async {
     final revision = _accountRevision;
     final old = requestById(requestId);
     _requests = [
@@ -625,6 +713,30 @@ class PrayerStore extends LoadableStore {
     Duration? length,
     RecordedClip? clip,
     String? category,
+  }) => _editingWall(
+    () => _postRequest(
+      title: title,
+      kind: kind,
+      anonymous: anonymous,
+      authorName: authorName,
+      place: place,
+      text: text,
+      length: length,
+      clip: clip,
+      category: category,
+    ),
+  );
+
+  Future<void> _postRequest({
+    required String title,
+    required RequestKind kind,
+    required bool anonymous,
+    required String authorName,
+    required String place,
+    String? text,
+    Duration? length,
+    RecordedClip? clip,
+    String? category,
   }) async {
     final revision = _accountRevision;
     final request = await _repository.postRequest(
@@ -669,7 +781,10 @@ class PrayerStore extends LoadableStore {
   }
 
   /// "God answered", on an open request or one in your history.
-  Future<void> markAnswered(String requestId) async {
+  Future<void> markAnswered(String requestId) =>
+      _editingWall(() => _markAnswered(requestId));
+
+  Future<void> _markAnswered(String requestId) async {
     final revision = _accountRevision;
     final ownedRequests = _mine.where((m) => m.id == requestId).toList();
     final owned = ownedRequests.isEmpty ? null : ownedRequests.first;
@@ -767,7 +882,10 @@ class PrayerStore extends LoadableStore {
   /// known limitation) always keeps History correct even when no local entry existed yet: in mock
   /// mode by always synthesizing one from the request already in hand, and in live mode by always
   /// reloading from the server rather than only when a request happened to already be tracked.
-  Future<void> cancelRequest(String requestId) async {
+  Future<void> cancelRequest(String requestId) =>
+      _editingWall(() => _cancelRequest(requestId));
+
+  Future<void> _cancelRequest(String requestId) async {
     final revision = _accountRevision;
     final ownedRequests = _mine.where((m) => m.id == requestId).toList();
     final owned = ownedRequests.isEmpty ? null : ownedRequests.first;
@@ -1000,6 +1118,14 @@ class PrayerStore extends LoadableStore {
 
   /// Reposts a past request for another 24 hours as its next round.
   Future<void> prayAgain(
+    String historyId, {
+    required String authorName,
+    required String place,
+  }) => _editingWall(
+    () => _prayAgain(historyId, authorName: authorName, place: place),
+  );
+
+  Future<void> _prayAgain(
     String historyId, {
     required String authorName,
     required String place,

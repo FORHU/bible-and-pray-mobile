@@ -30,32 +30,53 @@ class PrayersView extends StatefulWidget {
 }
 
 class _PrayersViewState extends State<PrayersView> with WidgetsBindingObserver {
+  /// How often For me looks for new prayers on your requests.
+  static const replyCheckEvery = Duration(seconds: 10);
+
+  /// How often the Prayer Wall looks for new requests while it is on screen.
+  static const wallCheckEvery = Duration(seconds: 20);
+
   Timer? _replyTimer;
+  Timer? _wallTimer;
 
   @override
   void initState() {
     super.initState();
     if (services.prayers.refreshOnTabChange) {
       WidgetsBinding.instance.addObserver(this);
-      _replyTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (WidgetsBinding.instance.lifecycleState ==
-            AppLifecycleState.resumed) {
-          unawaited(services.prayers.checkForReplies());
+      _replyTimer = Timer.periodic(replyCheckEvery, (_) {
+        if (_canCheck) unawaited(services.prayers.checkForReplies());
+      });
+      _wallTimer = Timer.periodic(wallCheckEvery, (_) {
+        if (_canCheck) unawaited(services.prayers.checkWallForUpdates());
+      });
+      // Coming back to the Prayers tab shows requests posted while you were elsewhere.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _canCheck) {
+          unawaited(services.prayers.checkWallForUpdates());
         }
       });
     }
   }
 
+  /// Only while the app is in front and the phone is not offline, so no data or battery goes to
+  /// checks nobody sees.
+  bool get _canCheck =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      !services.session.isOffline;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && !services.session.isOffline) {
       unawaited(services.prayers.checkForReplies());
+      unawaited(services.prayers.checkWallForUpdates());
     }
   }
 
   @override
   void dispose() {
     _replyTimer?.cancel();
+    _wallTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
