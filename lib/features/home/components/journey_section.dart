@@ -58,9 +58,11 @@ class JourneySection extends StatelessWidget {
                           nextBook.name,
                           bible.booksVoiced,
                         ),
-                  onTap: () => context.go(
-                    nextBook == null ? '/bible' : '/bible/${nextBook.id}/1',
-                  ),
+                  // The Bible tab itself is a tab switch; a chapter opens over Home so
+                  // swiping back returns here.
+                  onTap: () => nextBook == null
+                      ? context.go('/bible')
+                      : context.push('/bible/${nextBook.id}/1'),
                 ),
                 _JourneyTile(
                   scene: Scene.meadow,

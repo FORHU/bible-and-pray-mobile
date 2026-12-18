@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/api/api_exception.dart';
+import '../../../app/router/stack_navigation.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
@@ -138,6 +139,14 @@ class _ChapterScreenState extends State<_ChapterScreen> {
         final query = bible.isLoaded && widget.version == bible.version
             ? ''
             : '?version=${widget.version}';
+        // Paging through a circle's reading stays in that reading, so the back button and
+        // swiping back still return to the circle.
+        final fromCircle =
+            GoRouter.maybeOf(context) != null &&
+            GoRouterState.of(context).uri.queryParameters['from'] == 'circle';
+        final pagerQuery = fromCircle
+            ? '?${Uri(queryParameters: {'version': widget.version, 'from': 'circle'}).query}'
+            : query;
         return TabScreen(
           children: [
             _Hero(
@@ -200,7 +209,7 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               bookId: widget.bookId,
               number: widget.number,
               chapters: chapters ?? store.downloadedChapterCount,
-              query: query,
+              query: pagerQuery,
             ),
             if (edition != null)
               FinePrint(edition.citation)
@@ -302,10 +311,14 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final router = GoRouter.maybeOf(context);
     final returnToCircle =
-        GoRouter.maybeOf(context) != null &&
+        router != null &&
         GoRouterState.of(context).uri.queryParameters['from'] == 'circle' &&
         context.canPop();
+    // Opened over another screen (Home's verse of the day, the Journey card), so the
+    // back button returns there, just like swiping back does.
+    final pushed = context.isOpenedOver;
     return PhotoCard(
       scene: chapter.artwork,
       seed: 3 + chapter.number,
@@ -319,16 +332,15 @@ class _Hero extends StatelessWidget {
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
                 key: const Key('chapter-back'),
-                semanticLabel: returnToCircle
+                semanticLabel: returnToCircle || pushed
                     ? l10n.genericBack
                     : l10n.bibleBackToBook(chapter.book),
-                onPressed: () {
-                  if (returnToCircle) {
-                    context.pop();
-                  } else {
-                    context.go(back);
-                  }
-                },
+                // Pop whenever there is a page under this one, so the button goes where
+                // swiping back goes: the book when read from the Bible tab, or the screen
+                // the chapter was opened from. A chapter opened straight from a link has
+                // nothing under it, so it goes to its book.
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go(back),
               ),
               Flexible(child: Pill(edition)),
             ],
@@ -459,7 +471,8 @@ class _Pager extends StatelessWidget {
             icon: LucideIcons.chevronLeft,
             small: true,
             variant: AppButtonVariant.white,
-            onPressed: () => context.go('/bible/$bookId/${number - 1}$query'),
+            onPressed: () =>
+                context.swapTop('/bible/$bookId/${number - 1}$query'),
           ),
         const Spacer(),
         if (hasNext)
@@ -468,7 +481,8 @@ class _Pager extends StatelessWidget {
             label: l10n.bibleChapterLabelPlain(number + 1),
             small: true,
             variant: AppButtonVariant.white,
-            onPressed: () => context.go('/bible/$bookId/${number + 1}$query'),
+            onPressed: () =>
+                context.swapTop('/bible/$bookId/${number + 1}$query'),
           ),
       ],
     );
