@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/api/api_exception.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -75,14 +76,25 @@ class Watch extends StatelessWidget {
   }
 }
 
-/// Shows a spinner until [stores] have loaded, a retry message if one failed, else [builder].
+/// Shows a spinner until [stores] have loaded, a retry message if one failed (or [offline] when the
+/// failure is no connection), else [builder].
 /// Rebuilds whenever any of [stores] (or [alsoListenTo]) changes.
 class StoreGate extends StatelessWidget {
-  const StoreGate({super.key, required this.stores, required this.builder, this.alsoListenTo = const []});
+  const StoreGate({
+    super.key,
+    required this.stores,
+    required this.builder,
+    this.alsoListenTo = const [],
+    this.offline,
+  });
 
   final List<LoadableStore> stores;
   final List<Listenable> alsoListenTo;
   final WidgetBuilder builder;
+
+  /// Shown in place of the generic failure when every store that failed could not reach the
+  /// server (no connection), with a retry for them. Null keeps the generic failure.
+  final Widget Function(BuildContext context, VoidCallback retry)? offline;
 
   @override
   Widget build(BuildContext context) {
@@ -91,13 +103,17 @@ class StoreGate extends StatelessWidget {
       builder: (context, _) {
         final failed = stores.where((s) => s.error != null).toList();
         if (failed.isNotEmpty) {
-          return _LoadFailed(
-            onRetry: () {
-              for (final s in failed) {
-                s.load(force: true);
-              }
-            },
-          );
+          void retry() {
+            for (final s in failed) {
+              s.load(force: true);
+            }
+          }
+
+          final showOffline = offline;
+          if (showOffline != null && failed.every((s) => s.error is NetworkError)) {
+            return showOffline(context, retry);
+          }
+          return _LoadFailed(onRetry: retry);
         }
         if (stores.any((s) => !s.isLoaded)) {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));

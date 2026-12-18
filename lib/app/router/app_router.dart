@@ -27,7 +27,9 @@ GoRouter buildRouter(SessionStore session) {
       final target = switch (session.status) {
         SessionStatus.restoring => '/loading',
         SessionStatus.signedOut => '/welcome',
-        SessionStatus.signedIn => (here == '/welcome' || here == '/loading') ? '/home' : null,
+        // Opened without a connection, start on the books downloaded on this device: they read
+        // offline, while Home needs the server.
+        SessionStatus.signedIn => (here == '/welcome' || here == '/loading') ? (session.isOffline ? '/bible' : '/home') : null,
       };
       return target == here ? null : target;
     },

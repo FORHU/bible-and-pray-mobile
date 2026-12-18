@@ -113,6 +113,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loadFailedRetry => '再試行';
 
   @override
+  String get offlineTabTitle => 'オフラインです';
+
+  @override
+  String get offlineTabBody => 'この画面には接続が必要です。ダウンロードした書籍はインターネットなしで読めます。';
+
+  @override
+  String get offlineTabBodyNoDownloads =>
+      'この画面には接続が必要です。ダウンロードした書籍はインターネットなしで読めるようになります。';
+
+  @override
+  String get offlineTabOpenDownloads => 'ダウンロードした書籍を開く';
+
+  @override
   String get appName => 'BibleNPrayer';
 
   @override
@@ -405,7 +418,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bibleOfflineKeepNote =>
-      'これらはインターネットなしで読めます。声、録音、他の書籍は接続すると使えるようになります。';
+      'これらはインターネットなしで読め、ダウンロードした声も再生できます。録音と他の書籍は接続すると使えるようになります。';
 
   @override
   String bibleOfflineSubtitle(String translation, int count) {
@@ -473,7 +486,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get bibleOfflineReadingNote => 'この端末に保存されたコピーを読んでいます。声と録音には接続が必要です。';
+  String get bibleOfflineReadingNote =>
+      'この端末に保存されたコピーを読んでいます。ダウンロードした声も再生できます。録音には接続が必要です。';
 
   @override
   String get bibleChaptersHeader => '章';

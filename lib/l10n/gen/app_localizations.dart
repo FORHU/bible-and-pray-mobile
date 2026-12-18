@@ -302,6 +302,30 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get loadFailedRetry;
 
+  /// No description provided for @offlineTabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get offlineTabTitle;
+
+  /// No description provided for @offlineTabBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This screen needs a connection. Your downloaded books still read without internet.'**
+  String get offlineTabBody;
+
+  /// No description provided for @offlineTabBodyNoDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'This screen needs a connection. Books you download read without internet.'**
+  String get offlineTabBodyNoDownloads;
+
+  /// No description provided for @offlineTabOpenDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Open downloaded books'**
+  String get offlineTabOpenDownloads;
+
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
@@ -743,7 +767,7 @@ abstract class AppLocalizations {
   /// No description provided for @bibleOfflineKeepNote.
   ///
   /// In en, this message translates to:
-  /// **'These read without internet. Voices, recording and the other books come back when you are connected.'**
+  /// **'These read without internet, with any voices you downloaded. Recording and the other books come back when you are connected.'**
   String get bibleOfflineKeepNote;
 
   /// No description provided for @bibleOfflineSubtitle.
@@ -815,7 +839,7 @@ abstract class AppLocalizations {
   /// No description provided for @bibleOfflineReadingNote.
   ///
   /// In en, this message translates to:
-  /// **'You are reading the copy on this device. Voices and recording need a connection.'**
+  /// **'You are reading the copy on this device. Downloaded voices play too. Recording needs a connection.'**
   String get bibleOfflineReadingNote;
 
   /// No description provided for @bibleChaptersHeader.
