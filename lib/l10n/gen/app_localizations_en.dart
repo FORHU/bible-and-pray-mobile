@@ -2535,4 +2535,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nowPlayingStopSemantics => 'Stop';
+
+  @override
+  String get recordingAgreementLoading => 'Loading the recording agreement…';
+
+  @override
+  String get recordingAgreementLoadFailed => 'Couldn\'t load the recording agreement.';
+
+  @override
+  String get recordingAgreementAccept => 'I agree';
+
+  @override
+  String get recordingAgreementAccepting => 'Saving…';
 }

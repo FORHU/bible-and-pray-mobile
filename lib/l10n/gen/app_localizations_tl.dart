@@ -2529,4 +2529,16 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get nowPlayingStopSemantics => 'Ihinto';
+
+  @override
+  String get recordingAgreementLoading => 'Nilo-load ang kasunduan sa pag-record…';
+
+  @override
+  String get recordingAgreementLoadFailed => 'Hindi ma-load ang kasunduan sa pag-record.';
+
+  @override
+  String get recordingAgreementAccept => 'Sang-ayon ako';
+
+  @override
+  String get recordingAgreementAccepting => 'Sine-save…';
 }

@@ -701,5 +701,9 @@
   "pointsActivityBoughtTitle": "{points}ポイントを購入",
   "pointsActivityDemoPurchaseSubtitle": "デモ購入、課金なし",
   "pointsActivityLoveGiftSentTitle": "愛のギフトを送信しました",
-  "pointsActivitySplitEvenlySubtitle": "祈った{recipients}人で均等に分配"
+  "pointsActivitySplitEvenlySubtitle": "祈った{recipients}人で均等に分配",
+  "recordingAgreementLoading": "録音の同意書を読み込んでいます…",
+  "recordingAgreementLoadFailed": "録音の同意書を読み込めませんでした。",
+  "recordingAgreementAccept": "同意します",
+  "recordingAgreementAccepting": "保存中…"
 }

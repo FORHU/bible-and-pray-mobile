@@ -37,6 +37,9 @@ class BookOfflinePanel extends StatelessWidget {
     final voicesSaved = voices.isDownloaded(bookId, version);
     final offered = voices.supported && services.bible.edition.offlineVoices;
     final complete = voicesSaved || (textSaved && !offered);
+    // The translation's credit line goes with its offline files (a CC BY-SA translation's licence
+    // asks for it): the one saved with the voices, else the translation's own.
+    final credit = voices.pack(bookId, version)?.citation ?? services.bible.edition.citation;
     final children = <Widget>[
       Row(
         children: [
@@ -56,13 +59,13 @@ class BookOfflinePanel extends StatelessWidget {
         AppButton(label: l10n.loadFailedRetry, small: true, variant: AppButtonVariant.white, onPressed: () => library.load(force: true)),
       ]);
       // What is on this device does not need the server: it still reads, and can be removed.
-      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
+      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, translation, credit, voicesSaved: voicesSaved));
     } else if (!library.isLoaded) {
       children.add(const LinearProgressIndicator(minHeight: 2));
     } else if (textProgress != null || voicesProgress != null) {
       children.addAll(_progress(l10n, version, textProgress: textProgress, voicesProgress: voicesProgress));
     } else if (complete) {
-      children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
+      children.addAll(_onDevice(context, l10n, version, translation, credit, voicesSaved: voicesSaved));
     } else if (library.needsAccount) {
       children.add(Text(l10n.offlineSignInToDownload, style: AppText.small));
     } else if (!offered) {
@@ -79,6 +82,7 @@ class BookOfflinePanel extends StatelessWidget {
         ),
         // Text saved earlier (or by a download that stopped) can still be removed.
         if (textSaved) _removeButton(context, l10n, version),
+        FinePrint(credit, key: const Key('offline-credit'), center: false),
       ]);
     }
     return Panel(gap: 12, children: children);
@@ -109,9 +113,17 @@ class BookOfflinePanel extends StatelessWidget {
     ];
   }
 
-  List<Widget> _onDevice(BuildContext context, AppLocalizations l10n, String version, String translation, {required bool voicesSaved}) => [
+  List<Widget> _onDevice(
+    BuildContext context,
+    AppLocalizations l10n,
+    String version,
+    String translation,
+    String credit, {
+    required bool voicesSaved,
+  }) => [
     Text(voicesSaved ? l10n.offlineVoicesOnDevice(bookName) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
     _removeButton(context, l10n, version),
+    FinePrint(credit, key: const Key('offline-credit'), center: false),
     FinePrint(l10n.offlineDownloadAgainNote, center: false),
   ];
 

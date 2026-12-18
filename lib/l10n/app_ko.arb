@@ -701,5 +701,9 @@
   "pointsActivityBoughtTitle": "{points}포인트 구매",
   "pointsActivityDemoPurchaseSubtitle": "데모 구매, 결제 없음",
   "pointsActivityLoveGiftSentTitle": "사랑의 선물 전송됨",
-  "pointsActivitySplitEvenlySubtitle": "기도해 준 {recipients}명에게 균등하게 나눔"
+  "pointsActivitySplitEvenlySubtitle": "기도해 준 {recipients}명에게 균등하게 나눔",
+  "recordingAgreementLoading": "녹음 동의서를 불러오는 중…",
+  "recordingAgreementLoadFailed": "녹음 동의서를 불러오지 못했습니다.",
+  "recordingAgreementAccept": "동의합니다",
+  "recordingAgreementAccepting": "저장 중…"
 }

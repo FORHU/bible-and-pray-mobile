@@ -1,3 +1,5 @@
+import 'offline_book.dart' show creditLine;
+
 /// One reader's voice for one verse, compressed for listening offline.
 class VoiceFile {
   const VoiceFile({
@@ -66,6 +68,8 @@ class VoiceManifest {
     required this.files,
     this.etag,
     this.pending = 0,
+    this.translationName,
+    this.attribution,
   });
 
   factory VoiceManifest.fromJson(Map<String, dynamic> json, {String? etag}) {
@@ -78,6 +82,8 @@ class VoiceManifest {
       revision: json['revision'] as String,
       etag: etag,
       pending: json['pending'] as int? ?? 0,
+      translationName: translation['name'] as String?,
+      attribution: translation['attribution'] as String?,
       files: [for (final item in json['items'] as List<dynamic>) VoiceFile.fromJson(item as Map<String, dynamic>)],
     );
   }
@@ -96,6 +102,10 @@ class VoiceManifest {
   final int pending;
   final List<VoiceFile> files;
 
+  /// The translation's name and credit line, kept with the saved voices.
+  final String? translationName;
+  final String? attribution;
+
   int get totalBytes => files.fold(0, (sum, f) => sum + f.sizeBytes);
 }
 
@@ -110,6 +120,8 @@ class VoicePack {
     required this.files,
     required this.savedAt,
     this.etag,
+    this.translationName,
+    this.attribution,
   });
 
   factory VoicePack.fromManifest(VoiceManifest manifest, {DateTime? at}) => VoicePack(
@@ -120,6 +132,8 @@ class VoicePack {
     etag: manifest.etag,
     files: manifest.files,
     savedAt: at ?? DateTime.now(),
+    translationName: manifest.translationName,
+    attribution: manifest.attribution,
   );
 
   factory VoicePack.fromJson(Map<String, dynamic> json) => VoicePack(
@@ -130,6 +144,8 @@ class VoicePack {
     etag: json['etag'] as String?,
     files: [for (final item in json['files'] as List<dynamic>) VoiceFile.fromJson(item as Map<String, dynamic>)],
     savedAt: DateTime.tryParse(json['savedAt'] as String? ?? '') ?? DateTime.now(),
+    translationName: json['translationName'] as String?,
+    attribution: json['attribution'] as String?,
   );
 
   final String version;
@@ -139,6 +155,13 @@ class VoicePack {
   final String? etag;
   final List<VoiceFile> files;
   final DateTime savedAt;
+
+  /// The translation's name and credit line (a CC BY-SA translation's licence asks for it to be
+  /// shown with the files). Missing on packs saved before the app kept them.
+  final String? translationName;
+  final String? attribution;
+
+  String? get citation => creditLine(translationName, attribution);
 
   int get totalBytes => files.fold(0, (sum, f) => sum + f.sizeBytes);
 
@@ -157,5 +180,7 @@ class VoicePack {
     'etag': etag,
     'files': [for (final f in files) f.toJson()],
     'savedAt': savedAt.toIso8601String(),
+    if (translationName != null) 'translationName': translationName,
+    if (attribution != null) 'attribution': attribution,
   };
 }
