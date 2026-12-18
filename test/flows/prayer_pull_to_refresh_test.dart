@@ -7,7 +7,6 @@ import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
-import 'package:biblenprayer/features/prayers/api/prayer_repository.dart';
 import 'package:biblenprayer/features/prayers/models/prayer_request.dart';
 import 'package:biblenprayer/shared/audio/playback.dart';
 import 'package:biblenprayer/shared/audio/recorder.dart';
