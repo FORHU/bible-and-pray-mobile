@@ -36,7 +36,11 @@ class _CancelRequestSheetState extends State<CancelRequestSheet> {
     final l10n = AppLocalizations.of(context);
     try {
       await services.prayers.cancelRequest(widget.requestId);
-      if (mounted) Navigator.of(context).pop();
+      // Only this sheet's own route: if something already dismissed it, popping again would
+      // take the screen underneath instead.
+      if (mounted && ModalRoute.of(context)?.isCurrent != false) {
+        Navigator.of(context).pop();
+      }
       services.toasts.show(l10n.myRequestCancelledToast);
     } catch (_) {
       if (mounted) setState(() => _error = l10n.requestUpdateFailedToast);
