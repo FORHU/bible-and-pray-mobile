@@ -132,6 +132,30 @@ void main() {
       expect(find.text('Voice Genesis 1:12'), findsOneWidget);
     });
 
+    // The reader used to end with the translation's credit paragraph, under the chapter pager:
+    // the edition name, its licence, the third-party source it came from, and whatever review
+    // note the server sends with it. The chapter itself keeps everything else it had. The credit
+    // still shows on the book list, so a translation that asks for attribution still gets it.
+    testWidgets('a chapter ends with its pager, with no attribution paragraph', (tester) async {
+      await startApp(tester);
+      await _openGenesis1(tester);
+
+      // Gone: the edition's whole credit line, however the server words it.
+      final edition = services.bible.edition;
+      expect(find.text(edition.citation), findsNothing);
+      expect(find.textContaining('wldeh/bible-api'), findsNothing);
+      expect(find.textContaining('Public domain'), findsNothing);
+      expect(find.textContaining(edition.name), findsNothing);
+
+      // Kept: the chapter text, its verse numbers, Mark as read and the chapter pager.
+      expect(find.text(MockBibleData.genesis1Asv.first), findsOneWidget);
+      expect(find.text('1'), findsWidgets, reason: 'verse numbers');
+      expect(find.text('Mark as read'), findsOneWidget);
+      expect(find.byKey(const Key('next-chapter')), findsOneWidget);
+      expect(find.text('Chapter 1 of 50'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('next chapter moves through the book', (tester) async {
       await startApp(tester);
       await _openGenesis1(tester);
