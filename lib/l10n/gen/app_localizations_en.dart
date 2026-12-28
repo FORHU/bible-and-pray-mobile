@@ -151,7 +151,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFeedTabVoices => 'Voices';
 
   @override
+  String get homeFeedTabMilestones => 'Milestones';
+
+  @override
   String get homeFeedCaughtUp => 'You’re all caught up';
+
+  @override
+  String get happeningTodayTitle => 'Happening today';
+
+  @override
+  String get happeningTodayLoading => 'Counting today’s totals…';
+
+  @override
+  String get happeningTodayUnavailable => 'Today’s counts aren’t available.';
+
+  @override
+  String happeningTodayStats(int voices, int requests, int prayers) {
+    return '$voices voices · $requests prayer requests · $prayers prayers';
+  }
 
   @override
   String get timeAgoNow => 'Just now';
@@ -245,12 +262,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homePlayVerseOfTheDay => 'Play the verse of the day';
-
-  @override
-  String get votdPill => 'Verse of the day';
-
-  @override
-  String get votdOpenForVoice => 'Open for a voice';
 
   @override
   String get votdListen => 'Listen';

@@ -148,7 +148,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeFeedTabVoices => '音声';
 
   @override
+  String get homeFeedTabMilestones => '達成';
+
+  @override
   String get homeFeedCaughtUp => 'すべて確認済みです';
+
+  @override
+  String get happeningTodayTitle => '今日のできごと';
+
+  @override
+  String get happeningTodayLoading => '今日の件数を集計中…';
+
+  @override
+  String get happeningTodayUnavailable => '今日の件数を取得できませんでした。';
+
+  @override
+  String happeningTodayStats(int voices, int requests, int prayers) {
+    return '音声$voices件 · 祈りの要請$requests件 · 祈り$prayers件';
+  }
 
   @override
   String get timeAgoNow => 'たった今';
@@ -218,12 +235,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homePlayVerseOfTheDay => '今日の聖句を再生';
-
-  @override
-  String get votdPill => '今日の聖句';
-
-  @override
-  String get votdOpenForVoice => '声を募集中';
 
   @override
   String get votdListen => '聞く';

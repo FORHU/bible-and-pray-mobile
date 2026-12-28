@@ -108,9 +108,9 @@ void main() {
     tester,
   ) async {
     await startApp(tester);
-    final label = tester.renderObject<RenderParagraph>(
-      find.text('Verse of the day'),
-    );
+    // The verse of the day is a compact bar with no pill of its own now, so this reads a
+    // journey tile's pill instead.
+    final label = tester.renderObject<RenderParagraph>(find.text('1 min'));
     expect(label.didExceedMaxLines, isFalse);
   });
 

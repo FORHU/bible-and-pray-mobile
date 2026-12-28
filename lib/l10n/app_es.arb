@@ -44,7 +44,19 @@
   "homeFeedTabForYou": "Para ti",
   "homeFeedTabPrayerRequests": "Peticiones",
   "homeFeedTabVoices": "Voces",
+  "homeFeedTabMilestones": "Hitos",
   "homeFeedCaughtUp": "Estás al día",
+  "happeningTodayTitle": "Sucediendo hoy",
+  "happeningTodayLoading": "Calculando los totales de hoy…",
+  "happeningTodayUnavailable": "Los recuentos de hoy no están disponibles.",
+  "happeningTodayStats": "{voices} voces · {requests} peticiones de oración · {prayers} oraciones",
+  "@happeningTodayStats": {
+    "placeholders": {
+      "voices": {"type": "int"},
+      "requests": {"type": "int"},
+      "prayers": {"type": "int"}
+    }
+  },
   "timeAgoNow": "Ahora mismo",
   "timeAgoMinutes": "{count, plural, =1{Hace 1 minuto} other{Hace {count} minutos}}",
   "@timeAgoMinutes": {"placeholders": {"count": {"type": "int"}}},
@@ -71,8 +83,6 @@
   "@feedCircleYourCircle": {"placeholders": {"name": {"type": "String"}}},
   "homeOpenVerseOfTheDay": "Abrir el versículo del día",
   "homePlayVerseOfTheDay": "Reproducir el versículo del día",
-  "votdPill": "Versículo del día",
-  "votdOpenForVoice": "Disponible para una voz",
   "votdListen": "Escuchar",
   "votdReferenceWaiting": "{reference} · Esperando una voz",
   "votdReferenceReadBy": "{reference} · Leído por {name}",

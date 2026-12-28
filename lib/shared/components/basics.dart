@@ -361,9 +361,15 @@ class LinkLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.muted),
+        // Flexible, so a narrow screen (or a larger display size) shortens the label instead of
+        // running it past the edge. It still takes its natural width wherever there is room.
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.muted),
+          ),
         ),
         if (chevron) const Icon(LucideIcons.chevronRight, size: 15, color: AppColors.muted),
       ],

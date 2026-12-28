@@ -44,7 +44,19 @@
   "homeFeedTabForYou": "나를 위해",
   "homeFeedTabPrayerRequests": "기도 요청",
   "homeFeedTabVoices": "목소리",
+  "homeFeedTabMilestones": "이정표",
   "homeFeedCaughtUp": "모두 확인했어요",
+  "happeningTodayTitle": "오늘의 소식",
+  "happeningTodayLoading": "오늘의 집계를 불러오는 중…",
+  "happeningTodayUnavailable": "오늘의 집계를 불러오지 못했습니다.",
+  "happeningTodayStats": "목소리 {voices}개 · 기도 요청 {requests}건 · 기도 {prayers}건",
+  "@happeningTodayStats": {
+    "placeholders": {
+      "voices": {"type": "int"},
+      "requests": {"type": "int"},
+      "prayers": {"type": "int"}
+    }
+  },
   "timeAgoNow": "방금",
   "timeAgoMinutes": "{count}분 전",
   "@timeAgoMinutes": {"placeholders": {"count": {"type": "int"}}},
@@ -71,8 +83,6 @@
   "@feedCircleYourCircle": {"placeholders": {"name": {"type": "String"}}},
   "homeOpenVerseOfTheDay": "오늘의 말씀 열기",
   "homePlayVerseOfTheDay": "오늘의 말씀 재생",
-  "votdPill": "오늘의 말씀",
-  "votdOpenForVoice": "목소리를 기다리는 구절",
   "votdListen": "듣기",
   "votdReferenceWaiting": "{reference} · 목소리를 기다리는 중",
   "votdReferenceReadBy": "{reference} · {name}님이 읽음",

@@ -2,6 +2,8 @@ import 'package:biblenprayer/app/api/api_client.dart';
 import 'package:biblenprayer/app/services.dart';
 import 'package:biblenprayer/features/bible/api/api_bible_repository.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
+import 'package:biblenprayer/features/home/api/api_home_repository.dart';
+import 'package:biblenprayer/features/home/api/mock_home_repository.dart';
 import 'package:biblenprayer/features/prayers/api/api_prayer_repository.dart';
 import 'package:biblenprayer/features/prayers/api/mock_prayer_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +59,16 @@ void main() {
       final demo = Services.demo();
       expect(demo.prayers.supportsHistory, isTrue);
       expect(demo.prayers.supportsHistoryActions, isTrue);
+    });
+
+    testWidgets('keeps Home\'s counts on the real API, so the totals are the platform\'s own', (
+      tester,
+    ) async {
+      // "Happening today" shows whole-platform aggregates. Example figures there would read as
+      // real ones, so only Services.mock() may use them.
+      expect(Services.live().homeStats.repository, isA<ApiHomeRepository>());
+      expect(Services.demo().homeStats.repository, isA<ApiHomeRepository>());
+      expect(Services.mock().homeStats.repository, isA<MockHomeRepository>());
     });
 
     testWidgets('keeps the Bible on the real API, so scripture is not example data', (
