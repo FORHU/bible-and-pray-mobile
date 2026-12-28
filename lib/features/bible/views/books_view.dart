@@ -102,7 +102,6 @@ class BooksView extends StatelessWidget {
         title: l10n.bibleNewTestament,
         books: books.where((b) => b.order > 39).toList(),
       ),
-      FinePrint(bible.edition.citation),
     ];
   }
 }
