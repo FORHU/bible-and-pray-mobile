@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/services.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
@@ -17,9 +18,10 @@ import '../components/home_feed_tabs.dart';
 import '../components/journey_section.dart';
 import '../components/verse_of_the_day_card.dart';
 
-/// Verse of the day, then a tabbed feed of posts (All / For you / Prayer requests / Voices): the
-/// day's journey, prayer requests, voiced verses, new-prayer and thank-you notices, and the
-/// church race and level-ups, mixed by recency. The All tab ends with the language race.
+/// "Happening today" and the verse of the day, then a tabbed feed of posts (All / For you /
+/// Prayer requests / Voices / Milestones): prayer requests, voiced verses, new-prayer and
+/// thank-you notices, and the church race and level-ups, mixed by recency. The day's journey
+/// and the language race close the tabs that show them.
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -40,6 +42,7 @@ class _HomeViewState extends State<HomeView> {
       builder: (context) => TabScreen(
         children: [
           TopBar(title: l10n.appName),
+          const _HappeningTodayHeader(),
           const VerseOfTheDayCard(),
           FullBleed(
             child: HomeFeedTabs(
@@ -47,8 +50,6 @@ class _HomeViewState extends State<HomeView> {
               onChanged: (tab) => setState(() => _tab = tab),
             ),
           ),
-          if (_tab == HomeFeedTab.all || _tab == HomeFeedTab.forYou)
-            const FullBleed(child: JourneySection()),
           ..._FeedEntries(tab: _tab).build(context),
           Center(
             child: Text(
@@ -58,7 +59,10 @@ class _HomeViewState extends State<HomeView> {
           ),
           const _AdminButton(),
           FinePrint(l10n.homeExampleDataNote),
-          if (_tab == HomeFeedTab.all && services.bible.editions.isNotEmpty)
+          if (_tab == HomeFeedTab.all || _tab == HomeFeedTab.forYou)
+            const FullBleed(child: JourneySection()),
+          if ((_tab == HomeFeedTab.all || _tab == HomeFeedTab.milestones) &&
+              services.bible.editions.isNotEmpty)
             LanguageRaceFeedCard(
               editions: services.bible.editions,
               myLanguage: services.bible.language,
@@ -170,6 +174,7 @@ class _FeedEntries {
     HomeFeedTab.forYou => kind == _Kind.forYou || kind == _Kind.thankYou,
     HomeFeedTab.prayerRequests => kind == _Kind.prayerRequest,
     HomeFeedTab.voices => kind == _Kind.verseRead,
+    HomeFeedTab.milestones => kind == _Kind.system,
   };
 
   DateTime? _newestVoiceAt(MyRequest request) {
@@ -179,6 +184,74 @@ class _FeedEntries {
       if (at != null && (latest == null || at.isAfter(latest))) latest = at;
     }
     return latest;
+  }
+}
+
+/// "Happening today" with a line of real counts beneath it: every voice recorded across the
+/// Bible, the prayer requests opened today in Manila, and every prayer given. The server works
+/// all three out as aggregates, so they are whole-platform totals and not a tally of whatever
+/// this device happens to have loaded.
+///
+/// A count that cannot be fetched never takes Home down with it: the line says so on its own and
+/// offers a retry, while the feed below carries on. That is why the store is listened to rather
+/// than gated on in [StoreGate].
+class _HappeningTodayHeader extends StatelessWidget {
+  const _HappeningTodayHeader();
+
+  @override
+  Widget build(BuildContext context) => Watch([services.homeStats], builder: _build);
+
+  Widget _build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final store = services.homeStats;
+    const muted = TextStyle(fontSize: 12.5, color: AppColors.muted);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.happeningTodayTitle, style: AppText.h2),
+        const SizedBox(height: 3),
+        if (store.error != null)
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  l10n.happeningTodayUnavailable,
+                  key: const Key('happening-today-error'),
+                  style: muted,
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                key: const Key('happening-today-retry'),
+                onTap: () => store.load(force: true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: LinkLabel(l10n.loadFailedRetry),
+                ),
+              ),
+            ],
+          )
+        else if (!store.hasCounts)
+          // Before the first answer: the line keeps its place rather than appearing late and
+          // pushing the feed down.
+          Text(
+            l10n.happeningTodayLoading,
+            key: const Key('happening-today-loading'),
+            style: muted,
+          )
+        else
+          Text(
+            l10n.happeningTodayStats(
+              store.stats.voices,
+              store.stats.requests,
+              store.stats.prayers,
+            ),
+            key: const Key('happening-today-stats'),
+            style: muted,
+          ),
+      ],
+    );
   }
 }
 

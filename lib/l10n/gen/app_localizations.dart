@@ -368,11 +368,41 @@ abstract class AppLocalizations {
   /// **'Voices'**
   String get homeFeedTabVoices;
 
+  /// No description provided for @homeFeedTabMilestones.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestones'**
+  String get homeFeedTabMilestones;
+
   /// No description provided for @homeFeedCaughtUp.
   ///
   /// In en, this message translates to:
   /// **'You’re all caught up'**
   String get homeFeedCaughtUp;
+
+  /// No description provided for @happeningTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Happening today'**
+  String get happeningTodayTitle;
+
+  /// No description provided for @happeningTodayLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting today’s totals…'**
+  String get happeningTodayLoading;
+
+  /// No description provided for @happeningTodayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Today’s counts aren’t available.'**
+  String get happeningTodayUnavailable;
+
+  /// No description provided for @happeningTodayStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{voices} voices · {requests} prayer requests · {prayers} prayers'**
+  String happeningTodayStats(int voices, int requests, int prayers);
 
   /// No description provided for @timeAgoNow.
   ///
@@ -475,18 +505,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play the verse of the day'**
   String get homePlayVerseOfTheDay;
-
-  /// No description provided for @votdPill.
-  ///
-  /// In en, this message translates to:
-  /// **'Verse of the day'**
-  String get votdPill;
-
-  /// No description provided for @votdOpenForVoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Open for a voice'**
-  String get votdOpenForVoice;
 
   /// No description provided for @votdListen.
   ///

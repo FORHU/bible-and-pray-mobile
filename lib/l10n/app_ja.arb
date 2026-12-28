@@ -44,7 +44,19 @@
   "homeFeedTabForYou": "あなたへ",
   "homeFeedTabPrayerRequests": "祈りの要請",
   "homeFeedTabVoices": "音声",
+  "homeFeedTabMilestones": "達成",
   "homeFeedCaughtUp": "すべて確認済みです",
+  "happeningTodayTitle": "今日のできごと",
+  "happeningTodayLoading": "今日の件数を集計中…",
+  "happeningTodayUnavailable": "今日の件数を取得できませんでした。",
+  "happeningTodayStats": "音声{voices}件 · 祈りの要請{requests}件 · 祈り{prayers}件",
+  "@happeningTodayStats": {
+    "placeholders": {
+      "voices": {"type": "int"},
+      "requests": {"type": "int"},
+      "prayers": {"type": "int"}
+    }
+  },
   "timeAgoNow": "たった今",
   "timeAgoMinutes": "{count}分前",
   "@timeAgoMinutes": {"placeholders": {"count": {"type": "int"}}},
@@ -71,8 +83,6 @@
   "@feedCircleYourCircle": {"placeholders": {"name": {"type": "String"}}},
   "homeOpenVerseOfTheDay": "今日の聖句を開く",
   "homePlayVerseOfTheDay": "今日の聖句を再生",
-  "votdPill": "今日の聖句",
-  "votdOpenForVoice": "声を募集中",
   "votdListen": "聞く",
   "votdReferenceWaiting": "{reference} · 声を待っています",
   "votdReferenceReadBy": "{reference} · {name}さんが朗読",
