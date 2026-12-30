@@ -152,7 +152,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeFeedTabVoices => 'Voces';
 
   @override
+  String get homeFeedTabMilestones => 'Hitos';
+
+  @override
   String get homeFeedCaughtUp => 'Estás al día';
+
+  @override
+  String get happeningTodayTitle => 'Sucediendo hoy';
+
+  @override
+  String get happeningTodayLoading => 'Calculando los totales de hoy…';
+
+  @override
+  String get happeningTodayUnavailable =>
+      'Los recuentos de hoy no están disponibles.';
+
+  @override
+  String happeningTodayStats(int voices, int requests, int prayers) {
+    return '$voices voces · $requests peticiones de oración · $prayers oraciones';
+  }
 
   @override
   String get timeAgoNow => 'Ahora mismo';
@@ -246,12 +264,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homePlayVerseOfTheDay => 'Reproducir el versículo del día';
-
-  @override
-  String get votdPill => 'Versículo del día';
-
-  @override
-  String get votdOpenForVoice => 'Disponible para una voz';
 
   @override
   String get votdListen => 'Escuchar';
@@ -417,6 +429,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tagDownloaded => 'Descargado';
+
+  @override
+  String get tagDraft => 'Borrador';
 
   @override
   String bibleChaptersReadDetail(int read, int total) {

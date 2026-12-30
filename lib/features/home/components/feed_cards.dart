@@ -24,14 +24,23 @@ import '../../prayers/models/prayer_request.dart';
 class FeedCardHeader extends StatelessWidget {
   const FeedCardHeader({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.title,
     required this.time,
     this.dark = false,
     this.trailing,
-  });
+  }) : assert(
+         (icon == null) != (glyph == null),
+         'A card header carries either an icon or its own glyph, never both.',
+       );
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A card's own drawing in place of [icon], inside the same 32px badge. It must keep to the
+  /// [iconSize] square the glyph would have filled, so the badge and the row beside it do not move.
+  final Widget? glyph;
+
   final String title;
   final String time;
 
@@ -39,24 +48,30 @@ class FeedCardHeader extends StatelessWidget {
   final bool dark;
   final Widget? trailing;
 
+  /// The circular badge, and the square its contents fill. A [glyph] keeps to both.
+  static const badgeSize = 32.0;
+  static const iconSize = 16.0;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 32,
-          height: 32,
+          width: badgeSize,
+          height: badgeSize,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: dark ? AppColors.espresso : AppColors.soft,
           ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: dark ? AppColors.card : AppColors.good,
-          ),
+          child:
+              glyph ??
+              Icon(
+                icon,
+                size: iconSize,
+                color: dark ? AppColors.card : AppColors.good,
+              ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -581,6 +596,72 @@ class _RankedRow extends StatelessWidget {
   }
 }
 
+/// The level card's badge: five bars that climb as the reader does, in place of a fixed chart
+/// glyph. Bar `n` stands tall once level `n` is reached, so Listener shows one and Psalmist shows
+/// all five.
+///
+/// It draws inside the [FeedCardHeader.iconSize] square the old `Icon` filled, so the badge, the
+/// title beside it and the card around them keep the dimensions they already had. Bars not yet
+/// reached keep a stub rather than disappearing: the five slots stay a chart at every level, and
+/// nothing reflows as one rises.
+class LevelBarsIcon extends StatelessWidget {
+  const LevelBarsIcon({super.key, required this.level});
+
+  /// The level the reader is on, counted from 1. Taken from the card's own [Level]; this widget
+  /// decides nothing about thresholds or progression.
+  final int level;
+
+  /// The square the glyph fills, matching the icon it replaces.
+  static const side = FeedCardHeader.iconSize;
+
+  static const bars = 5;
+
+  /// Five 2px bars with four 1.5px gaps fill the 16px square exactly, which is what
+  /// [MainAxisAlignment.spaceBetween] lays out below.
+  static const _barWidth = 2.0;
+
+  /// A bar still ahead of the reader.
+  static const _stub = 3.0;
+
+  /// The shortest raised bar. Taller than [_stub], so one reached bar reads as raised and not
+  /// merely as a coloured stub.
+  static const _base = 5.0;
+
+  /// A rise of one step: the bar you are on is the tallest drawn.
+  static double heightOf(int bar) => _base + (side - _base) * (bar - 1) / (bars - 1);
+
+  static const _reached = AppColors.good;
+  static final _ahead = AppColors.good.withValues(alpha: .22);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const Key('level-bars-icon'),
+      width: side,
+      height: side,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var bar = 1; bar <= bars; bar++)
+            AnimatedContainer(
+              key: Key('level-bar-$bar'),
+              // The next bar rises when the reader reaches it, rather than appearing at once.
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              width: _barWidth,
+              height: bar <= level ? heightOf(bar) : _stub,
+              decoration: BoxDecoration(
+                color: bar <= level ? _reached : _ahead,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "You reached a new level": the level name, the five-step ladder, and books voiced, as a feed
 /// card. Same data as the old always-on Level panel.
 class LevelUpFeedCard extends StatelessWidget {
@@ -613,7 +694,7 @@ class LevelUpFeedCard extends StatelessWidget {
     return Panel(
       children: [
         FeedCardHeader(
-          icon: LucideIcons.barChart3,
+          glyph: LevelBarsIcon(level: level.number),
           title: l10n.feedLevelUpHeader,
           time: relativeTime(l10n, occurredAt),
         ),
@@ -622,28 +703,34 @@ class LevelUpFeedCard extends StatelessWidget {
             Text(l10n.levelNumber(level.number), style: AppText.kicker),
             Text(
               _localizedName(l10n, level.number),
-              style: AppText.h2.copyWith(fontSize: 24),
+              style: AppText.h2.copyWith(fontSize: 26),
             ),
           ],
         ),
-        _LevelSteps(current: level.number),
-        Row(
-          children: [
-            Expanded(
-              child: _LevelStat(
-                label: l10n.levelBooksVoiced,
-                value: l10n.levelBooksOfTotal(booksVoiced, Level.books),
+        _LevelSteps(current: level.number, booksVoiced: booksVoiced),
+        Container(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: _LevelStat(
+                  label: l10n.levelBooksVoiced,
+                  value: l10n.levelBooksOfTotal(booksVoiced, Level.books),
+                ),
               ),
-            ),
-            Expanded(
-              child: _LevelStat(
-                label: l10n.levelToNext,
-                value: booksToNext == null
-                    ? l10n.levelTopLevel
-                    : l10n.levelBooksCount(booksToNext!),
+              Expanded(
+                child: _LevelStat(
+                  label: l10n.levelToNext,
+                  value: booksToNext == null
+                      ? l10n.levelTopLevel
+                      : l10n.levelBooksCount(booksToNext!),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -651,9 +738,30 @@ class LevelUpFeedCard extends StatelessWidget {
 }
 
 class _LevelSteps extends StatelessWidget {
-  const _LevelSteps({required this.current});
+  const _LevelSteps({required this.current, required this.booksVoiced});
+
+  /// Room above each circle for the current-level dot (a 6px dot, 6px clear of the circle).
+  static const _dotLane = 12.0;
 
   final int current;
+
+  /// Books voiced, for how far along the segment out of [current] the reader has come. Read
+  /// against [Level]'s own thresholds; nothing here decides when a level is earned.
+  final int booksVoiced;
+
+  /// How much of the segment leaving level [from] is behind the reader, 0 to 1. Segments below
+  /// the current level are done, segments above it have not started, and the one being walked
+  /// fills by the books voiced since this level against the books the next one asks for.
+  double _progress(int from) {
+    if (from < current) return 1;
+    if (from > current) return 0;
+    final here = Level.all[current - 1];
+    if (current >= Level.all.length) return 1;
+    final next = Level.all[current];
+    final span = next.threshold - here.threshold;
+    if (span <= 0) return 1;
+    return ((booksVoiced - here.threshold) / span).clamp(0.0, 1.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -665,35 +773,108 @@ class _LevelSteps extends StatelessWidget {
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 28),
-                child: Container(height: 1, color: AppColors.line),
+                // The connectors line up with the circles, not with the dot above them.
+                child: Padding(
+                  padding: const EdgeInsets.only(top: _dotLane),
+                  child: _LevelConnector(
+                    segment: l.number - 1,
+                    progress: _progress(l.number - 1),
+                  ),
+                ),
               ),
             ),
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: l.number == current ? AppColors.espresso : AppColors.card,
-              border: Border.all(
-                color: l.number == current
-                    ? AppColors.espresso
-                    : AppColors.line,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // A dot marks the level you are on. Every step reserves the same lane for it,
+              // so the row does not shift as you move up.
+              SizedBox(
+                height: _dotLane,
+                child: l.number == current
+                    ? Center(
+                        child: Container(
+                          key: const Key('level-current-dot'),
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.espresso,
+                          ),
+                        ),
+                      )
+                    : null,
               ),
-            ),
-            child: Text(
-              '${l.number}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: l.number == current
-                    ? AppColors.card
-                    : (l.number < current ? AppColors.ink : AppColors.muted),
+              Container(
+                key: Key('level-step-${l.number}'),
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: l.number == current ? AppColors.espresso : AppColors.card,
+                  border: Border.all(
+                    color: l.number == current
+                        ? AppColors.espresso
+                        : AppColors.line,
+                  ),
+                ),
+                child: Text(
+                  '${l.number}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: l.number == current
+                        ? AppColors.card
+                        : (l.number < current ? AppColors.ink : AppColors.muted),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ],
+    );
+  }
+}
+
+/// One hairline between two level circles, filling from the left as the reader crosses it.
+///
+/// It keeps the 1px line the ladder always drew: the fill is painted over the track rather than
+/// added to it, so no circle, gap or card dimension moves. The track stays [AppColors.line]; what
+/// is done reads in the same green as the card's badge.
+class _LevelConnector extends StatelessWidget {
+  const _LevelConnector({required this.segment, required this.progress});
+
+  /// The level this segment leaves, 1 to 4.
+  final int segment;
+
+  /// How much of it is behind the reader, 0 to 1.
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: Key('level-connector-$segment'),
+      height: 1,
+      child: TweenAnimationBuilder<double>(
+        // No begin, so the first build lands on the value; later ones animate, which is a level
+        // being reached: the segment runs out to full as the next circle lights up.
+        tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        builder: (context, filled, _) => Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: AppColors.line),
+            FractionallySizedBox(
+              key: Key('level-connector-fill-$segment'),
+              alignment: Alignment.centerLeft,
+              widthFactor: filled,
+              child: const ColoredBox(color: AppColors.good),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

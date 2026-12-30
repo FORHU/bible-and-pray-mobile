@@ -91,6 +91,7 @@ class _NewRequestSheetState extends State<NewRequestSheet> {
         authorName: user.name,
         place: user.place,
       );
+      await services.homeStats.load(force: true);
       if (mounted) setState(() => _posted = true);
       // Prayer notifications are on by default: after your request is the moment to ask Android.
       unawaited(services.notifications.askAfterPrayerRequest());

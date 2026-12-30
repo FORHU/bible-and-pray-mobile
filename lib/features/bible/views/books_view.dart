@@ -102,7 +102,6 @@ class BooksView extends StatelessWidget {
         title: l10n.bibleNewTestament,
         books: books.where((b) => b.order > 39).toList(),
       ),
-      FinePrint(bible.edition.citation),
     ];
   }
 }
@@ -188,7 +187,7 @@ class _OfflineBooks extends StatelessWidget {
                   ),
                   title: Text(d.bookName, style: AppText.h3),
                   subtitle: Text(
-                    l10n.bibleOfflineSubtitle(d.translation, d.chapterCount),
+                    l10n.bibleOfflineSubtitle(d.shortName(l10n), d.chapterCount),
                     style: AppText.small,
                   ),
                   trailing: StatusTag(l10n.tagDownloaded, positive: true),

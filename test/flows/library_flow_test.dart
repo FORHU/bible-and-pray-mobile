@@ -10,6 +10,7 @@ import 'package:biblenprayer/features/bible/models/reading.dart';
 import 'package:biblenprayer/features/bible/models/verse.dart';
 import 'package:biblenprayer/features/circles/api/mock_circle_repository.dart';
 import 'package:biblenprayer/features/library/api/mock_library_repository.dart';
+import 'package:biblenprayer/features/library/components/book_offline_panel.dart';
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:biblenprayer/features/points/api/mock_points_repository.dart';
@@ -106,6 +107,53 @@ void main() {
     expect(services.voices.isDownloaded('ruth', 'en-asv'), isFalse);
     expect(services.library.isDownloaded('ruth', 'en-asv'), isFalse);
     expect(find.byKey(const Key('download-voices')), findsOneWidget);
+  });
+
+  // The offline card used to end with the translation's credit line ("American Standard Version
+  // (1901). Public domain. Source: wldeh/bible-api."), which named the stand-in translation and
+  // the third-party API this app is moving off. The card keeps its heading, its explanation and
+  // the download itself. The credit still shows where the text is actually read, on the book list
+  // and in a chapter, so a translation that asks for attribution still gets it.
+  testWidgets('the offline card offers the download without the translation and source credit', (tester) async {
+    await startApp(tester);
+    await _openBook(tester, 'ruth');
+
+    expect(find.text('Read offline'), findsOneWidget);
+    expect(find.textContaining("Download the readers' voices of Ruth"), findsOneWidget);
+    expect(find.byKey(const Key('download-voices')), findsOneWidget);
+
+    expect(find.byKey(const Key('offline-credit')), findsNothing);
+    expect(find.textContaining('wldeh/bible-api'), findsNothing);
+    expect(find.textContaining('Public domain'), findsNothing);
+
+    // Still gone once the book is on the device, where the credit also used to sit.
+    await tapKey(tester, 'download-voices');
+
+    expect(find.text('Downloaded'), findsOneWidget);
+    expect(find.byKey(const Key('offline-credit')), findsNothing);
+    expect(find.textContaining('wldeh/bible-api'), findsNothing);
+  });
+
+  // The offline controls were reported as too small to see and to hit. A small AppButton's own
+  // padding leaves it about 34px tall, under the 48px minimum touch target, so the card raises
+  // that floor for its own buttons.
+  testWidgets('the offline controls are big enough to hit, before and after downloading', (tester) async {
+    await startApp(tester);
+    await _openBook(tester, 'ruth');
+
+    expect(
+      tester.getSize(find.byKey(const Key('download-voices'))).height,
+      greaterThanOrEqualTo(BookOfflinePanel.minTapTarget),
+      reason: 'Download voices is under the minimum touch target.',
+    );
+
+    await tapKey(tester, 'download-voices');
+
+    expect(
+      tester.getSize(find.byKey(const Key('remove-download'))).height,
+      greaterThanOrEqualTo(BookOfflinePanel.minTapTarget),
+      reason: 'Remove from this device is under the minimum touch target.',
+    );
   });
 
   testWidgets('a translation whose voices cannot be downloaded yet offers no download', (tester) async {

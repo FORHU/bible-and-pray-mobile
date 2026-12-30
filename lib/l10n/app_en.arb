@@ -55,7 +55,19 @@
   "homeFeedTabForYou": "For you",
   "homeFeedTabPrayerRequests": "Prayer requests",
   "homeFeedTabVoices": "Voices",
+  "homeFeedTabMilestones": "Milestones",
   "homeFeedCaughtUp": "You’re all caught up",
+  "happeningTodayTitle": "Happening today",
+  "happeningTodayLoading": "Counting today’s totals…",
+  "happeningTodayUnavailable": "Today’s counts aren’t available.",
+  "happeningTodayStats": "{voices} voices · {requests} prayer requests · {prayers} prayers",
+  "@happeningTodayStats": {
+    "placeholders": {
+      "voices": {"type": "int"},
+      "requests": {"type": "int"},
+      "prayers": {"type": "int"}
+    }
+  },
   "timeAgoNow": "Just now",
   "timeAgoMinutes": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
   "@timeAgoMinutes": {"placeholders": {"count": {"type": "int"}}},
@@ -82,8 +94,6 @@
   "@feedCircleYourCircle": {"placeholders": {"name": {"type": "String"}}},
   "homeOpenVerseOfTheDay": "Open the verse of the day",
   "homePlayVerseOfTheDay": "Play the verse of the day",
-  "votdPill": "Verse of the day",
-  "votdOpenForVoice": "Open for a voice",
   "votdListen": "Listen",
   "votdReferenceWaiting": "{reference} · Waiting for a voice",
   "@votdReferenceWaiting": {"placeholders": {"reference": {"type": "String"}}},
@@ -165,6 +175,7 @@
   "@booksCountLabel": {"placeholders": {"count": {"type": "int"}}},
   "tagRead": "Read",
   "tagDownloaded": "Downloaded",
+  "tagDraft": "Draft",
   "bibleChaptersReadDetail": "{read} / {total} {total, plural, =1{chapter} other{chapters}} read",
   "@bibleChaptersReadDetail": {
     "placeholders": {

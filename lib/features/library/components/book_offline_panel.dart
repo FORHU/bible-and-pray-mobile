@@ -8,6 +8,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
+import '../models/offline_book.dart';
 import '../offline/voice_pack_storage.dart';
 import '../stores/offline_voices_store.dart';
 
@@ -32,14 +33,11 @@ class BookOfflinePanel extends StatelessWidget {
     final library = services.library;
     final voices = services.voices;
     final version = services.bible.version;
-    final translation = services.bible.edition.translation;
-    final textSaved = library.isDownloaded(bookId, version);
+    final saved = library.downloads.where((d) => d.bookId == bookId && d.version == version).firstOrNull;
+    final textSaved = saved != null;
     final voicesSaved = voices.isDownloaded(bookId, version);
     final offered = voices.supported && services.bible.edition.offlineVoices;
     final complete = voicesSaved || (textSaved && !offered);
-    // The translation's credit line goes with its offline files (a CC BY-SA translation's licence
-    // asks for it): the one saved with the voices, else the translation's own.
-    final credit = voices.pack(bookId, version)?.citation ?? services.bible.edition.citation;
     final children = <Widget>[
       Row(
         children: [
@@ -59,13 +57,13 @@ class BookOfflinePanel extends StatelessWidget {
         AppButton(label: l10n.loadFailedRetry, small: true, variant: AppButtonVariant.white, onPressed: () => library.load(force: true)),
       ]);
       // What is on this device does not need the server: it still reads, and can be removed.
-      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, translation, credit, voicesSaved: voicesSaved));
+      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, saved, voicesSaved: voicesSaved));
     } else if (!library.isLoaded) {
       children.add(const LinearProgressIndicator(minHeight: 2));
     } else if (textProgress != null || voicesProgress != null) {
       children.addAll(_progress(l10n, version, textProgress: textProgress, voicesProgress: voicesProgress));
     } else if (complete) {
-      children.addAll(_onDevice(context, l10n, version, translation, credit, voicesSaved: voicesSaved));
+      children.addAll(_onDevice(context, l10n, version, saved, voicesSaved: voicesSaved));
     } else if (library.needsAccount) {
       children.add(Text(l10n.offlineSignInToDownload, style: AppText.small));
     } else if (!offered) {
@@ -73,16 +71,17 @@ class BookOfflinePanel extends StatelessWidget {
     } else {
       children.addAll([
         Text(l10n.offlineVoicesNote(bookName), style: AppText.small),
-        AppButton(
-          key: const Key('download-voices'),
-          label: l10n.offlineVoicesDownload,
-          icon: LucideIcons.download,
-          expand: true,
-          onPressed: () => _download(context, version),
+        _comfortable(
+          AppButton(
+            key: const Key('download-voices'),
+            label: l10n.offlineVoicesDownload,
+            icon: LucideIcons.download,
+            expand: true,
+            onPressed: () => _download(context, version),
+          ),
         ),
         // Text saved earlier (or by a download that stopped) can still be removed.
         if (textSaved) _removeButton(context, l10n, version),
-        FinePrint(credit, key: const Key('offline-credit'), center: false),
       ]);
     }
     return Panel(gap: 12, children: children);
@@ -103,12 +102,14 @@ class BookOfflinePanel extends StatelessWidget {
         key: const Key('voices-progress'),
         style: AppText.small,
       ),
-      AppButton(
-        key: const Key('cancel-voices'),
-        label: l10n.offlineVoicesCancel,
-        small: true,
-        variant: AppButtonVariant.white,
-        onPressed: voicesProgress.cancelling ? null : () => services.voices.cancel(bookId, version),
+      _comfortable(
+        AppButton(
+          key: const Key('cancel-voices'),
+          label: l10n.offlineVoicesCancel,
+          small: true,
+          variant: AppButtonVariant.white,
+          onPressed: voicesProgress.cancelling ? null : () => services.voices.cancel(bookId, version),
+        ),
       ),
     ];
   }
@@ -117,23 +118,38 @@ class BookOfflinePanel extends StatelessWidget {
     BuildContext context,
     AppLocalizations l10n,
     String version,
-    String translation,
-    String credit, {
+    OfflineBookInfo? saved, {
     required bool voicesSaved,
-  }) => [
-    Text(voicesSaved ? l10n.offlineVoicesOnDevice(bookName) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
-    _removeButton(context, l10n, version),
-    FinePrint(credit, key: const Key('offline-credit'), center: false),
-    FinePrint(l10n.offlineDownloadAgainNote, center: false),
-  ];
+  }) {
+    final edition = services.bible.edition;
+    final translation = saved?.shortName(l10n) ?? edition.shortName(l10n);
+    // The voices' note names no translation, except a draft: that is always said.
+    final voiced = saved?.isDraft ?? edition.isDraft ? '$bookName ($translation)' : bookName;
+    return [
+      Text(voicesSaved ? l10n.offlineVoicesOnDevice(voiced) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
+      _removeButton(context, l10n, version),
+      FinePrint(l10n.offlineDownloadAgainNote, center: false),
+    ];
+  }
 
-  Widget _removeButton(BuildContext context, AppLocalizations l10n, String version) => AppButton(
-    key: const Key('remove-download'),
-    label: l10n.offlineRemoveFromDevice,
-    small: true,
-    variant: AppButtonVariant.white,
-    onPressed: () => _remove(context, version),
+  Widget _removeButton(BuildContext context, AppLocalizations l10n, String version) => _comfortable(
+    AppButton(
+      key: const Key('remove-download'),
+      label: l10n.offlineRemoveFromDevice,
+      small: true,
+      variant: AppButtonVariant.white,
+      onPressed: () => _remove(context, version),
+    ),
   );
+
+  /// The download controls were reported as too small to see and to hit. A button's own padding
+  /// leaves the pill about 34px tall when small and 45px when not, under the 48px a finger needs
+  /// (Material's minimum touch target). This only raises that floor: the pill keeps its shape,
+  /// colours and place in the card, and a button that is already tall enough is untouched.
+  static Widget _comfortable(Widget button) =>
+      ConstrainedBox(constraints: const BoxConstraints(minHeight: minTapTarget), child: button);
+
+  static const minTapTarget = 48.0;
 
   /// Saves the book's text (when it is not on this device yet), then its voices.
   Future<void> _download(BuildContext context, String version) async {

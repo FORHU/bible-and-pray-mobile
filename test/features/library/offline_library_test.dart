@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show TextDirection;
 
 import 'package:biblenprayer/features/library/models/offline_book.dart';
 import 'package:biblenprayer/features/library/offline/device_offline_library_io.dart';
+import 'package:biblenprayer/features/library/offline/device_offline_library_web.dart' show PrefsOfflineLibrary;
 import 'package:biblenprayer/features/library/offline/offline_library.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The API's download of Ruth in the ASV, two chapters long.
 Map<String, dynamic> ruthBundle() => {
@@ -157,6 +160,88 @@ void main() {
       expect((await open().list()).map((i) => i.bookId), ['ruth']);
       account = 'ben';
       expect(await open().list(), isEmpty);
+    });
+  });
+
+  group('whether a copy is of a draft', () {
+    OfflineBook copy(String version, String abbreviation, String? attribution) => OfflineBook.fromBundle({
+      ...ruthBundle(),
+      'translation': {'id': version, 'abbreviation': abbreviation, 'attribution': ?attribution},
+    });
+    final oat = copy('ko-oat', 'OAT', 'Draft — not yet human-approved. Open AI Translation (ko-oat).');
+    final krv = copy('kor-korean', 'KRV', 'Korean Revised Version (개역한글판), Korean Bible Society, 1961.');
+    // Saved before the app kept the credit line.
+    final asv = copy('en-asv', 'ASV', null);
+
+    Map<String, bool> drafts(List<OfflineBookInfo> infos) => {for (final i in infos) i.version: i.isDraft};
+    const expected = {'ko-oat': true, 'kor-korean': false, 'en-asv': false};
+
+    /// The list as the app wrote it before it kept whether a translation is a draft.
+    String earlier(String index) => jsonEncode([
+      for (final e in jsonDecode(index) as List<dynamic>) {...e as Map<String, dynamic>}..remove('isDraft'),
+    ]);
+
+    test('comes from the credit saved with it', () {
+      expect(drafts([oat.info, krv.info, asv.info]), expected);
+      expect(OfflineBookInfo.fromJson(oat.info.toJson()).isDraft, isTrue);
+    });
+
+    group('in files', () {
+      late Directory dir;
+      late File index;
+      FileOfflineLibrary open() => FileOfflineLibrary(root: () async => dir);
+
+      setUp(() async {
+        dir = await Directory.systemTemp.createTemp('offline-books-');
+        addTearDown(() => dir.delete(recursive: true));
+        index = File('${dir.path}/offline_books/index.json');
+        for (final book in [oat, krv, asv]) {
+          await open().save(book);
+        }
+      });
+
+      test('is listed for a new download', () async => expect(drafts(await open().list()), expected));
+
+      test('is found for books downloaded before the list said, and then kept', () async {
+        await index.writeAsString(earlier(await index.readAsString()));
+
+        final listed = await open().list();
+
+        expect(drafts(listed), expected);
+        expect(listed.map((i) => i.version), ['ko-oat', 'kor-korean', 'en-asv'], reason: 'the order stays');
+        expect(jsonDecode(await index.readAsString()), everyElement(contains('isDraft')));
+      });
+
+      test('a book that does not read stays listed', () async {
+        await index.writeAsString(earlier(await index.readAsString()));
+        await File('${dir.path}/offline_books/ko-oat__ruth.json').writeAsString('{not json');
+
+        expect((await open().list()).map((i) => i.version), ['ko-oat', 'kor-korean', 'en-asv']);
+      });
+
+      test('saving or removing another book also completes an earlier list', () async {
+        await index.writeAsString(earlier(await index.readAsString()));
+
+        await open().remove('en-asv', 'ruth');
+
+        expect(drafts(await open().list()), {'ko-oat': true, 'kor-korean': false});
+      });
+    });
+
+    test('is found in the browser’s storage too, for new and earlier downloads', () async {
+      SharedPreferences.setMockInitialValues({});
+      final library = PrefsOfflineLibrary();
+      for (final book in [oat, krv, asv]) {
+        await library.save(book);
+      }
+      expect(drafts(await library.list()), expected);
+
+      const key = 'offline_books.index';
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, earlier(prefs.getString(key)!));
+
+      expect(drafts(await library.list()), expected);
+      expect(prefs.getString(key), contains('isDraft'));
     });
   });
 }

@@ -30,6 +30,10 @@ import '../features/notifications/api/notification_repository.dart';
 import '../features/notifications/push/firebase_push_channel.dart';
 import '../features/notifications/push/push_channel.dart';
 import '../features/notifications/stores/notification_store.dart';
+import '../features/home/api/api_home_repository.dart';
+import '../features/home/api/home_repository.dart';
+import '../features/home/api/mock_home_repository.dart';
+import '../features/home/stores/home_stats_store.dart';
 import '../features/points/api/mock_points_repository.dart';
 import '../features/points/stores/points_store.dart';
 import '../features/prayers/api/mock_prayer_repository.dart';
@@ -83,6 +87,7 @@ class Services {
     required PrayerRepository prayerRepository,
     required CircleRepository circleRepository,
     required PointsRepository pointsRepository,
+    HomeRepository? homeRepository,
     required PlaybackEngine playback,
     required this.newRecorder,
     BiblePreferences? biblePreferences,
@@ -107,6 +112,7 @@ class Services {
        ),
        circles = CircleStore(circleRepository),
        points = PointsStore(pointsRepository, localeCode: () => services.locale.language.code),
+       homeStats = HomeStatsStore(homeRepository ?? MockHomeRepository()),
        region = RegionStore(preferences: regionPreferences),
        locale = AppLocaleStore(preferences: localePreferences),
        player = PlayerStore(playback) {
@@ -172,6 +178,10 @@ class Services {
     library.refreshDownloads();
     voices.syncAll();
     prayers.load(force: true);
+    // "Happening today" is the one line on Home meant to be current. The store otherwise loads
+    // once per process, which would leave the numbers frozen at launch across a sign-out and
+    // sign-in, so ask again for whoever has just signed in.
+    homeStats.load(force: true);
     if (!switched) return;
     for (final store in [bible, library, circles]) {
       if (store.isLoaded || store.error != null) store.load(force: true);
@@ -220,6 +230,7 @@ class Services {
       prayerRepository: MockPrayerRepository(latency: latency),
       circleRepository: MockCircleRepository(latency: latency),
       pointsRepository: MockPointsRepository(latency: latency),
+      homeRepository: MockHomeRepository(latency: latency),
       playback: SimulatedPlaybackEngine(),
       newRecorder: SimulatedRecorder.new,
       notificationRepository: notificationRepository,
@@ -258,6 +269,7 @@ class Services {
       prayerRepository: selectPrayerRepository(demo: demo, client: client),
       circleRepository: selectCircleRepository(client: client),
       pointsRepository: MockPointsRepository(),
+      homeRepository: ApiHomeRepository(client),
       playback: playback,
       newRecorder: MicRecorder.new,
       notificationRepository: ApiNotificationRepository(client),
@@ -284,6 +296,7 @@ class Services {
   final PrayerStore prayers;
   final CircleStore circles;
   final PointsStore points;
+  final HomeStatsStore homeStats;
   final RegionStore region;
   final AppLocaleStore locale;
   final PlayerStore player;
@@ -299,6 +312,7 @@ class Services {
     prayers.load();
     circles.load();
     points.load();
+    homeStats.load();
     region.load();
     locale.load();
   }

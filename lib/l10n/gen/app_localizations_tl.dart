@@ -153,7 +153,25 @@ class AppLocalizationsTl extends AppLocalizations {
   String get homeFeedTabVoices => 'Mga tinig';
 
   @override
+  String get homeFeedTabMilestones => 'Mga tagumpay';
+
+  @override
   String get homeFeedCaughtUp => 'Nabasa mo na lahat';
+
+  @override
+  String get happeningTodayTitle => 'Nangyayari ngayon';
+
+  @override
+  String get happeningTodayLoading => 'Binibilang ang kabuuan ngayong araw…';
+
+  @override
+  String get happeningTodayUnavailable =>
+      'Hindi makuha ang bilang ngayong araw.';
+
+  @override
+  String happeningTodayStats(int voices, int requests, int prayers) {
+    return '$voices tinig · $requests kahilingan sa panalangin · $prayers panalangin';
+  }
 
   @override
   String get timeAgoNow => 'Ngayon lang';
@@ -223,12 +241,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get homePlayVerseOfTheDay => 'I-play ang talata ng araw';
-
-  @override
-  String get votdPill => 'Talata ng araw';
-
-  @override
-  String get votdOpenForVoice => 'Bukas para sa tinig';
 
   @override
   String get votdListen => 'Pakinggan';
@@ -395,6 +407,9 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get tagDownloaded => 'Na-download';
+
+  @override
+  String get tagDraft => 'Draft';
 
   @override
   String bibleChaptersReadDetail(int read, int total) {

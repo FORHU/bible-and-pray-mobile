@@ -19,12 +19,26 @@ Future<void> showRegionSheet(BuildContext context) {
   return showAppSheet<void>(context, (context) => const _RegionSheet());
 }
 
+/// Every translation of every Bible language: from the region sheet, and from screens that switch it
+/// in place (a book's page, a chapter).
+/// [selected] is the version on screen. Returns the version picked, or null when closed without
+/// one; the caller hands it to `BibleStore.setVersion`.
+Future<String?> showBibleEditionSheet(BuildContext context, {required String selected}) {
+  return showAppSheet<String>(context, (context) => _BibleEditionPickerSheet(selected: selected));
+}
+
 class _RegionSheet extends StatelessWidget {
   const _RegionSheet();
 
   @override
   Widget build(BuildContext context) =>
       Watch([services.region, services.bible, services.locale], builder: _build);
+
+  Future<void> _chooseEdition(BuildContext context) async {
+    final bible = services.bible;
+    final chosen = await showBibleEditionSheet(context, selected: bible.version);
+    if (chosen != null) await bible.setVersion(chosen);
+  }
 
   Widget _build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -52,8 +66,8 @@ class _RegionSheet extends StatelessWidget {
               _DropdownField(
                 key: const Key('region-bible-language-field'),
                 label: bible.language,
-                sublabel: l10n.bibleSublabel(bible.editionsIn(bible.language).first.translation),
-                onTap: () => showAppSheet<void>(context, (_) => const _BibleLanguagePickerSheet()),
+                sublabel: l10n.bibleSublabel(bible.edition.shortName(l10n)),
+                onTap: () => _chooseEdition(context),
               ),
             ],
           ),
@@ -153,9 +167,12 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
   }
 }
 
-/// Every Bible language, picked from the collapsed Bible-language field.
-class _BibleLanguagePickerSheet extends StatelessWidget {
-  const _BibleLanguagePickerSheet();
+/// Every translation, grouped by language: a language with several (Korean's KRV and OAT) offers
+/// each of them.
+class _BibleEditionPickerSheet extends StatelessWidget {
+  const _BibleEditionPickerSheet({required this.selected});
+
+  final String selected;
 
   @override
   Widget build(BuildContext context) {
@@ -165,16 +182,14 @@ class _BibleLanguagePickerSheet extends StatelessWidget {
       children: [
         SheetHeader(kicker: l10n.regionSheetKicker, title: l10n.bibleLanguageGroupLabel),
         for (final language in bible.languages)
-          _OptionRow(
-            key: Key('lang-$language'),
-            label: language,
-            sublabel: l10n.bibleSublabel(bible.editionsIn(language).first.translation),
-            selected: language == bible.language,
-            onTap: () {
-              bible.setLanguage(language);
-              Navigator.of(context).pop();
-            },
-          ),
+          for (final edition in bible.editionsIn(language))
+            _OptionRow(
+              key: Key('edition-${edition.id}'),
+              label: edition.label(l10n),
+              sublabel: edition.name,
+              selected: edition.id == selected,
+              onTap: () => Navigator.of(context).pop(edition.id),
+            ),
       ],
     );
   }

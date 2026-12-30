@@ -1,5 +1,7 @@
 import 'dart:ui' show TextDirection;
 
+import '../../../l10n/gen/app_localizations.dart';
+import '../../bible/models/edition.dart';
 import '../../bible/models/verse.dart';
 
 /// A downloaded book: the whole text of one book in one translation, readable offline.
@@ -60,7 +62,7 @@ class OfflineBook {
   /// The credit line to show with the saved text, or null when the download did not carry one.
   String? get citation => creditLine(translationName, attribution);
 
-  OfflineBookInfo get info => OfflineBookInfo(version: version, bookId: bookId, bookName: bookName, translation: translation, chapterCount: chapters.length, downloadedAt: downloadedAt);
+  OfflineBookInfo get info => OfflineBookInfo(version: version, bookId: bookId, bookName: bookName, translation: translation, chapterCount: chapters.length, downloadedAt: downloadedAt, isDraft: isDraftAttribution(attribution));
 
   Chapter? chapter(int number) {
     final verses = chapters[number];
@@ -105,7 +107,7 @@ String? creditLine(String? name, String? attribution) {
 
 /// What the library lists without loading every verse.
 class OfflineBookInfo {
-  const OfflineBookInfo({required this.version, required this.bookId, required this.bookName, required this.translation, required this.chapterCount, required this.downloadedAt});
+  const OfflineBookInfo({required this.version, required this.bookId, required this.bookName, required this.translation, required this.chapterCount, required this.downloadedAt, this.isDraft = false});
 
   factory OfflineBookInfo.fromJson(Map<String, dynamic> json) => OfflineBookInfo(
     version: json['version'] as String,
@@ -114,6 +116,7 @@ class OfflineBookInfo {
     translation: json['translation'] as String,
     chapterCount: json['chapterCount'] as int,
     downloadedAt: DateTime.parse(json['downloadedAt'] as String),
+    isDraft: json[draftKey] as bool? ?? false,
   );
 
   final String version;
@@ -123,6 +126,18 @@ class OfflineBookInfo {
   final int chapterCount;
   final DateTime downloadedAt;
 
+  /// Whether the translation was a draft when this copy was saved, from the credit kept with it.
+  final bool isDraft;
+
+  /// Missing from lists saved before the app kept it: see `readOfflineIndex`.
+  static const draftKey = 'isDraft';
+
+  /// "KRV", or "OAT · Draft" for a copy of a draft.
+  String shortName(AppLocalizations l10n) => nameWithDraft(translation, isDraft: isDraft, l10n: l10n);
+
+  /// "OAT · Draft · Downloaded": how a screen names the copy it shows.
+  String downloadedLabel(AppLocalizations l10n) => '${shortName(l10n)} · ${l10n.tagDownloaded}';
+
   Map<String, dynamic> toJson() => {
     'version': version,
     'bookId': bookId,
@@ -130,5 +145,6 @@ class OfflineBookInfo {
     'translation': translation,
     'chapterCount': chapterCount,
     'downloadedAt': downloadedAt.toIso8601String(),
+    draftKey: isDraft,
   };
 }

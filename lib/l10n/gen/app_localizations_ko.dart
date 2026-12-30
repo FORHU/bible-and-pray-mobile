@@ -149,7 +149,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeFeedTabVoices => '목소리';
 
   @override
+  String get homeFeedTabMilestones => '이정표';
+
+  @override
   String get homeFeedCaughtUp => '모두 확인했어요';
+
+  @override
+  String get happeningTodayTitle => '오늘의 소식';
+
+  @override
+  String get happeningTodayLoading => '오늘의 집계를 불러오는 중…';
+
+  @override
+  String get happeningTodayUnavailable => '오늘의 집계를 불러오지 못했습니다.';
+
+  @override
+  String happeningTodayStats(int voices, int requests, int prayers) {
+    return '목소리 $voices개 · 기도 요청 $requests건 · 기도 $prayers건';
+  }
 
   @override
   String get timeAgoNow => '방금';
@@ -219,12 +236,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homePlayVerseOfTheDay => '오늘의 말씀 재생';
-
-  @override
-  String get votdPill => '오늘의 말씀';
-
-  @override
-  String get votdOpenForVoice => '목소리를 기다리는 구절';
 
   @override
   String get votdListen => '듣기';
@@ -389,6 +400,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tagDownloaded => '다운로드됨';
+
+  @override
+  String get tagDraft => '초안';
 
   @override
   String bibleChaptersReadDetail(int read, int total) {

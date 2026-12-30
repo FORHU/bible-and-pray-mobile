@@ -57,7 +57,7 @@ void main() {
     await enterField(tester, 'country-picker-search', 'Japan');
     await tapKey(tester, 'region-JP');
     await tapKey(tester, 'region-bible-language-field');
-    await tapKey(tester, 'lang-Deutsch');
+    await tapKey(tester, 'edition-de-tkw');
     await tapText(tester, '完了');
 
     expect(services.locale.language.code, 'ja');

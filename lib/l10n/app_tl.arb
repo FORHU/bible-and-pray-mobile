@@ -44,7 +44,19 @@
   "homeFeedTabForYou": "Para sa iyo",
   "homeFeedTabPrayerRequests": "Mga kahilingan",
   "homeFeedTabVoices": "Mga tinig",
+  "homeFeedTabMilestones": "Mga tagumpay",
   "homeFeedCaughtUp": "Nabasa mo na lahat",
+  "happeningTodayTitle": "Nangyayari ngayon",
+  "happeningTodayLoading": "Binibilang ang kabuuan ngayong araw…",
+  "happeningTodayUnavailable": "Hindi makuha ang bilang ngayong araw.",
+  "happeningTodayStats": "{voices} tinig · {requests} kahilingan sa panalangin · {prayers} panalangin",
+  "@happeningTodayStats": {
+    "placeholders": {
+      "voices": {"type": "int"},
+      "requests": {"type": "int"},
+      "prayers": {"type": "int"}
+    }
+  },
   "timeAgoNow": "Ngayon lang",
   "timeAgoMinutes": "{count} minuto ang nakalipas",
   "@timeAgoMinutes": {"placeholders": {"count": {"type": "int"}}},
@@ -71,8 +83,6 @@
   "@feedCircleYourCircle": {"placeholders": {"name": {"type": "String"}}},
   "homeOpenVerseOfTheDay": "Buksan ang talata ng araw",
   "homePlayVerseOfTheDay": "I-play ang talata ng araw",
-  "votdPill": "Talata ng araw",
-  "votdOpenForVoice": "Bukas para sa tinig",
   "votdListen": "Pakinggan",
   "votdReferenceWaiting": "{reference} · Hinihintay ang tinig",
   "votdReferenceReadBy": "{reference} · Binasa ni {name}",
@@ -114,6 +124,7 @@
   "booksCountLabel": "{count, plural, =1{1 aklat} other{{count} aklat}}",
   "tagRead": "Nabasa",
   "tagDownloaded": "Na-download",
+  "tagDraft": "Draft",
   "bibleChaptersReadDetail": "{read} / {total} {total, plural, =1{kabanata} other{kabanata}} nabasa",
   "bibleYouVoiced": "Nailagay mo ang tinig mo sa {ref}",
   "bibleVerseInBookFallback": "isang talata sa {book}",

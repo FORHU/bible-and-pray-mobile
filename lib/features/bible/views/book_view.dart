@@ -8,17 +8,21 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/action_card.dart';
+import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../library/components/book_offline_panel.dart';
 import '../../library/models/offline_book.dart';
+import '../components/edition_selector.dart';
 import '../models/book.dart';
+
+const _selectorKey = Key('book-edition-selector');
 
 /// A book: how far you have read it, your voiced verse in it (or the invitation to voice one), its
 /// chapters (the ones you read marked), and downloading its voices for offline listening. With
 /// [version] (from the offline list) it opens the copy on this device even when the Bible could not
-/// load.
+/// load. The translation can be changed here: the same book then shows in the new one.
 class BookView extends StatelessWidget {
   const BookView({super.key, required this.bookId, this.version});
 
@@ -39,16 +43,25 @@ class BookView extends StatelessWidget {
           final bible = services.bible;
           if (bible.isLoaded && (version == null || version == bible.version)) {
             final book = bible.bookById(bookId);
-            if (book != null) return _Online(book: book);
-            if (bible.booksLoading) {
-              return const Center(
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              );
-            }
-            return const _Missing();
+            final selector = EditionSelector(
+              key: _selectorKey,
+              label: bible.edition.label(AppLocalizations.of(context)),
+              onPressed: () => _chooseEdition(context, bible.version),
+            );
+            return book != null
+                ? _Online(book: book, selector: selector)
+                : _Unavailable(selector: selector);
           }
           final download = _download();
-          if (download != null) return _Offline(info: download);
+          if (download != null) {
+            return _Offline(
+              info: download,
+              // Without a connection there is nothing to choose from: only this copy.
+              onChooseEdition: bible.isLoaded
+                  ? () => _chooseEdition(context, download.version)
+                  : null,
+            );
+          }
           if (bible.error != null) return const _Missing();
           return const Center(
             child: CircularProgressIndicator(strokeWidth: 2.5),
@@ -57,6 +70,13 @@ class BookView extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _chooseEdition(BuildContext context, String current) =>
+      chooseEdition(
+        context,
+        current: current,
+        reopenAt: version == null ? null : (_) => '/bible/$bookId',
+      );
 
   OfflineBookInfo? _download() {
     for (final d in services.library.downloads) {
@@ -69,9 +89,10 @@ class BookView extends StatelessWidget {
 }
 
 class _Online extends StatelessWidget {
-  const _Online({required this.book});
+  const _Online({required this.book, required this.selector});
 
   final Book book;
+  final Widget selector;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +105,7 @@ class _Online extends StatelessWidget {
           book: book.name,
           scene: book.artwork,
           seed: book.artworkSeed,
-          pill: '${bible.edition.language} · ${bible.edition.translation}',
+          trailing: selector,
           line: l10n.bibleChapterHeroLine(
             book.chapters,
             book.percentRead,
@@ -122,20 +143,29 @@ class _Online extends StatelessWidget {
 }
 
 class _Offline extends StatelessWidget {
-  const _Offline({required this.info});
+  const _Offline({required this.info, this.onChooseEdition});
 
   final OfflineBookInfo info;
+  final VoidCallback? onChooseEdition;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final label = info.downloadedLabel(l10n);
     return TabScreen(
       children: [
         _Hero(
           book: info.bookName,
           scene: Scene.lake,
           seed: 4,
-          pill: '${info.translation} · ${l10n.tagDownloaded}',
+          trailing: switch (onChooseEdition) {
+            final choose? => EditionSelector(
+              key: _selectorKey,
+              label: label,
+              onPressed: choose,
+            ),
+            null => Pill(label),
+          },
           line: l10n.bibleOfflineHeroLine(info.chapterCount),
         ),
         KeepNote(l10n.bibleOfflineReadingNote),
@@ -150,19 +180,72 @@ class _Offline extends StatelessWidget {
   }
 }
 
+/// The chosen translation does not have this book on screen: its books are loading, could not
+/// load, or do not include this one. The selector stays, so another translation is one tap away.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.selector});
+
+  final Widget selector;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final bible = services.bible;
+    return TabScreen(
+      children: [
+        _Hero(scene: Scene.lake, seed: 4, trailing: selector),
+        if (bible.booksLoading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          )
+        else if (bible.booksError != null)
+          Panel(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                l10n.bibleBooksLoadFailed(bible.language),
+                style: AppText.h3,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                l10n.loadFailedBody,
+                style: AppText.muted,
+                textAlign: TextAlign.center,
+              ),
+              AppButton(
+                key: const Key('book-retry'),
+                label: l10n.loadFailedRetry,
+                variant: AppButtonVariant.white,
+                small: true,
+                onPressed: bible.retryBooks,
+              ),
+            ],
+          )
+        else
+          const _Missing(),
+      ],
+    );
+  }
+}
+
 class _Hero extends StatelessWidget {
   const _Hero({
-    required this.book,
+    this.book = '',
     required this.scene,
     required this.seed,
-    required this.pill,
-    required this.line,
+    required this.trailing,
+    this.line = '',
   });
 
   final String book;
   final Scene scene;
   final int seed;
-  final String pill;
+
+  /// The translation, top right: a selector, or a plain pill when there is no choice.
+  final Widget trailing;
   final String line;
 
   @override
@@ -188,7 +271,8 @@ class _Hero extends StatelessWidget {
                 onPressed: () =>
                     context.canPop() ? context.pop() : context.go('/bible'),
               ),
-              Flexible(child: Pill(pill)),
+              const SizedBox(width: 8),
+              Flexible(child: trailing),
             ],
           ),
           Align(

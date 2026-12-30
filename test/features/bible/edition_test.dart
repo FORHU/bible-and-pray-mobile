@@ -1,6 +1,7 @@
-import 'dart:ui' show TextDirection;
+import 'dart:ui' show Locale, TextDirection;
 
 import 'package:biblenprayer/features/bible/models/edition.dart';
+import 'package:biblenprayer/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _row([Map<String, dynamic> extra = const {}]) => {
@@ -57,5 +58,37 @@ void main() {
           .textDirection,
       TextDirection.rtl,
     );
+  });
+
+  group('a draft', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final ko = lookupAppLocalizations(const Locale('ko'));
+
+    Edition edition(String abbreviation, String attribution) => Edition.fromJson(
+      _row({'name': 'Bible: $abbreviation', 'abbreviation': abbreviation, 'language': '한국어', 'attribution': attribution}),
+    );
+
+    test('is marked wherever it is named, in the interface language', () {
+      final oat = edition('OAT', 'Draft — not yet human-approved. Open AI Translation (ko-oat).');
+      expect(oat.isDraft, isTrue);
+      expect(oat.shortName(en), 'OAT · Draft');
+      expect(oat.label(en), '한국어 · OAT · Draft');
+      expect(oat.fullName(en), 'Bible: OAT · Draft');
+      expect(oat.shortName(ko), 'OAT · 초안');
+    });
+
+    test('loses the mark once the API stops calling it one', () {
+      expect(edition('OAT', 'Open AI Translation (ko-oat).').shortName(en), 'OAT');
+    });
+
+    test('already named one is not marked twice', () {
+      expect(edition('TL-DRAFT', 'Draft. Translated by AI.').shortName(en), 'TL-DRAFT');
+    });
+
+    test('published translations are not marked, even with some chapters unreviewed', () {
+      final krv = edition('KRV', 'Korean Revised Version (개역한글판). Some chapters show our own new translation, not yet reviewed.');
+      expect(krv.isDraft, isFalse);
+      expect(krv.label(en), '한국어 · KRV');
+    });
   });
 }

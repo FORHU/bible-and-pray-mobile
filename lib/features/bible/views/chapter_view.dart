@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,6 +17,7 @@ import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
 import '../../../shared/components/photo_card.dart';
 import '../../notifications/sheets/reminder_offer_sheet.dart';
+import '../components/edition_selector.dart';
 import '../components/next_verse_card.dart';
 import '../components/reader.dart';
 import '../components/text_size_control.dart';
@@ -25,9 +27,25 @@ import '../models/verse.dart';
 import '../sheets/verse_sheet.dart';
 import '../stores/chapter_store.dart';
 
+/// The translation and chapter a circle set for its members to read. Marking that chapter read
+/// counts for the circle in whichever translation the member reads it.
+typedef CircleAssignment = ({String version, int chapter});
+
+/// The query of a chapter opened from a circle's reading: the translation on screen and, apart
+/// from it, what the circle [assigned], which changing translation or paging never alters.
+Map<String, String> circleReadingQuery({
+  required String version,
+  required CircleAssignment assigned,
+}) => {
+  'version': version,
+  'from': 'circle',
+  'circleVersion': assigned.version,
+  'circleChapter': '${assigned.chapter}',
+};
+
 /// A chapter, verse by verse, each with its one voice or open for the next reader, and "Mark as
 /// read" at the end. [version] comes from the offline list; otherwise the chosen translation is
-/// used.
+/// used. The translation can be changed here: the same chapter then shows in the new one.
 class ChapterView extends StatelessWidget {
   const ChapterView({
     super.key,
@@ -63,11 +81,24 @@ class ChapterView extends StatelessWidget {
             );
           }
           final v = version ?? bible.version;
+          final inBible = v == bible.version ? bible.bookById(book) : null;
+          // Just switched to this translation: its books say how many chapters this one has.
+          if (v == bible.version && inBible == null && bible.booksLoading) {
+            return const Center(
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            );
+          }
+          // Translations divide some books differently (Malachi has 3 chapters or 4): past the
+          // end, the last chapter is the one that holds the text.
+          final last = bible.chapterCountIn(v, book);
+          final number = last == null ? chapter : math.min(chapter, last);
           return _ChapterScreen(
-            key: ValueKey('$v/$book/$chapter'),
+            key: ValueKey('$v/$book/$number'),
             version: v,
             bookId: book,
-            number: chapter,
+            number: number,
+            requested: chapter,
+            pinned: version != null,
           );
         },
       ),
@@ -81,11 +112,19 @@ class _ChapterScreen extends StatefulWidget {
     required this.version,
     required this.bookId,
     required this.number,
+    required this.requested,
+    required this.pinned,
   });
 
   final String version;
   final String bookId;
   final int number;
+
+  /// The chapter in the address: past [number] when this translation has fewer.
+  final int requested;
+
+  /// Whether the address names the version, rather than following the chosen translation.
+  final bool pinned;
 
   @override
   State<_ChapterScreen> createState() => _ChapterScreenState();
@@ -118,8 +157,131 @@ class _ChapterScreenState extends State<_ChapterScreen> {
     super.dispose();
   }
 
+  /// What the circle set, when this chapter was opened from its reading. Paging through that
+  /// reading, or changing its translation, stays in it, so the back button and swiping back still
+  /// return to the circle.
+  CircleAssignment? _assignment(BuildContext context) {
+    if (GoRouter.maybeOf(context) == null) return null;
+    final query = GoRouterState.of(context).uri.queryParameters;
+    if (query['from'] != 'circle') return null;
+    return (
+      version: query['circleVersion'] ?? widget.version,
+      chapter: int.tryParse(query['circleChapter'] ?? '') ?? widget.requested,
+    );
+  }
+
+  static String _circleQuery(String version, CircleAssignment assigned) =>
+      '?${Uri(queryParameters: circleReadingQuery(version: version, assigned: assigned)).query}';
+
+  /// The chapter "Mark as read" is about: the circle's own while its assigned chapter is on screen,
+  /// whatever the translation, else the one shown.
+  CircleAssignment _markTarget(BuildContext context) {
+    final assigned = _assignment(context);
+    if (assigned != null) {
+      final last = services.bible.chapterCountIn(
+        widget.version,
+        widget.bookId,
+      );
+      final shownAs = last == null
+          ? assigned.chapter
+          : math.min(assigned.chapter, last);
+      if (widget.number == shownAs) return assigned;
+    }
+    return (version: widget.version, chapter: widget.number);
+  }
+
+  Future<void> _chooseEdition(BuildContext context) {
+    final here = '/bible/${widget.bookId}/${widget.requested}';
+    final assigned = _assignment(context);
+    return chooseEdition(
+      context,
+      current: widget.version,
+      reopenAt: !widget.pinned
+          ? null
+          : (version) {
+              if (assigned == null) return here;
+              services.bible.rememberCircleEdition(assigned.version, version);
+              return '$here${_circleQuery(version, assigned)}';
+            },
+    );
+  }
+
+  /// The translation of this chapter; a selector when there are others to choose from (offline,
+  /// with only a downloaded copy, there are not).
+  Widget _edition(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final bible = services.bible;
+    final edition = bible.isLoaded
+        ? bible.editions.where((e) => e.id == widget.version).firstOrNull
+        : null;
+    final label =
+        edition?.label(l10n) ??
+        store.download?.downloadedLabel(l10n) ??
+        l10n.tagDownloaded;
+    if (!bible.isLoaded) return Pill(label);
+    return EditionSelector(
+      key: const Key('chapter-edition-selector'),
+      label: label,
+      onPressed: () => _chooseEdition(context),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([store, services.bible]),
+      // The selector stays when a chapter cannot load, so another translation is one tap away.
+      builder: (context, _) => store.error != null && services.bible.isLoaded
+          ? _failed(context)
+          : _loaded(context),
+    );
+  }
+
+  Widget _failed(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final bible = services.bible;
+    final book = widget.version == bible.version
+        ? bible.bookById(widget.bookId)
+        : null;
+    return TabScreen(
+      children: [
+        _Hero(
+          book: book?.name,
+          number: widget.number,
+          edition: _edition(context),
+          of: book?.chapters,
+          back: '/bible/${widget.bookId}',
+        ),
+        Panel(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              l10n.loadFailedTitle,
+              style: AppText.h3,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              l10n.loadFailedBody,
+              style: AppText.muted,
+              textAlign: TextAlign.center,
+            ),
+            AppButton(
+              key: const Key('chapter-retry'),
+              label: l10n.loadFailedRetry,
+              variant: AppButtonVariant.white,
+              small: true,
+              onPressed: () {
+                if (bible.booksError != null) unawaited(bible.retryBooks());
+                unawaited(store.load(force: true));
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _loaded(BuildContext context) {
     return StoreGate(
       stores: [store],
       alsoListenTo: [services.player, services.bible],
@@ -131,28 +293,21 @@ class _ChapterScreenState extends State<_ChapterScreen> {
             ? bible.bookById(widget.bookId)
             : null;
         final chapters = book?.chapters;
-        final edition = bible.isLoaded
-            ? bible.editions.where((e) => e.id == widget.version).firstOrNull
-            : null;
-        final label = edition == null
-            ? l10n.tagDownloaded
-            : '${edition.language} · ${edition.translation}';
         final query = bible.isLoaded && widget.version == bible.version
             ? ''
             : '?version=${widget.version}';
-        // Paging through a circle's reading stays in that reading, so the back button and
-        // swiping back still return to the circle.
-        final fromCircle =
-            GoRouter.maybeOf(context) != null &&
-            GoRouterState.of(context).uri.queryParameters['from'] == 'circle';
-        final pagerQuery = fromCircle
-            ? '?${Uri(queryParameters: {'version': widget.version, 'from': 'circle'}).query}'
-            : query;
+        final assigned = _assignment(context);
+        final pagerQuery = assigned == null
+            ? query
+            : _circleQuery(widget.version, assigned);
+        final mark = _markTarget(context);
         return TabScreen(
           children: [
             _Hero(
-              chapter: ch,
-              edition: label,
+              book: ch.book,
+              number: ch.number,
+              scene: ch.artwork,
+              edition: _edition(context),
               of: chapters,
               back: '/bible/${widget.bookId}$query',
             ),
@@ -202,9 +357,9 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               ),
             ),
             _MarkAsRead(
-              version: widget.version,
+              version: mark.version,
               bookId: widget.bookId,
-              chapter: widget.number,
+              chapter: mark.chapter,
             ),
             _Pager(
               bookId: widget.bookId,
@@ -212,10 +367,6 @@ class _ChapterScreenState extends State<_ChapterScreen> {
               chapters: chapters ?? store.downloadedChapterCount,
               query: pagerQuery,
             ),
-            if (edition != null)
-              FinePrint(edition.citation)
-            else if (store.downloadCitation case final citation?)
-              FinePrint(citation),
           ],
         );
       },
@@ -296,16 +447,21 @@ String verseKey(Verse verse) =>
 
 class _Hero extends StatelessWidget {
   const _Hero({
-    required this.chapter,
+    required this.book,
+    required this.number,
+    this.scene = Scene.dawn,
     required this.edition,
     required this.of,
     required this.back,
   });
 
-  final Chapter chapter;
+  /// The book's name in the translation on screen; null when that could not load.
+  final String? book;
+  final int number;
+  final Scene scene;
 
-  /// "English · ASV".
-  final String edition;
+  /// "English · ASV", to tap for another when there is one.
+  final Widget edition;
   final int? of;
   final String back;
 
@@ -321,8 +477,8 @@ class _Hero extends StatelessWidget {
     // back button returns there, just like swiping back does.
     final pushed = context.isOpenedOver;
     return PhotoCard(
-      scene: chapter.artwork,
-      seed: 3 + chapter.number,
+      scene: scene,
+      seed: 3 + number,
       height: 170,
       child: Stack(
         children: [
@@ -333,9 +489,9 @@ class _Hero extends StatelessWidget {
                 icon: LucideIcons.chevronLeft,
                 iconSize: 20,
                 key: const Key('chapter-back'),
-                semanticLabel: returnToCircle || pushed
+                semanticLabel: returnToCircle || pushed || book == null
                     ? l10n.genericBack
-                    : l10n.bibleBackToBook(chapter.book),
+                    : l10n.bibleBackToBook(book!),
                 // Pop whenever there is a page under this one, so the button goes where
                 // swiping back goes: the book when read from the Bible tab, or the screen
                 // the chapter was opened from. A chapter opened straight from a link has
@@ -343,7 +499,8 @@ class _Hero extends StatelessWidget {
                 onPressed: () =>
                     context.canPop() ? context.pop() : context.go(back),
               ),
-              Flexible(child: Pill(edition)),
+              const SizedBox(width: 8),
+              Flexible(child: edition),
             ],
           ),
           Align(
@@ -354,20 +511,21 @@ class _Hero extends StatelessWidget {
               children: [
                 Text(
                   of == null
-                      ? l10n.bibleChapterLabelPlain(chapter.number)
-                      : l10n.bibleChapterOf(chapter.number, of!),
+                      ? l10n.bibleChapterLabelPlain(number)
+                      : l10n.bibleChapterOf(number, of!),
                   style: TextStyle(
                     fontSize: 13,
                     color: AppColors.card.withValues(alpha: .85),
                   ),
                 ),
-                Text(
-                  '${chapter.book} ${chapter.number}',
-                  style: AppText.h1.copyWith(
-                    fontSize: 28,
-                    color: AppColors.card,
+                if (book != null)
+                  Text(
+                    '$book $number',
+                    style: AppText.h1.copyWith(
+                      fontSize: 28,
+                      color: AppColors.card,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

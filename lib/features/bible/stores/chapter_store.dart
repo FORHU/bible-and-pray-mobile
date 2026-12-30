@@ -3,6 +3,7 @@ import 'dart:ui' show TextDirection;
 import '../../../app/api/api_exception.dart';
 import '../../../shared/audio/recorder.dart';
 import '../../../shared/loadable_store.dart';
+import '../../library/models/offline_book.dart';
 import '../../library/offline/offline_library.dart';
 import '../../library/stores/offline_voices_store.dart';
 import '../api/bible_repository.dart';
@@ -39,7 +40,7 @@ class ChapterStore extends LoadableStore {
 
   Chapter? _chapter;
   Map<int, Reading> _readings = const {};
-  int? _downloadedChapterCount;
+  OfflineBookInfo? _download;
   bool _voicesUnavailable = false;
   bool _voiceServiceUnavailable = false;
   bool _voicesFromDownload = false;
@@ -50,7 +51,7 @@ class ChapterStore extends LoadableStore {
   Future<void> fetch() async {
     final book = await _offline?.read(version, bookId);
     final downloaded = book?.chapter(number);
-    _downloadedChapterCount = downloaded == null ? null : book!.chapters.length;
+    _download = downloaded == null ? null : book!.info;
     _textDirection = book?.textDirection ?? _translationDirection();
     _downloadCitation = book?.citation;
     _voicesFromDownload = false;
@@ -131,9 +132,13 @@ class ChapterStore extends LoadableStore {
   Chapter get chapter => _chapter!;
 
   /// Read from the copy saved on this device.
-  bool get isFromDownload => _downloadedChapterCount != null;
+  bool get isFromDownload => _download != null;
 
-  int? get downloadedChapterCount => _downloadedChapterCount;
+  /// The downloaded copy this chapter is read from, which names its translation when the catalogue
+  /// of translations cannot load (offline). Null when read from the API.
+  OfflineBookInfo? get download => _download;
+
+  int? get downloadedChapterCount => _download?.chapterCount;
 
   /// Offline, playing the voices downloaded with the book (recording waits for a connection).
   bool get voicesFromDownload => _voicesFromDownload;
