@@ -124,6 +124,7 @@
   "booksCountLabel": "{count, plural, =1{1 libro} other{{count} libros}}",
   "tagRead": "Leído",
   "tagDownloaded": "Descargado",
+  "tagDraft": "Borrador",
   "bibleChaptersReadDetail": "{read} / {total} {total, plural, =1{capítulo} other{capítulos}} leídos",
   "bibleYouVoiced": "Pusiste tu voz en {ref}",
   "bibleVerseInBookFallback": "un versículo en {book}",

@@ -204,7 +204,11 @@ class _OfflineBooks extends StatelessWidget {
             BookRow(
               key: Key('offline-${book.id}'),
               book: book,
-              detail: l10n.pointsBookDetailLabel(book.chapters, bible.edition.translation),
+              // The translations on this device, which may not be the chosen one.
+              detail: l10n.pointsBookDetailLabel(
+                book.chapters,
+                [for (final d in library.downloads) if (d.bookId == book.id) d.shortName(l10n)].join(', '),
+              ),
               showProgress: false,
               trailing: library.isDownloaded(book.id, bible.version)
                   ? StatusTag(l10n.tagDownloaded, positive: true)

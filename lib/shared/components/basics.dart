@@ -86,10 +86,13 @@ class ProgressBar extends StatelessWidget {
 
 /// Rounded label on a photo: dark glass by default, white when [light]. Icons are star yellow.
 class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, this.icon, this.iconColor, this.light = false});
+  const Pill(this.label, {super.key, this.icon, this.iconColor, this.light = false, this.trailingIcon});
 
   final String label;
   final IconData? icon;
+
+  /// After the label: a chevron when the pill opens something.
+  final IconData? trailingIcon;
   final Color? iconColor;
   final bool light;
 
@@ -120,6 +123,7 @@ class Pill extends StatelessWidget {
                 ),
               ),
             ),
+            if (trailingIcon != null) ...[const SizedBox(width: 5), Icon(trailingIcon, size: 13, color: fg)],
           ],
         ),
       ),

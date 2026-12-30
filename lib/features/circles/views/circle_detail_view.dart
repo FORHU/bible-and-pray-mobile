@@ -21,6 +21,7 @@ import '../../../shared/components/voice.dart';
 import '../../../shared/people.dart';
 import '../../../shared/relative_time.dart';
 import '../../bible/models/recent_reading.dart';
+import '../../bible/views/chapter_view.dart' show circleReadingQuery;
 import '../api/circle_repository.dart';
 import 'circle_reading_picker.dart';
 import 'circles_view.dart' show circleVisibilityLabel;
@@ -816,7 +817,9 @@ class _CircleDetailViewState extends State<CircleDetailView> {
       await services.bible.reading.sync(reference.version);
       if (!mounted) return;
       final uri = Uri(pathSegments: ['', 'bible', reference.bookId, '${reference.chapter}'],
-          queryParameters: {'version': reference.version, 'from': 'circle'});
+          queryParameters: circleReadingQuery(
+              version: services.bible.circleEditionFor(reference.version),
+              assigned: (version: reference.version, chapter: reference.chapter)));
       await context.push<void>(uri.toString());
       // A member can return while the reader is still sending their chapter mark.
       if (mounted) await services.bible.reading.sync(reference.version);
@@ -848,7 +851,7 @@ class _CircleDetailViewState extends State<CircleDetailView> {
       else ...[
         if (selection != null && reference != null) ...[
           Text('${book?.name ?? reference.bookId} ${reference.chapter}', style: AppText.h1),
-          Text(edition?.name ?? reference.version, style: AppText.muted),
+          Text(edition?.fullName(l10n) ?? reference.version, style: AppText.muted),
           Text(l10n.circleReadingSetBy(selection.setterName, relativeTime(l10n, selection.setAt)), style: AppText.muted),
           Text(l10n.circleReadingCount(selection.readCount), style: AppText.h2),
           AppButton(key: const Key('circle-reading-open'), label: l10n.circleReadingOpen,

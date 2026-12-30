@@ -912,10 +912,125 @@ void main() {
       final location = GoRouter.of(tester.element(find.byKey(const Key('chapter-back'))))
           .routerDelegate.currentConfiguration.last;
       expect((location as ImperativeRouteMatch).matches.uri.toString(),
-          '/bible/john/4?version=en-asv&from=circle');
+          '/bible/john/4?version=en-asv&from=circle&circleVersion=en-asv&circleChapter=3');
       await tapKey(tester, 'chapter-back');
       expect(find.text('Shared Bible reading'), findsOneWidget);
       expect(find.text('5 members have read this chapter'), findsOneWidget);
+    });
+
+    group('reading the shared chapter in another translation', () {
+      /// Opens the circle's reading of [bookId] [chapter] (ASV). [methods] collects every call made
+      /// about the assignment; its count is the members the example server has as having read it.
+      Future<List<String>> openReading(WidgetTester tester, {String bookId = 'john', int chapter = 3}) async {
+        final methods = <String>[];
+        await openBoard(tester, (_) async => throw StateError('Unexpected POST'), startOnUpdates: true,
+          reading: (req) async {
+            methods.add(req.method);
+            final read = await services.bible.repository.fetchReadChapters('en-asv');
+            return selection(
+              reference: {'version': 'en-asv', 'bookId': bookId, 'chapter': chapter},
+              count: (read[bookId] ?? const {}).contains(chapter) ? 5 : 4,
+            );
+          });
+        // The example reader may have read it already; start from not read.
+        await services.bible.reading.setRead('en-asv', bookId, chapter, read: false);
+        await tapText(tester, 'Bible');
+        await tapKey(tester, 'circle-reading-refresh');
+        expect(find.text('4 members have read this chapter'), findsOneWidget);
+        await tapKey(tester, 'circle-reading-open');
+        return methods;
+      }
+
+      Future<void> readIn(WidgetTester tester, String version) async {
+        await tapKey(tester, 'chapter-edition-selector');
+        await tapKey(tester, 'edition-$version');
+      }
+
+      Finder inEdition(String label) => find.descendant(
+        of: find.byKey(const Key('chapter-edition-selector')), matching: find.text(label));
+
+      bool isRead(String version, String bookId, int chapter) =>
+          services.bible.reading.isRead(version, bookId, chapter);
+
+      testWidgets('marking it read counts for the circle, whose assignment is untouched', (tester) async {
+        final methods = await openReading(tester);
+        await readIn(tester, 'de-tkw');
+        expect(inEdition('Deutsch · TKW'), findsOneWidget);
+
+        await tapKey(tester, 'mark-read');
+
+        expect(find.text('Marked as read'), findsOneWidget);
+        expect(isRead('en-asv', 'john', 3), isTrue);
+        expect(isRead('de-tkw', 'john', 3), isFalse, reason: 'one completion, on the assignment');
+        await tapKey(tester, 'chapter-back');
+        expect(find.text('5 members have read this chapter'), findsOneWidget);
+        expect(methods, everyElement('GET'), reason: 'no new assignment was made');
+      });
+
+      testWidgets('the mark follows the assignment through every translation, and can be undone in any', (tester) async {
+        await openReading(tester);
+        await tapKey(tester, 'mark-read');
+        await readIn(tester, 'de-tkw');
+        expect(find.text('Marked as read'), findsOneWidget);
+
+        await readIn(tester, 'arb-kehm');
+        await tapKey(tester, 'mark-read');
+        expect(find.text('Mark as read'), findsOneWidget);
+        expect(isRead('en-asv', 'john', 3), isFalse);
+
+        await tapKey(tester, 'chapter-back');
+        expect(find.text('4 members have read this chapter'), findsOneWidget);
+      });
+
+      testWidgets('opening it again keeps the translation chosen', (tester) async {
+        await openReading(tester);
+        await readIn(tester, 'de-tkw');
+        await tapKey(tester, 'chapter-back');
+
+        await tapKey(tester, 'circle-reading-open');
+
+        expect(inEdition('Deutsch · TKW'), findsOneWidget);
+        await tapKey(tester, 'mark-read');
+        expect(isRead('en-asv', 'john', 3), isTrue);
+      });
+
+      testWidgets('without a choice it opens in the circle’s translation, whatever the app uses', (tester) async {
+        await openReading(tester);
+        await tapKey(tester, 'chapter-back');
+        await services.bible.setVersion('de-tkw');
+        await settle(tester);
+
+        await tapKey(tester, 'circle-reading-open');
+
+        expect(inEdition('English · ASV'), findsOneWidget);
+      });
+
+      testWidgets('a chapter paged to is your own reading; coming back is the circle’s again', (tester) async {
+        await openReading(tester);
+        await readIn(tester, 'de-tkw');
+        await tapKey(tester, 'next-chapter');
+        await tapKey(tester, 'mark-read');
+        expect(isRead('de-tkw', 'john', 4), isTrue);
+        expect(isRead('en-asv', 'john', 3), isFalse);
+
+        await tapKey(tester, 'previous-chapter');
+        expect(find.text('Mark as read'), findsOneWidget);
+        await tapKey(tester, 'mark-read');
+        expect(isRead('en-asv', 'john', 3), isTrue);
+      });
+
+      testWidgets('a chapter the other translation numbers differently still completes the assigned one', (tester) async {
+        await openReading(tester, bookId: 'malachi', chapter: 4);
+        await readIn(tester, 'de-tkw');
+        expect(find.text('Chapter 3 of 3'), findsOneWidget);
+
+        await tapKey(tester, 'mark-read');
+
+        expect(isRead('en-asv', 'malachi', 4), isTrue);
+        expect(isRead('en-asv', 'malachi', 3), isFalse);
+        await tapKey(tester, 'chapter-back');
+        expect(find.text('5 members have read this chapter'), findsOneWidget);
+      });
     });
 
     testWidgets('admin saves once and shows only the returned selection and Updates', (tester) async {

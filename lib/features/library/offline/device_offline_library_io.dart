@@ -78,7 +78,9 @@ class FileOfflineLibrary implements OfflineLibrary {
     final file = _index(dir);
     if (await file.exists()) {
       try {
-        return [for (final e in jsonDecode(await file.readAsString()) as List<dynamic>) OfflineBookInfo.fromJson(e as Map<String, dynamic>)];
+        final index = await readOfflineIndex(await file.readAsString(), read);
+        if (index.completed) await _tryWriteIndex(dir, index.infos);
+        return index.infos;
       } on Object {
         // Damaged: rebuilt below from the book files.
       }
@@ -105,6 +107,15 @@ class FileOfflineLibrary implements OfflineLibrary {
 
   Future<void> _writeIndex(Directory dir, List<OfflineBookInfo> infos) async {
     await _write(_index(dir), jsonEncode([for (final i in infos) i.toJson()]));
+  }
+
+  /// Saves a completed list, so the books are not read again. A full disk only means next time.
+  Future<void> _tryWriteIndex(Directory dir, List<OfflineBookInfo> infos) async {
+    try {
+      await _writeIndex(dir, infos);
+    } on Object {
+      // The list itself is right; only saving it failed.
+    }
   }
 
   /// Writes a temporary file and then renames it, so a crash never leaves half a file.

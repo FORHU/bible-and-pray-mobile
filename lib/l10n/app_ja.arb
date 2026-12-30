@@ -124,6 +124,7 @@
   "booksCountLabel": "{count, plural, =1{1書} other{{count}書}}",
   "tagRead": "既読",
   "tagDownloaded": "ダウンロード済み",
+  "tagDraft": "草稿",
   "bibleChaptersReadDetail": "{total}{total, plural, =1{章} other{章}}中{read}章 既読",
   "bibleYouVoiced": "{ref}に声を加えました",
   "bibleVerseInBookFallback": "{book}の聖句",

@@ -37,7 +37,7 @@ void main() {
 
       await tapKey(tester, 'top-bar-region');
       await tapKey(tester, 'region-bible-language-field');
-      await tapKey(tester, 'lang-Deutsch');
+      await tapKey(tester, 'edition-de-tkw');
       await tapText(tester, 'Done');
 
       expect(find.text('Deutsch · TKW · Round 1'), findsOneWidget);
@@ -71,7 +71,7 @@ void main() {
       await tapKey(tester, 'top-bar-region');
       final before = services.region.country.code;
       await tapKey(tester, 'region-bible-language-field');
-      await tapKey(tester, 'lang-Deutsch');
+      await tapKey(tester, 'edition-de-tkw');
       await tapText(tester, 'Done');
 
       expect(services.region.country.code, before);
@@ -82,7 +82,7 @@ void main() {
       await tapKey(tester, 'nav-bible');
       await tapKey(tester, 'top-bar-region');
       await tapKey(tester, 'region-bible-language-field');
-      await tapKey(tester, 'lang-العربية');
+      await tapKey(tester, 'edition-arb-kehm');
       await tapText(tester, 'Done');
       expect(find.text('العربية · KEHM · Round 1'), findsOneWidget);
 
@@ -103,7 +103,7 @@ void main() {
       await tapKey(tester, 'nav-bible');
       await tapKey(tester, 'top-bar-region');
       await tapKey(tester, 'region-bible-language-field');
-      await tapKey(tester, 'lang-العربية');
+      await tapKey(tester, 'edition-arb-kehm');
       await tapText(tester, 'Done');
       await tapKey(tester, 'nav-home');
 

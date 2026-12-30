@@ -8,6 +8,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/components/app_button.dart';
 import '../../../shared/components/basics.dart';
 import '../../../shared/components/layout.dart';
+import '../models/offline_book.dart';
 import '../offline/voice_pack_storage.dart';
 import '../stores/offline_voices_store.dart';
 
@@ -32,8 +33,8 @@ class BookOfflinePanel extends StatelessWidget {
     final library = services.library;
     final voices = services.voices;
     final version = services.bible.version;
-    final translation = services.bible.edition.translation;
-    final textSaved = library.isDownloaded(bookId, version);
+    final saved = library.downloads.where((d) => d.bookId == bookId && d.version == version).firstOrNull;
+    final textSaved = saved != null;
     final voicesSaved = voices.isDownloaded(bookId, version);
     final offered = voices.supported && services.bible.edition.offlineVoices;
     final complete = voicesSaved || (textSaved && !offered);
@@ -56,13 +57,13 @@ class BookOfflinePanel extends StatelessWidget {
         AppButton(label: l10n.loadFailedRetry, small: true, variant: AppButtonVariant.white, onPressed: () => library.load(force: true)),
       ]);
       // What is on this device does not need the server: it still reads, and can be removed.
-      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
+      if (textSaved || voicesSaved) children.addAll(_onDevice(context, l10n, version, saved, voicesSaved: voicesSaved));
     } else if (!library.isLoaded) {
       children.add(const LinearProgressIndicator(minHeight: 2));
     } else if (textProgress != null || voicesProgress != null) {
       children.addAll(_progress(l10n, version, textProgress: textProgress, voicesProgress: voicesProgress));
     } else if (complete) {
-      children.addAll(_onDevice(context, l10n, version, translation, voicesSaved: voicesSaved));
+      children.addAll(_onDevice(context, l10n, version, saved, voicesSaved: voicesSaved));
     } else if (library.needsAccount) {
       children.add(Text(l10n.offlineSignInToDownload, style: AppText.small));
     } else if (!offered) {
@@ -117,13 +118,19 @@ class BookOfflinePanel extends StatelessWidget {
     BuildContext context,
     AppLocalizations l10n,
     String version,
-    String translation, {
+    OfflineBookInfo? saved, {
     required bool voicesSaved,
-  }) => [
-    Text(voicesSaved ? l10n.offlineVoicesOnDevice(bookName) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
-    _removeButton(context, l10n, version),
-    FinePrint(l10n.offlineDownloadAgainNote, center: false),
-  ];
+  }) {
+    final edition = services.bible.edition;
+    final translation = saved?.shortName(l10n) ?? edition.shortName(l10n);
+    // The voices' note names no translation, except a draft: that is always said.
+    final voiced = saved?.isDraft ?? edition.isDraft ? '$bookName ($translation)' : bookName;
+    return [
+      Text(voicesSaved ? l10n.offlineVoicesOnDevice(voiced) : l10n.offlineOnDeviceNote(bookName, translation), style: AppText.small),
+      _removeButton(context, l10n, version),
+      FinePrint(l10n.offlineDownloadAgainNote, center: false),
+    ];
+  }
 
   Widget _removeButton(BuildContext context, AppLocalizations l10n, String version) => _comfortable(
     AppButton(

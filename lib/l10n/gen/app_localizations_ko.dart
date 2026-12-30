@@ -402,6 +402,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tagDownloaded => '다운로드됨';
 
   @override
+  String get tagDraft => '초안';
+
+  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,

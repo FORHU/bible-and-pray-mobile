@@ -175,6 +175,7 @@
   "@booksCountLabel": {"placeholders": {"count": {"type": "int"}}},
   "tagRead": "Read",
   "tagDownloaded": "Downloaded",
+  "tagDraft": "Draft",
   "bibleChaptersReadDetail": "{read} / {total} {total, plural, =1{chapter} other{chapters}} read",
   "@bibleChaptersReadDetail": {
     "placeholders": {

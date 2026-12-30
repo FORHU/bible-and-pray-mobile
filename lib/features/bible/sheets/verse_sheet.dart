@@ -189,7 +189,7 @@ class _VerseSheetState extends State<VerseSheet> {
         final edition = services.bible.isLoaded ? services.bible.editions.where((e) => e.id == store.version).firstOrNull : null;
         return SheetBody(
           children: [
-            SheetHeader(kicker: [verse.reference, if (edition != null) edition.language, if (edition != null) edition.translation].join(' · ')),
+            SheetHeader(kicker: [verse.reference, ?edition?.label(l10n) ?? store.download?.shortName(l10n)].join(' · ')),
             SizedBox(
               width: double.infinity,
               child: Text(verse.text, textDirection: store.textDirection, style: AppText.scripture.copyWith(fontSize: 26, height: 1.3)),
