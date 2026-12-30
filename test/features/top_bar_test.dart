@@ -45,7 +45,7 @@ void main() {
 
     await tapKey(tester, 'top-bar-region');
     await tapKey(tester, 'region-bible-language-field');
-    await tapKey(tester, 'lang-Deutsch');
+    await tapKey(tester, 'edition-de-tkw');
     await tapText(tester, 'Done');
     await settle(tester);
 

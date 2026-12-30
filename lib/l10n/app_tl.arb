@@ -124,6 +124,7 @@
   "booksCountLabel": "{count, plural, =1{1 aklat} other{{count} aklat}}",
   "tagRead": "Nabasa",
   "tagDownloaded": "Na-download",
+  "tagDraft": "Draft",
   "bibleChaptersReadDetail": "{read} / {total} {total, plural, =1{kabanata} other{kabanata}} nabasa",
   "bibleYouVoiced": "Nailagay mo ang tinig mo sa {ref}",
   "bibleVerseInBookFallback": "isang talata sa {book}",

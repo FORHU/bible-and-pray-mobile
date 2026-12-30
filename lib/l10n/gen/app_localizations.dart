@@ -752,6 +752,12 @@ abstract class AppLocalizations {
   /// **'Downloaded'**
   String get tagDownloaded;
 
+  /// No description provided for @tagDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get tagDraft;
+
   /// No description provided for @bibleChaptersReadDetail.
   ///
   /// In en, this message translates to:

@@ -23,7 +23,7 @@ class EditionPanel extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                l10n.editionSummary(edition.language, edition.translation, formatCount(edition.round)),
+                l10n.editionSummary(edition.language, edition.shortName(l10n), formatCount(edition.round)),
                 style: AppText.small,
               ),
             ),

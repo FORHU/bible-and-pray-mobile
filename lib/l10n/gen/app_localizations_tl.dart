@@ -409,6 +409,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get tagDownloaded => 'Na-download';
 
   @override
+  String get tagDraft => 'Draft';
+
+  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,

@@ -431,6 +431,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tagDownloaded => 'Descargado';
 
   @override
+  String get tagDraft => 'Borrador';
+
+  @override
   String bibleChaptersReadDetail(int read, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,

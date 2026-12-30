@@ -56,6 +56,7 @@ class BibleStore extends LoadableStore {
   List<String> _languages = const [];
   String _version = defaultVersion;
   final _books = <String, List<Book>>{};
+  final _circleEditions = <String, String>{};
   bool _booksLoading = false;
   Object? _booksError;
   List<MyVoiceOver> _mine = const [];
@@ -149,6 +150,9 @@ class BibleStore extends LoadableStore {
   Future<void> setVersion(String id) async {
     if (id == _version || !_editions.any((e) => e.id == id)) return;
     _version = id;
+    // Loading and failure belong to the translation left behind, not to this one.
+    _booksLoading = false;
+    _booksError = null;
     notifyListeners();
     await Future.wait([
       _preferences.writeVersion(id),
@@ -165,9 +169,10 @@ class BibleStore extends LoadableStore {
     try {
       _books[id] = await _repository.fetchBooks(id);
     } catch (e) {
-      if (id == _version) _booksError = e;
+      if (id == _version && !_books.containsKey(id)) _booksError = e;
     } finally {
-      _booksLoading = false;
+      // A slower answer for a translation left behind says nothing about the chosen one.
+      if (id == _version) _booksLoading = false;
       notifyListeners();
     }
   }
@@ -208,6 +213,24 @@ class BibleStore extends LoadableStore {
     }
     return null;
   }
+
+  /// How many chapters [bookId] has in [version], once that translation's books have loaded.
+  int? chapterCountIn(String version, String bookId) {
+    for (final b in _books[version] ?? const <Book>[]) {
+      if (b.id == bookId) return b.chapters;
+    }
+    return null;
+  }
+
+  /// The translation to open a circle's reading in: the one you last switched to in a reading the
+  /// circle set in [assigned], else [assigned] itself. Kept until the app closes.
+  String circleEditionFor(String assigned) {
+    final chosen = _circleEditions[assigned];
+    return _editions.any((e) => e.id == chosen) ? chosen! : assigned;
+  }
+
+  void rememberCircleEdition(String assigned, String chosen) =>
+      _circleEditions[assigned] = chosen;
 
   // Your voice-overs
 

@@ -107,7 +107,7 @@ class _CircleReadingPickerState extends State<CircleReadingPicker> {
             value: _version,
             items: [
               for (final edition in _editions)
-                DropdownMenuItem(value: edition.id, child: Text(edition.name)),
+                DropdownMenuItem(value: edition.id, child: Text(edition.fullName(l10n))),
             ],
             onChanged: (value) {
               if (value != null) _load(value);

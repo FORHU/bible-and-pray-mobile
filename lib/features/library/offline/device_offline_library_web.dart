@@ -10,10 +10,12 @@ class PrefsOfflineLibrary implements OfflineLibrary {
   static const _indexKey = 'offline_books.index';
   static String _bookKey(String version, String bookId) => 'offline_books.$version.$bookId';
 
-  Future<List<OfflineBookInfo>> _readIndex(SharedPreferences prefs) {
+  Future<List<OfflineBookInfo>> _readIndex(SharedPreferences prefs) async {
     final raw = prefs.getString(_indexKey);
-    if (raw == null) return Future.value([]);
-    return Future.value([for (final e in jsonDecode(raw) as List<dynamic>) OfflineBookInfo.fromJson(e as Map<String, dynamic>)]);
+    if (raw == null) return [];
+    final index = await readOfflineIndex(raw, read);
+    if (index.completed) await prefs.setString(_indexKey, jsonEncode([for (final i in index.infos) i.toJson()]));
+    return index.infos;
   }
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:biblenprayer/app/api/api_exception.dart';
 import 'package:biblenprayer/features/bible/api/bible_preferences.dart';
 import 'package:biblenprayer/features/bible/api/mock_bible_repository.dart';
@@ -56,6 +58,17 @@ class KoreanCatalogueRepository extends FlakyBibleRepository {
         ),
       ];
     }
+    return super.fetchBooks(version);
+  }
+}
+
+/// Book lists that wait for the test to let them through.
+class _SlowBooksRepository extends FlakyBibleRepository {
+  final holds = <String, Completer<void>>{};
+
+  @override
+  Future<List<Book>> fetchBooks(String version) async {
+    await holds[version]?.future;
     return super.fetchBooks(version);
   }
 }
@@ -147,6 +160,37 @@ void main() {
       await store.retryBooks();
       expect(store.booksError, isNull);
       expect(book('genesis').name, '1. Mose');
+    });
+
+    test('a failed language does not leave its error on one already loaded', () async {
+      await loaded();
+      repo.booksFail = true;
+      await store.setLanguage('Deutsch');
+      expect(store.booksError, isA<NetworkError>());
+
+      await store.setLanguage('English');
+
+      expect(store.booksError, isNull);
+      expect(store.books, hasLength(66));
+    });
+
+    test('a slow language left behind does not end the loading of the chosen one', () async {
+      final slow = _SlowBooksRepository();
+      repo = slow;
+      await loaded();
+      final german = slow.holds['de-tkw'] = Completer<void>();
+      final arabic = slow.holds['arb-kehm'] = Completer<void>();
+
+      final first = store.setVersion('de-tkw');
+      final second = store.setVersion('arb-kehm');
+      german.complete();
+      await first;
+      expect(store.booksLoading, isTrue, reason: 'Arabic is still on its way');
+
+      arabic.complete();
+      await second;
+      expect(store.booksLoading, isFalse);
+      expect(store.books, hasLength(66));
     });
   });
 
